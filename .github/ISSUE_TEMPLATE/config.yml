@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security, Clinical-Safety, or Privacy (PHI) Report
+    url: https://github.com/testyfishy/STWOKE/blob/main/SECURITY.md
+    about: Report sensitive security vulnerabilities, critical clinical-safety logic bugs, or Zero-PHI regressions privately.
+  - name: Contributing & Issues-Only Policy
+    url: https://github.com/testyfishy/STWOKE/blob/main/CONTRIBUTING.md
+    about: Learn how to submit feedback (PRs are restricted to the repository owner; forks are welcome under GPLv3).

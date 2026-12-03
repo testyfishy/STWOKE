@@ -1,0 +1,964 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/app_theme.dart';
+import '../../core/legal/legal_documents.dart';
+import '../../core/privacy/privacy_settings.dart';
+import '../../state/app_providers.dart';
+
+/// Full Settings, Accessibility, Clinical Workflow, Zero-PHI Privacy,
+/// and About / Guideline References screen.
+class SettingsAndAboutScreen extends ConsumerWidget {
+  const SettingsAndAboutScreen({super.key});
+
+  static const _repoUrl = 'https://github.com/testyfishy/STWOKE';
+  static const _ahaDoi = '10.1161/STR.0000000000000513';
+
+  Future<void> _copyText(
+    BuildContext context, {
+    required String value,
+    required String label,
+  }) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Copied $label to clipboard'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _confirmEraseAllCases(BuildContext context, WidgetRef ref) async {
+    final palette = ClinicalPalette.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Erase all local cases?'),
+        content: const Text(
+          'This permanently removes every local Case Package from this device. '
+          'Because STWOKE is 100% offline with zero cloud backup, this cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.critical,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Erase All'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await ref.read(casesProvider.notifier).wipeAllCases();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('All local Case Packages erased.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(privacySettingsProvider);
+    final notifier = ref.read(privacySettingsProvider.notifier);
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Settings & About',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+              children: [
+                // (a) Display & Accessibility
+                _SectionHeader(
+                  icon: Icons.accessibility_new_rounded,
+                  title: 'Display & Accessibility',
+                  subtitle:
+                      'Adapt theme, contrast, color-vision palettes, and text scale for bedside legibility.',
+                  color: palette.accent,
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Theme Mode',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<ThemeMode>(
+                            segments: const [
+                              ButtonSegment<ThemeMode>(
+                                value: ThemeMode.dark,
+                                icon: Icon(Icons.dark_mode_outlined, size: 18),
+                                label: Text('Dark'),
+                              ),
+                              ButtonSegment<ThemeMode>(
+                                value: ThemeMode.light,
+                                icon: Icon(Icons.light_mode_outlined, size: 18),
+                                label: Text('Light'),
+                              ),
+                              ButtonSegment<ThemeMode>(
+                                value: ThemeMode.system,
+                                icon: Icon(Icons.brightness_auto_outlined, size: 18),
+                                label: Text('System'),
+                              ),
+                            ],
+                            selected: {settings.themeMode},
+                            onSelectionChanged: (selection) =>
+                                notifier.setThemeMode(selection.first),
+                          ),
+                        ),
+                        const Divider(height: 28),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text(
+                            'High-Contrast Mode (WCAG AAA)',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: const Text(
+                            'Maximizes foreground contrast and thickens card & alert borders for bright wards or dim call rooms.',
+                          ),
+                          value: settings.highContrastMode,
+                          onChanged: notifier.setHighContrastMode,
+                        ),
+                        const Divider(height: 28),
+                        Text(
+                          'Color-Blindness Palette',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          settings.colorBlindMode.description,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.mutedText,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final mode in ColorBlindMode.values)
+                              ChoiceChip(
+                                label: Text(mode.label),
+                                selected: settings.colorBlindMode == mode,
+                                onSelected: (_) => notifier.setColorBlindMode(mode),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        // Live colored + icon alert badge preview
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: palette.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: palette.isHighContrast
+                                  ? palette.strongBorder
+                                  : palette.border,
+                              width: palette.borderWidth,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Live Alert Badge Preview (Color + Icon + Border)',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: palette.mutedText,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  _AlertPreviewBadge(
+                                    icon: Icons.check_circle_outline,
+                                    label: 'Clear / Eligible',
+                                    foreground: palette.clear,
+                                    background: palette.clearSurface,
+                                    borderWidth: palette.borderWidth,
+                                  ),
+                                  _AlertPreviewBadge(
+                                    icon: Icons.warning_amber_rounded,
+                                    label: 'Caution / Relative',
+                                    foreground: palette.caution,
+                                    background: palette.cautionSurface,
+                                    borderWidth: palette.borderWidth,
+                                  ),
+                                  _AlertPreviewBadge(
+                                    icon: Icons.dangerous_outlined,
+                                    label: 'Critical / Contraindicated',
+                                    foreground: palette.critical,
+                                    background: palette.criticalSurface,
+                                    borderWidth: palette.borderWidth,
+                                  ),
+                                  _AlertPreviewBadge(
+                                    icon: Icons.child_care,
+                                    label: 'Pediatric Pathway',
+                                    foreground: palette.pediatric,
+                                    background: palette.pediatricSurface,
+                                    borderWidth: palette.borderWidth,
+                                  ),
+                                  _AlertPreviewBadge(
+                                    icon: Icons.monitor_heart_outlined,
+                                    label: 'Primary Accent',
+                                    foreground: palette.accent,
+                                    background: palette.accentSurface,
+                                    borderWidth: palette.borderWidth,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 28),
+                        Text(
+                          'Text Size',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Adjust bedside typography independently of system font settings.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.mutedText,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final scale in PrivacySettings.supportedTextScales)
+                              ChoiceChip(
+                                label: Text(_scaleLabel(scale)),
+                                selected: settings.textScaleFactor == scale,
+                                onSelected: (_) => notifier.setTextScaleFactor(scale),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        // Live text-size preview
+                        MediaQuery(
+                          data: MediaQuery.of(context).copyWith(
+                            textScaler: TextScaler.linear(settings.textScaleFactor),
+                          ),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: palette.accentSurface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: palette.accent,
+                                width: palette.borderWidth,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.text_fields_rounded,
+                                      size: 18,
+                                      color: palette.accent,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Live Text Preview (${_scaleShort(settings.textScaleFactor)})',
+                                        style: theme.textTheme.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.w800,
+                                          color: palette.accent,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'IVT Candidate · 0–4.5h Window',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Tenecteplase 0.25 mg/kg IV bolus (max 25 mg) over 5 seconds; BP < 185/110 mmHg pre-IVT.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: palette.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // (b) Clinical Workflow
+                _SectionHeader(
+                  icon: Icons.medical_services_outlined,
+                  title: 'Clinical Workflow',
+                  subtitle: 'Tailor bedside pathways and hospital clock display to your practice.',
+                  color: palette.accent,
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          secondary: Icon(
+                            Icons.child_care,
+                            color: settings.enablePediatricSection
+                                ? palette.pediatric
+                                : palette.mutedText,
+                          ),
+                          title: const Text(
+                            'Enable Pediatric Stroke Section',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: const Text(
+                            'Show Pediatric Acute Stroke & PedNIHSS entry points. Turn off for adult-only clinical practice.',
+                          ),
+                          value: settings.enablePediatricSection,
+                          onChanged: notifier.setEnablePediatricSection,
+                        ),
+                        const Divider(height: 12),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          secondary: Icon(
+                            Icons.schedule_outlined,
+                            color: palette.accent,
+                          ),
+                          title: const Text(
+                            '24-Hour Hospital Clock',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: const Text(
+                            'Display & scroll timestamps in 24h format (e.g., 22:05 vs 10:05 PM).',
+                          ),
+                          value: settings.use24HourClock,
+                          onChanged: notifier.setUse24HourClock,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // (c) Zero-PHI Privacy & Data
+                _SectionHeader(
+                  icon: Icons.shield_outlined,
+                  title: 'Zero-PHI Privacy & Data',
+                  subtitle:
+                      '100% local offline storage. Zero PHI fields, zero cloud sync, zero telemetry.',
+                  color: palette.clear,
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: palette.clearSurface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: palette.clear,
+                              width: palette.borderWidth,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.verified_user_outlined,
+                                color: palette.clear,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'No patient names, MRNs, or dates of birth are ever collected. '
+                                  'All Case Packages remain strictly on this device.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Auto-Scrub Exact Timestamps (Zero-PHI Guard)',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Automatically converts clock times into relative elapsed minutes and categorical windows.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.mutedText,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final hrs in [12, 24, 48, 72, 0])
+                              ChoiceChip(
+                                label: Text(hrs == 0 ? 'Manual Only' : '${hrs}h'),
+                                selected: settings.autoScrubHours == hrs,
+                                onSelected: (_) => notifier.setAutoScrubHours(hrs),
+                              ),
+                          ],
+                        ),
+                        const Divider(height: 28),
+                        Text(
+                          'Auto-Purge Archived Cases',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Automatically delete archived Case Packages after the chosen retention window.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.mutedText,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final days in [0, 7, 14, 30])
+                              ChoiceChip(
+                                label: Text(days == 0 ? 'Never' : '${days}d'),
+                                selected: settings.autoPurgeDays == days,
+                                onSelected: (_) => notifier.setAutoPurgeDays(days),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.critical,
+                            side: BorderSide(
+                              color: palette.critical,
+                              width: palette.isHighContrast ? 2.0 : 1.25,
+                            ),
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          icon: const Icon(Icons.delete_sweep_outlined),
+                          label: const Text(
+                            'Erase All Local Cases Now',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          onPressed: () => _confirmEraseAllCases(context, ref),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // (d) About & References
+                _SectionHeader(
+                  icon: Icons.menu_book_outlined,
+                  title: 'About & Clinical References',
+                  subtitle:
+                      'Exact authoritative sources mapped to each component of STWOKE.',
+                  color: palette.accent,
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _ReferenceItem(
+                          component: 'Primary AIS Decision Engine',
+                          citation:
+                              'Prabhakaran et al., 2026 AHA/ASA Guideline for the Early Management of Patients With Acute Ischemic Stroke.',
+                          details:
+                              'Stroke 2026;57:e316-e436 · DOI: 10.1161/STR.0000000000000513',
+                          badgeIcon: Icons.account_tree_outlined,
+                          badgeColor: palette.accent,
+                          onCopy: () => _copyText(
+                            context,
+                            value:
+                                'Prabhakaran et al. 2026 AHA/ASA Guideline for the Early Management of Patients With Acute Ischemic Stroke. Stroke. 2026;57:e316-e436. DOI: $_ahaDoi',
+                            label: 'AHA/ASA 2026 citation',
+                          ),
+                        ),
+                        const Divider(height: 24),
+                        _ReferenceItem(
+                          component: 'Tenecteplase FDA Label Notes',
+                          citation:
+                              'TNKase (tenecteplase) Prescribing Information, Genentech, Inc., Rev. 02/2025 (Ref ID 5540622).',
+                          details:
+                              'Includes FDA-approved AIS indication & weight-tiered dosing (0.25 mg/kg, max 25 mg). Note: the 02/2018 AMI-only label is superseded and excluded.',
+                          badgeIcon: Icons.medication_outlined,
+                          badgeColor: palette.caution,
+                        ),
+                        const Divider(height: 24),
+                        _ReferenceItem(
+                          component: 'ICH Stop-Gate Transition',
+                          citation:
+                              'Greenberg et al., 2022 AHA/ASA Guideline for the Management of Patients With Spontaneous Intracerebral Hemorrhage.',
+                          details:
+                              'Stroke 2022;53:e282-e361 · DOI: 10.1161/STR.0000000000000407 — Acute ICH transition guidance: acute BP lowering targets, emergent anticoagulation reversal, urgent vascular imaging, and neurosurgical triggers.',
+                          badgeIcon: Icons.emergency_outlined,
+                          badgeColor: palette.critical,
+                        ),
+                        const Divider(height: 24),
+                        _ReferenceItem(
+                          component: 'NIHSS Bedside Scale & Public-Domain Stimuli',
+                          citation:
+                              'NINDS Know Stroke NIH Stroke Scale (Updated March 2025; NIH/NINDS U.S. Government Public Domain) & PedNIHSS (Ichord et al. / TIPS).',
+                          details:
+                              'Standardized adult and pediatric neurological deficit scoring items, serial exam delta tracking, and NIH/NINDS U.S. Government public-domain reading sentences and 7-word dysarthria list. Third-party copyrighted scene/naming plates are omitted; use your official NINDS booklet (stroke.nih.gov) or bedside objects for Item 9.',
+                          badgeIcon: Icons.checklist_rtl_outlined,
+                          badgeColor: palette.pediatric,
+                        ),
+                        const Divider(height: 24),
+                        _ReferenceItem(
+                          component: 'Open-Source License & Community Feedback',
+                          citation: 'GNU General Public License v3.0 (GNU GPLv3)',
+                          details:
+                              '$_repoUrl\nIssues-only community feedback: please report bugs, guideline feedback, or feature requests via GitHub Issues (pull requests restricted to repository maintainer).',
+                          badgeIcon: Icons.code_rounded,
+                          badgeColor: palette.clear,
+                          onCopy: () => _copyText(
+                            context,
+                            value: _repoUrl,
+                            label: 'GitHub repository URL',
+                          ),
+                        ),
+                        const Divider(height: 24),
+                        // HCP-only FDA Non-Device CDS statement
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: palette.cautionSurface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: palette.caution,
+                              width: palette.borderWidth,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.gavel_outlined,
+                                    size: 18,
+                                    color: palette.caution,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'HCP-Only · FDA Non-Device CDS Statement',
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: palette.caution,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'STWOKE is designed exclusively for licensed healthcare professionals '
+                                '(physicians, neurology trainees, and acute stroke clinicians) as a '
+                                'transparent Non-Device Clinical Decision Support (CDS) reference under '
+                                'Section 520(o)(1)(E) of the Federal Food, Drug, and Cosmetic Act. '
+                                'It surfaces published clinical guidelines and FDA prescribing information '
+                                'so the clinician can independently review the clinical basis for every '
+                                'recommendation. It is not a medical device, is not intended for patient '
+                                'self-triage or time-critical automated diagnosis, and never substitutes '
+                                'for independent clinical judgment or local institutional stroke protocols.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  height: 1.45,
+                                  color: palette.onSurface,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 28),
+                        // Legal & Store Compliance (Offline ToS & Privacy Policy)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.policy_outlined,
+                              size: 18,
+                              color: palette.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Legal & Store Compliance',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: palette.onSurface,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            _AlertPreviewBadge(
+                              icon: Icons.verified_outlined,
+                              label: settings.acceptedTosVersion != null
+                                  ? 'Accepted Terms: v${settings.acceptedTosVersion}'
+                                  : 'Accepted Terms: Pending',
+                              foreground: palette.clear,
+                              background: palette.clearSurface,
+                              borderWidth: palette.borderWidth,
+                            ),
+                            _AlertPreviewBadge(
+                              icon: Icons.cloud_off_outlined,
+                              label: 'Data Not Collected · Offline',
+                              foreground: palette.accent,
+                              background: palette.accentSurface,
+                              borderWidth: palette.borderWidth,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Full Terms of Service & Clinical Disclaimer and Privacy Policy '
+                          'are bundled 100% offline for instant clinical and store review.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.mutedText,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.onSurface,
+                            side: BorderSide(
+                              color: palette.isHighContrast
+                                  ? palette.strongBorder
+                                  : palette.accent,
+                              width: palette.borderWidth,
+                            ),
+                            minimumSize: const Size.fromHeight(46),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                          ),
+                          icon: Icon(
+                            Icons.description_outlined,
+                            size: 18,
+                            color: palette.accent,
+                          ),
+                          label: const Text(
+                            'Terms of Service & Clinical Disclaimer',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          onPressed: () => LegalDocumentSheet.showTerms(context),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.onSurface,
+                            side: BorderSide(
+                              color: palette.isHighContrast
+                                  ? palette.strongBorder
+                                  : palette.clear,
+                              width: palette.borderWidth,
+                            ),
+                            minimumSize: const Size.fromHeight(46),
+                            alignment: Alignment.centerLeft,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                          ),
+                          icon: Icon(
+                            Icons.privacy_tip_outlined,
+                            size: 18,
+                            color: palette.clear,
+                          ),
+                          label: const Text(
+                            'Privacy Policy',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          onPressed: () => LegalDocumentSheet.showPrivacy(context),
+                        ),
+                        const SizedBox(height: 6),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () async {
+                              await notifier.revokeTosAcceptance();
+                              if (!context.mounted) return;
+                              Navigator.of(context).popUntil((r) => r.isFirst);
+                            },
+                            icon: const Icon(Icons.replay_outlined, size: 18),
+                            label: const Text('Review Mandatory HCP & Terms Gate'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _scaleShort(double scale) =>
+      scale == 1.0 ? '1.0x' : '${scale}x';
+
+  static String _scaleLabel(double scale) => switch (scale) {
+        0.9 => '0.9x · Compact',
+        1.0 => '1.0x · Default',
+        1.15 => '1.15x · Large',
+        1.3 => '1.3x · Extra Large',
+        _ => '${scale}x',
+      };
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = ClinicalPalette.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: color.withValues(alpha: palette.isHighContrast ? 1.0 : 0.4),
+              width: palette.borderWidth,
+            ),
+          ),
+          child: Icon(icon, size: 20, color: color),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.mutedText,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AlertPreviewBadge extends StatelessWidget {
+  const _AlertPreviewBadge({
+    required this.icon,
+    required this.label,
+    required this.foreground,
+    required this.background,
+    required this.borderWidth,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color foreground;
+  final Color background;
+  final double borderWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: foreground, width: borderWidth),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: foreground),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: foreground,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReferenceItem extends StatelessWidget {
+  const _ReferenceItem({
+    required this.component,
+    required this.citation,
+    required this.details,
+    required this.badgeIcon,
+    required this.badgeColor,
+    this.onCopy,
+  });
+
+  final String component;
+  final String citation;
+  final String details;
+  final IconData badgeIcon;
+  final Color badgeColor;
+  final VoidCallback? onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = ClinicalPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(badgeIcon, size: 18, color: badgeColor),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                component,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: badgeColor,
+                ),
+              ),
+            ),
+            if (onCopy != null)
+              IconButton(
+                tooltip: 'Copy reference',
+                icon: Icon(Icons.copy_outlined, size: 18, color: palette.mutedText),
+                visualDensity: VisualDensity.compact,
+                onPressed: onCopy,
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          citation,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          details,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: palette.mutedText,
+            height: 1.4,
+          ),
+        ),
+      ],
+    );
+  }
+}

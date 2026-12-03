@@ -1,0 +1,83 @@
+# Nextcloud ignore rules for STWOKE (Flutter)
+# Mirrors .sync-exclude.lst so source code (lib/, test/, docs/, assets/,
+# pubspec.yaml, governance files) stays synced while regenerated build caches,
+# ephemeral platform folders, IDE metadata, and temporary/log files are ignored.
+
+# Flutter & Dart caches and generated outputs
+build/
+.dart_tool/
+.pub-cache/
+.pub/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+coverage/
+.widget_preview/
+.build/
+.buildlog/
+doc/api/
+app.*.symbols
+app.*.map.json
+
+# Android build caches & machine-specific files
+.gradle/
+android/.gradle/
+android/build/
+android/app/build/
+android/.cxx/
+android/app/.cxx/
+android/captures/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# iOS & macOS build caches, CocoaPods, and Xcode ephemeral files
+ios/Pods/
+ios/.symlinks/
+ios/build/
+ios/Flutter/ephemeral/
+ios/Flutter/.last_build_id
+ios/Flutter/App.framework/
+ios/Flutter/Flutter.framework/
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Flutter/flutter_assets/
+macos/Pods/
+macos/.symlinks/
+macos/build/
+macos/Flutter/ephemeral/
+macos/Flutter/.last_build_id
+DerivedData/
+xcuserdata/
+.swiftpm/
+
+# Windows & Linux build caches and ephemeral files
+windows/flutter/ephemeral/
+windows/build/
+linux/flutter/ephemeral/
+linux/build/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# IDE, OS, and temporary/log files
+.idea/
+*.iml
+*.ipr
+*.iws
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+*.class
+*.pyc
+__pycache__/
+migrate_working_dir/

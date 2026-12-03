@@ -1,0 +1,82 @@
+name: Bug Report
+description: Report a crash, UI/accessibility defect, clock/calculation error, or unexpected app behavior.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **STWOKE**.
+        - **Never include Protected Health Information (PHI)** or real patient data. Use synthetic test inputs only.
+        - For **critical clinical-safety bugs, security vulnerabilities, or Zero-PHI regressions**, please report privately using [`SECURITY.md`](https://github.com/testyfishy/STWOKE/blob/main/SECURITY.md) instead of opening a public issue.
+        - Reminder: Pull requests are restricted to the repository owner (`@testyfishy`); all community bug reports are tracked here via Issues.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Which platform were you using when the bug occurred?
+      options:
+        - iOS
+        - Android
+        - Web (Chrome / Browser)
+        - Windows / Desktop
+        - Build / Automated Tests
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: App Version & OS Version
+      description: Include STWOKE app version (or git commit) and device OS version.
+      placeholder: "e.g., STWOKE 1.0.0+1, iOS 18.2 / Android 15"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: App Area
+      description: Which part of STWOKE is affected?
+      options:
+        - 2026 AHA/ASA Decision Tree Engine
+        - NIHSS / PedNIHSS Scoring & Prompts
+        - Rapid Stroke Clock & Elapsed Metrics
+        - Zero-PHI Case Storage & Timestamp Scrubbing
+        - Display, Accessibility, Theme & Settings
+        - HCP Attestation / About & References
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What Happened? (Actual vs. Expected Behavior)
+      description: Describe clearly what went wrong and what you expected to happen.
+      placeholder: "Actual behavior:\n...\n\nExpected behavior:\n..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce (Synthetic Inputs Only)
+      description: Exact steps and synthetic values (e.g., LKW window, NIHSS score, weight) needed to reproduce the bug.
+      placeholder: |
+        1. Open...
+        2. Enter synthetic values...
+        3. Observe...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Required Confirmations
+      options:
+        - label: I confirm this report contains NO Protected Health Information (PHI) or real patient data.
+          required: true
+        - label: I have checked that this is not an urgent security, clinical-safety, or Zero-PHI leak (which should be reported privately via SECURITY.md).
+          required: true

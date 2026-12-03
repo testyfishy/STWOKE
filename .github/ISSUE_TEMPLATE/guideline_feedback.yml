@@ -1,0 +1,86 @@
+name: Clinical Guideline & FDA Label Feedback
+description: Flag a discrepancy, erratum, dosing nuance, or citation issue against the 2026 AHA/ASA Guideline, FDA TNKase Label, or NIHSS/PedNIHSS.
+title: "[Guideline]: "
+labels: ["guideline-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reviewing STWOKE's clinical decision rules!
+        - **Never attach copyrighted AHA/ASA guideline PDFs** or proprietary clinical manuals. Cite exact section numbers, tables, COR/LOE ratings, and DOIs instead.
+        - **Never include Protected Health Information (PHI)** or real patient case details.
+        - If you discovered a **high-severity clinical-safety error** (e.g., inverted contraindication or dosing error), please report it privately via [`SECURITY.md`](https://github.com/testyfishy/STWOKE/blob/main/SECURITY.md).
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: Reference Source
+      description: Which authoritative clinical source does this feedback reference?
+      options:
+        - "2026 AHA/ASA Acute Ischemic Stroke Guideline (Stroke 2026; DOI: 10.1161/STR.0000000000000513)"
+        - "FDA TNKase (tenecteplase) Prescribing Information (Rev. 02/2025)"
+        - "NINDS NIHSS / PedNIHSS (Ichord et al. / TIPS)"
+        - "Other peer-reviewed clinical guideline or published erratum"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: pathway
+    attributes:
+      label: Clinical Pathway / Rule Area
+      description: Which pathway or rule set is affected?
+      options:
+        - Initial Emergency Evaluation / Labs / BP / Imaging
+        - IV Thrombolysis (Tenecteplase vs. Alteplase, Windows, Dosing)
+        - IVT Absolute Contraindications & Relative Cautions
+        - Minor Stroke (NIHSS < 6) / Disabling Deficit Gate / DAPT
+        - Endovascular Thrombectomy (Early, Extended, Large Core, Basilar, MeVO)
+        - Pediatric Acute Ischemic Stroke Pathway
+        - NIHSS / PedNIHSS Scoring & Bedside Prompts
+        - FDA Non-Device CDS Transparency / Citations
+    validations:
+      required: true
+
+  - type: input
+    id: citation
+    attributes:
+      label: Exact Citation (Section, Table, COR/LOE, Trial, or Label Section)
+      description: Provide the exact reference so the maintainer can verify against the source document.
+      placeholder: "e.g., 2026 AHA/ASA Section 4.3, Table 5, COR 1 / LOE A; or TNKase FDA Label Section 2.1"
+    validations:
+      required: true
+
+  - type: textarea
+    id: discrepancy
+    attributes:
+      label: Current App Behavior vs. Guideline / Label Recommendation
+      description: Summarize what STWOKE currently displays or recommends and how it differs from the cited source.
+      placeholder: |
+        Current app behavior:
+        ...
+
+        Guideline / FDA label recommendation:
+        ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: clinical_impact
+    attributes:
+      label: Clinical Impact Assessment
+      options:
+        - Minor wording, citation, or COR/LOE clarification
+        - Moderate clinical nuance or edge-case refinement
+        - High / potential clinical-safety impact (please also report privately via SECURITY.md)
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Required Confirmations
+      options:
+        - label: I confirm this feedback contains NO Protected Health Information (PHI).
+          required: true
+        - label: I confirm I have NOT attached copyrighted AHA/ASA guideline PDFs or proprietary documents.
+          required: true

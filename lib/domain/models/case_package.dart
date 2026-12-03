@@ -1,0 +1,375 @@
+import 'clinical_enums.dart';
+import 'case_metrics.dart';
+import 'nihss_models.dart';
+
+enum AdvancedImagingResult {
+  notDone('Not Performed'),
+  ctpFavorable('CTP / PWI Salvageable Penumbra'),
+  ctpUnfavorable('CTP / PWI No Salvageable Penumbra'),
+  mriDwiFlairMismatch('MRI DWI (<1/3 MCA) + No FLAIR'),
+  mriNoMismatch('MRI FLAIR+ (No Mismatch)');
+
+  const AdvancedImagingResult(this.label);
+  final String label;
+
+  static AdvancedImagingResult fromStorage(String? value) {
+    for (final item in AdvancedImagingResult.values) {
+      if (item.name == value) return item;
+    }
+    return AdvancedImagingResult.notDone;
+  }
+}
+
+enum VesselOcclusionType {
+  pending('CTA / MRA Pending'),
+  none('No Target Occlusion'),
+  anteriorLvo('Anterior LVO (ICA / M1)'),
+  dominantProxM2('Dominant Prox M2 (≥50% MCA)'),
+  nondominantOrDistalMevo('Nondominant M2 / Distal MeVO'),
+  basilarPosterior('Basilar Artery (Posterior)');
+
+  const VesselOcclusionType(this.label);
+  final String label;
+
+  bool get isEvtTargetVessel =>
+      this == VesselOcclusionType.anteriorLvo ||
+      this == VesselOcclusionType.dominantProxM2 ||
+      this == VesselOcclusionType.basilarPosterior;
+
+  static VesselOcclusionType fromStorage(String? value) {
+    if (value == 'mevo') return VesselOcclusionType.nondominantOrDistalMevo;
+    for (final item in VesselOcclusionType.values) {
+      if (item.name == value) return item;
+    }
+    return VesselOcclusionType.pending;
+  }
+}
+
+enum AspectsBand {
+  unknown('ASPECTS Pending'),
+  high6To10('ASPECTS 6 – 10'),
+  largeCore3To5('Large Core (ASPECTS 3 – 5)'),
+  veryLarge0To2('Very Large Core (ASPECTS 0 – 2)');
+
+  const AspectsBand(this.label);
+  final String label;
+
+  static AspectsBand fromStorage(String? value) {
+    for (final item in AspectsBand.values) {
+      if (item.name == value) return item;
+    }
+    return AspectsBand.unknown;
+  }
+}
+
+/// Pre-stroke functional baseline bands matching 2026 AHA/ASA Figure 3 & Sec 4.7.2.
+enum PreStrokeMrsBand {
+  mrs0To1('mRS 0–1'),
+  mrs2('mRS 2'),
+  mrs3To4('mRS 3–4'),
+  mrsOver4('mRS >4');
+
+  const PreStrokeMrsBand(this.label);
+  final String label;
+
+  static PreStrokeMrsBand fromStorage(String? value) {
+    for (final item in PreStrokeMrsBand.values) {
+      if (item.name == value) return item;
+    }
+    return PreStrokeMrsBand.mrs0To1;
+  }
+}
+
+/// Strictly categorical pediatric age bands matching 2026 AHA/ASA Figure 3.
+/// Zero DOB or exact age is ever collected or stored.
+class PediatricAgeBandIds {
+  static const neonateLe28d = 'neonate_le28d';
+  static const youngChild28dTo5y = 'young_child_28d_5y';
+  static const child6To17y = 'child_6_17y';
+
+  static const List<({String id, String label, String subtitle})> all = [
+    (
+      id: neonateLe28d,
+      label: '≤ 28 d (Neonate)',
+      subtitle: 'Excluded from IVT · EVT IDD',
+    ),
+    (
+      id: youngChild28dTo5y,
+      label: '28 d – 5 y',
+      subtitle: 'IVT 2b (Alteplase) · EVT 2b (0–24h)',
+    ),
+    (
+      id: child6To17y,
+      label: '6 – 17 y',
+      subtitle: 'IVT 2b (Alteplase) · EVT 2a (0–24h)',
+    ),
+  ];
+
+  static String? normalizeLegacy(String? value) {
+    if (value == null) return null;
+    if (value == 'infant_child_lt2') return youngChild28dTo5y;
+    if (value == 'child_2_17') return child6To17y;
+    return value;
+  }
+}
+
+class CaseDecisionState {
+  const CaseDecisionState({
+    this.glucoseChecked = false,
+    this.hypoglycemiaMimicExcluded = true,
+    this.ncctShowsIch,
+    this.disablingDeficit,
+    this.selectedLandmarks = const {},
+    this.hitAbsoluteContraindications = const {},
+    this.hitRelativeContraindications = const {},
+    this.contraindicationsCleared = false,
+    this.advancedImaging = AdvancedImagingResult.notDone,
+    this.vesselOcclusion = VesselOcclusionType.pending,
+    this.aspectsBand = AspectsBand.unknown,
+    this.preStrokeMrs = PreStrokeMrsBand.mrs0To1,
+    this.preStrokeIndependent,
+    this.largeCoreEligibleProfile,
+    this.pcAspectsGe6,
+    this.evtAvailable = true,
+    this.pediatricAgeBand,
+    this.pediatricSickleCellAlert = false,
+    this.pediatricSalvageableTissue,
+  });
+
+  final bool glucoseChecked;
+  final bool hypoglycemiaMimicExcluded;
+  final bool? ncctShowsIch;
+  final bool? disablingDeficit;
+  final Set<ClinicalLandmark> selectedLandmarks;
+
+  /// Tier 3 Absolute Contraindication IDs (any hit short-circuits IVT).
+  final Set<String> hitAbsoluteContraindications;
+
+  /// Optional Tier 2 Relative Contraindication IDs flagged for individualized review.
+  final Set<String> hitRelativeContraindications;
+  final bool contraindicationsCleared;
+
+  final AdvancedImagingResult advancedImaging;
+  final VesselOcclusionType vesselOcclusion;
+  final AspectsBand aspectsBand;
+  final PreStrokeMrsBand preStrokeMrs;
+  final bool? preStrokeIndependent;
+
+  /// Required by 2026 Recs 4.7.2.3 (6-24h ASPECTS 3-5) & 4.7.2.4 (0-6h ASPECTS 0-2):
+  /// Patient is age < 80 years AND has no significant mass effect on imaging.
+  final bool? largeCoreEligibleProfile;
+
+  /// Required by 2026 Recs 4.7.3.1-2 for Basilar Artery Occlusion:
+  /// 10-point PC-ASPECTS >= 6 (mild ischemic damage).
+  final bool? pcAspectsGe6;
+
+  /// Whether timely EVT is available (default true). When false for 4.5-24h LVO,
+  /// surfaces 2026 Sec 4.6.3 Rec 3 (TRACE-III) extended IVT (COR 2b, LOE B-R).
+  final bool evtAvailable;
+
+  /// Pediatric-only categorical age band matching Figure 3 (zero DOB/exact age):
+  /// 'neonate_le28d', 'young_child_28d_5y', or 'child_6_17y'.
+  final String? pediatricAgeBand;
+  final bool pediatricSickleCellAlert;
+
+  /// Pediatric EVT tissue-selection check (Recs 4.7.5.2 & 4.7.5.3).
+  final bool? pediatricSalvageableTissue;
+
+  bool get hasAnyAbsoluteContraindication =>
+      hitAbsoluteContraindications.isNotEmpty || ncctShowsIch == true;
+
+  CaseDecisionState copyWith({
+    bool? glucoseChecked,
+    bool? hypoglycemiaMimicExcluded,
+    bool? ncctShowsIch,
+    bool clearNcctShowsIch = false,
+    bool? disablingDeficit,
+    bool clearDisablingDeficit = false,
+    Set<ClinicalLandmark>? selectedLandmarks,
+    Set<String>? hitAbsoluteContraindications,
+    Set<String>? hitRelativeContraindications,
+    bool? contraindicationsCleared,
+    AdvancedImagingResult? advancedImaging,
+    VesselOcclusionType? vesselOcclusion,
+    AspectsBand? aspectsBand,
+    PreStrokeMrsBand? preStrokeMrs,
+    bool? preStrokeIndependent,
+    bool clearPreStrokeIndependent = false,
+    bool? largeCoreEligibleProfile,
+    bool clearLargeCoreEligibleProfile = false,
+    bool? pcAspectsGe6,
+    bool clearPcAspectsGe6 = false,
+    bool? evtAvailable,
+    String? pediatricAgeBand,
+    bool clearPediatricAgeBand = false,
+    bool? pediatricSickleCellAlert,
+    bool? pediatricSalvageableTissue,
+    bool clearPediatricSalvageableTissue = false,
+  }) {
+    return CaseDecisionState(
+      glucoseChecked: glucoseChecked ?? this.glucoseChecked,
+      hypoglycemiaMimicExcluded:
+          hypoglycemiaMimicExcluded ?? this.hypoglycemiaMimicExcluded,
+      ncctShowsIch: clearNcctShowsIch ? null : (ncctShowsIch ?? this.ncctShowsIch),
+      disablingDeficit:
+          clearDisablingDeficit ? null : (disablingDeficit ?? this.disablingDeficit),
+      selectedLandmarks: selectedLandmarks ?? this.selectedLandmarks,
+      hitAbsoluteContraindications:
+          hitAbsoluteContraindications ?? this.hitAbsoluteContraindications,
+      hitRelativeContraindications:
+          hitRelativeContraindications ?? this.hitRelativeContraindications,
+      contraindicationsCleared:
+          contraindicationsCleared ?? this.contraindicationsCleared,
+      advancedImaging: advancedImaging ?? this.advancedImaging,
+      vesselOcclusion: vesselOcclusion ?? this.vesselOcclusion,
+      aspectsBand: aspectsBand ?? this.aspectsBand,
+      preStrokeMrs: preStrokeMrs ?? this.preStrokeMrs,
+      preStrokeIndependent: clearPreStrokeIndependent
+          ? null
+          : (preStrokeIndependent ?? this.preStrokeIndependent),
+      largeCoreEligibleProfile: clearLargeCoreEligibleProfile
+          ? null
+          : (largeCoreEligibleProfile ?? this.largeCoreEligibleProfile),
+      pcAspectsGe6: clearPcAspectsGe6 ? null : (pcAspectsGe6 ?? this.pcAspectsGe6),
+      evtAvailable: evtAvailable ?? this.evtAvailable,
+      pediatricAgeBand:
+          clearPediatricAgeBand ? null : (pediatricAgeBand ?? this.pediatricAgeBand),
+      pediatricSickleCellAlert:
+          pediatricSickleCellAlert ?? this.pediatricSickleCellAlert,
+      pediatricSalvageableTissue: clearPediatricSalvageableTissue
+          ? null
+          : (pediatricSalvageableTissue ?? this.pediatricSalvageableTissue),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'glucoseChecked': glucoseChecked,
+        'hypoglycemiaMimicExcluded': hypoglycemiaMimicExcluded,
+        'ncctShowsIch': ncctShowsIch,
+        'disablingDeficit': disablingDeficit,
+        'selectedLandmarks': selectedLandmarks.map((e) => e.name).toList(),
+        'hitAbsoluteContraindications': hitAbsoluteContraindications.toList(),
+        'hitRelativeContraindications': hitRelativeContraindications.toList(),
+        'contraindicationsCleared': contraindicationsCleared,
+        'advancedImaging': advancedImaging.name,
+        'vesselOcclusion': vesselOcclusion.name,
+        'aspectsBand': aspectsBand.name,
+        'preStrokeMrs': preStrokeMrs.name,
+        'preStrokeIndependent': preStrokeIndependent,
+        'largeCoreEligibleProfile': largeCoreEligibleProfile,
+        'pcAspectsGe6': pcAspectsGe6,
+        'evtAvailable': evtAvailable,
+        'pediatricAgeBand': pediatricAgeBand,
+        'pediatricSickleCellAlert': pediatricSickleCellAlert,
+        'pediatricSalvageableTissue': pediatricSalvageableTissue,
+      };
+
+  factory CaseDecisionState.fromJson(Map<String, dynamic> json) {
+    final landmarks = (json['selectedLandmarks'] as List<dynamic>? ?? [])
+        .map((e) => ClinicalLandmark.fromStorage(e.toString()))
+        .whereType<ClinicalLandmark>()
+        .toSet();
+    final hits = (json['hitAbsoluteContraindications'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toSet();
+    final relHits = (json['hitRelativeContraindications'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toSet();
+
+    final legacyIndependent = json['preStrokeIndependent'] as bool?;
+    final rawMrs = json['preStrokeMrs'] as String?;
+    final resolvedMrs = rawMrs != null
+        ? PreStrokeMrsBand.fromStorage(rawMrs)
+        : (legacyIndependent == false
+            ? PreStrokeMrsBand.mrs3To4
+            : PreStrokeMrsBand.mrs0To1);
+
+    return CaseDecisionState(
+      glucoseChecked: json['glucoseChecked'] as bool? ?? false,
+      hypoglycemiaMimicExcluded: json['hypoglycemiaMimicExcluded'] as bool? ?? true,
+      ncctShowsIch: json['ncctShowsIch'] as bool?,
+      disablingDeficit: json['disablingDeficit'] as bool?,
+      selectedLandmarks: landmarks,
+      hitAbsoluteContraindications: hits,
+      hitRelativeContraindications: relHits,
+      contraindicationsCleared: json['contraindicationsCleared'] as bool? ?? false,
+      advancedImaging:
+          AdvancedImagingResult.fromStorage(json['advancedImaging'] as String?),
+      vesselOcclusion:
+          VesselOcclusionType.fromStorage(json['vesselOcclusion'] as String?),
+      aspectsBand: AspectsBand.fromStorage(json['aspectsBand'] as String?),
+      preStrokeMrs: resolvedMrs,
+      preStrokeIndependent: legacyIndependent,
+      largeCoreEligibleProfile: json['largeCoreEligibleProfile'] as bool?,
+      pcAspectsGe6: json['pcAspectsGe6'] as bool?,
+      evtAvailable: json['evtAvailable'] as bool? ?? true,
+      pediatricAgeBand:
+          PediatricAgeBandIds.normalizeLegacy(json['pediatricAgeBand'] as String?),
+      pediatricSickleCellAlert: json['pediatricSickleCellAlert'] as bool? ?? false,
+      pediatricSalvageableTissue: json['pediatricSalvageableTissue'] as bool?,
+    );
+  }
+}
+
+/// Strictly zero-PHI local Case Package bundling serial NIHSS, rapid timing metrics,
+/// and 2026 AHA/ASA decision tree progress.
+class CasePackage {
+  const CasePackage({
+    required this.id,
+    required this.caseNumber,
+    required this.pathwayMode,
+    required this.createdAt,
+    required this.updatedAt,
+    this.isArchived = false,
+    this.metrics = const CaseMetrics(),
+    this.nihssHistory = const [],
+    this.decisionState = const CaseDecisionState(),
+  });
+
+  final String id;
+  final int caseNumber;
+  final PathwayMode pathwayMode;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isArchived;
+  final CaseMetrics metrics;
+  final List<NihssAssessment> nihssHistory;
+  final CaseDecisionState decisionState;
+
+  String get displayTitle => 'Case #$caseNumber';
+
+  NihssAssessment? get baselineNihss =>
+      nihssHistory.isEmpty ? null : nihssHistory.first;
+
+  NihssAssessment? get latestNihss =>
+      nihssHistory.isEmpty ? null : nihssHistory.last;
+
+  int? get latestNihssDelta {
+    if (nihssHistory.length < 2) return null;
+    return nihssHistory.last.totalScore - nihssHistory.first.totalScore;
+  }
+
+  CasePackage copyWith({
+    String? id,
+    int? caseNumber,
+    PathwayMode? pathwayMode,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    bool? isArchived,
+    CaseMetrics? metrics,
+    List<NihssAssessment>? nihssHistory,
+    CaseDecisionState? decisionState,
+  }) {
+    return CasePackage(
+      id: id ?? this.id,
+      caseNumber: caseNumber ?? this.caseNumber,
+      pathwayMode: pathwayMode ?? this.pathwayMode,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isArchived: isArchived ?? this.isArchived,
+      metrics: metrics ?? this.metrics,
+      nihssHistory: nihssHistory ?? this.nihssHistory,
+      decisionState: decisionState ?? this.decisionState,
+    );
+  }
+}

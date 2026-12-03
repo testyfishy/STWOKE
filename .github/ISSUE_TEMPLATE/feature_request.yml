@@ -1,0 +1,60 @@
+name: Feature Request
+description: Propose a bedside clinical workflow enhancement, accessibility improvement, or new capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for suggesting an improvement for **STWOKE**!
+        - STWOKE follows an **Issues-only** community contribution model (pull requests are restricted to the repository owner `@testyfishy`).
+        - All proposals must remain compatible with STWOKE's core principles: **offline-first**, **strict Zero-PHI**, and **FDA Non-Device CDS transparency** for healthcare professionals.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Workflow / Module
+      options:
+        - Acute Stroke Decision Tree
+        - NIHSS / PedNIHSS Bedside Scoring
+        - Rapid Stroke Clock & Elapsed Metrics
+        - Zero-PHI Privacy & Data Scrubbing
+        - Accessibility (Contrast, Color-Blindness, Text Scaling)
+        - Case Summary / Clinical Handoff (Zero-PHI)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Clinical or Usability Problem
+      description: What bedside friction, visual challenge, or workflow gap does this solve?
+      placeholder: "During an acute stroke code, clinicians currently have to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired behavior, UI/UX interaction, or clinical display.
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Zero-PHI, Offline-First & CDS Notes (Optional)
+      description: Note any privacy, accessibility, or guideline transparency considerations.
+      placeholder: "e.g., Requires no patient identifiers; works fully offline; surfaces COR/LOE..."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Required Confirmations
+      options:
+        - label: I confirm this request contains NO Protected Health Information (PHI).
+          required: true

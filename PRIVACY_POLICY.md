@@ -1,0 +1,97 @@
+# Privacy Policy — STWOKE
+
+**Effective Date:** December 3, 2026  
+**Developer / Maintainer:** `testyfishy` (Independent Open-Source Developer)  
+**App Name:** STWOKE (Acute Stroke & NIHSS Clinical Reference)  
+**Source Repository:** https://github.com/testyfishy/STWOKE
+
+---
+
+## 1. Plain-English Summary
+
+**STWOKE collects zero data, transmits zero data, and shares zero data.**
+
+- **Zero Data Collected:** We do not collect, transmit, store on external servers, sell, or share any personal information, health information, device identifiers, location data, usage analytics, or crash reports.
+- **100% Offline Local Storage:** Everything you enter in STWOKE stays strictly on your device in local storage. The release version of STWOKE does not even request network or internet permissions.
+- **Zero PHI by Design:** STWOKE is built for de-identified clinical workflow tracking and reference only. It has no fields for patient names, medical record numbers (MRNs), dates of birth, or other Protected Health Information (PHI).
+
+---
+
+## 2. Information We Collect
+
+**None.**
+
+STWOKE does not create user accounts, does not require login or registration, and does not connect to any remote server or cloud backend. Specifically, STWOKE collects **no**:
+
+- Contact information (name, email address, phone number)
+- Health or medical records tied to an identifiable person
+- Protected Health Information (PHI)
+- Location data, camera, microphone, photos, or contacts
+- Analytics, telemetry, advertising IDs, cookies, or third-party crash logs
+- Inputs sent to third-party AI or cloud services
+
+---
+
+## 3. Data Stored Locally on Your Device
+
+To function offline at the bedside, STWOKE stores only the following data **exclusively on your device**:
+
+1. **App Preferences (`SharedPreferences` / iOS `UserDefaults`):**
+   - Your Healthcare Professional (HCP) & Terms attestation status
+   - Display and accessibility settings (theme, high-contrast mode, color-vision palette, text size, 24-hour clock, pediatric section toggle)
+   - Local privacy timer preferences (Auto-Scrub hours and Auto-Purge days)
+2. **De-Identified Local Case Packages (Local SQLite Database `stwoke_local_v1.db`):**
+   - Sequential local case numbers (e.g., Case #1, #2 — no patient identifiers)
+   - De-identified stroke workflow metrics (elapsed intervals, categorical time windows, clinical checkboxes, and serial NIHSS/PedNIHSS numerical scores)
+
+**Developer Access:** Because STWOKE has no servers, no backend, and no telemetry, the developer (`testyfishy`) has **zero access** to any data stored on your device.
+
+---
+
+## 4. Zero-PHI Protections & Local Data Controls
+
+STWOKE includes built-in local privacy controls accessible in **Settings & About**:
+
+- **No PHI Fields:** STWOKE intentionally omits fields for names, MRNs, dates of birth, phone numbers, or free-text patient notes. You must never enter PHI anywhere in the app.
+- **Auto-Scrub Exact Timestamps:** Automatically converts exact clock timestamps into relative elapsed minutes and categorical windows after your selected interval (default: 24 hours; configurable to 12h, 24h, 48h, 72h, or manual).
+- **Auto-Purge Archived Cases:** Optionally deletes archived local case packages automatically after 7, 14, or 30 days.
+- **Instant Local Erasure:** You can permanently erase all local cases at any time using **Settings & About → Erase All Local Cases Now**, or by uninstalling the app from your device.
+
+---
+
+## 5. Device Permissions & Third-Party SDKs
+
+- **Zero Unnecessary Permissions:** Release builds of STWOKE request **no** internet, camera, microphone, location, contacts, Bluetooth, HealthKit, or sensor permissions.
+- **Zero Third-Party Tracking SDKs:** STWOKE contains no advertising networks, analytics libraries, telemetry SDKs, social media SDKs, or cloud sync integrations.
+- **Operating System Backups:** Depending on your device settings, your operating system (Apple iCloud Backup or Android Auto Backup) may include local app storage in device-level backups unless disabled by your device settings or app build configuration. Because STWOKE is designed for zero PHI, never enter patient-identifying information into the app, and manage device-level encryption and backups according to your institution's policies.
+
+---
+
+## 6. Intended Audience & Children's Privacy
+
+STWOKE is intended strictly for **qualified healthcare professionals and clinical trainees** (18+ / licensed or supervised clinical personnel). It is not directed to patients or children under the age of 13 (or the applicable age of digital consent in your jurisdiction), and we knowingly collect no personal data from anyone of any age.
+
+---
+
+## 7. Data Retention & Deletion
+
+Because all data lives strictly on your device and never leaves it:
+
+- **Retention:** Data remains on your device only until scrubbed, auto-purged, manually deleted by you, or removed when you uninstall STWOKE.
+- **Deletion:** You have full, immediate control to delete all stored case data inside the app (**Settings & About → Erase All Local Cases Now**) or remove all app data and preferences by uninstalling STWOKE.
+
+---
+
+## 8. Changes to This Privacy Policy
+
+If STWOKE's privacy practices ever change, this Privacy Policy will be updated with a new Effective Date in the repository and in-app before any change takes effect.
+
+---
+
+## 9. Contact
+
+If you have questions about this Privacy Policy or wish to report a privacy concern:
+
+- **Private Security / Privacy Report:** https://github.com/testyfishy/STWOKE/security/advisories/new
+- **Public Issues (no PHI):** https://github.com/testyfishy/STWOKE/issues
+- **Maintainer Contact Email:** testyfishy@outlook.com

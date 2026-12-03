@@ -1,0 +1,258 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+
+import '../core/legal/legal_documents.dart';
+import '../core/privacy/privacy_settings.dart';
+import '../data/repositories/case_repository.dart';
+import '../domain/models/case_metrics.dart';
+import '../domain/models/case_package.dart';
+import '../domain/models/clinical_enums.dart';
+import '../domain/models/nihss_models.dart';
+
+const _uuid = Uuid();
+
+/// Must be overridden in ProviderScope at startup.
+final caseRepositoryProvider = Provider<CaseRepository>((ref) {
+  throw UnimplementedError('caseRepositoryProvider must be overridden');
+});
+
+/// Must be overridden in ProviderScope at startup.
+final privacySettingsStoreProvider = Provider<PrivacySettingsStore>((ref) {
+  throw UnimplementedError('privacySettingsStoreProvider must be overridden');
+});
+
+class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
+  @override
+  PrivacySettings build() {
+    return ref.watch(privacySettingsStoreProvider).load();
+  }
+
+  Future<void> attestHcp() => acceptTermsAndAttestHcp();
+
+  Future<void> acceptTermsAndAttestHcp() async {
+    state = state.copyWith(
+      hcpAttested: true,
+      acceptedTosVersion: kCurrentTosVersion,
+    );
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> revokeTosAcceptance() async {
+    state = state.copyWith(
+      hcpAttested: false,
+      clearAcceptedTosVersion: true,
+    );
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setAutoScrubHours(int hours) async {
+    state = state.copyWith(autoScrubHours: hours);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setAutoPurgeDays(int days) async {
+    state = state.copyWith(autoPurgeDays: days);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setUse24HourClock(bool use24h) async {
+    state = state.copyWith(use24HourClock: use24h);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    state = state.copyWith(themeMode: mode);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setHighContrastMode(bool enabled) async {
+    state = state.copyWith(highContrastMode: enabled);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setColorBlindMode(ColorBlindMode mode) async {
+    state = state.copyWith(colorBlindMode: mode);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setTextScaleFactor(double scale) async {
+    state = state.copyWith(textScaleFactor: scale);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setEnablePediatricSection(bool enabled) async {
+    state = state.copyWith(enablePediatricSection: enabled);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+}
+
+final privacySettingsProvider = NotifierProvider<PrivacySettingsNotifier, PrivacySettings>(
+  PrivacySettingsNotifier.new,
+);
+
+class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
+  @override
+  Future<List<CasePackage>> build() async {
+    final repo = ref.watch(caseRepositoryProvider);
+    final loaded = await repo.loadAllCases();
+    final settings = ref.read(privacySettingsProvider);
+    return _applyAutoPrivacySweep(loaded, settings, repo);
+  }
+
+  Future<List<CasePackage>> _applyAutoPrivacySweep(
+    List<CasePackage> cases,
+    PrivacySettings settings,
+    CaseRepository repo,
+  ) async {
+    final now = DateTime.now();
+    final result = <CasePackage>[];
+
+    for (final c in cases) {
+      if (settings.autoPurgeDays > 0 &&
+          c.isArchived &&
+          now.difference(c.updatedAt).inDays >= settings.autoPurgeDays) {
+        await repo.deleteCase(c.id);
+        continue;
+      }
+
+      if (settings.autoScrubHours > 0 &&
+          !c.metrics.isTimeScrubbed &&
+          now.difference(c.updatedAt).inHours >= settings.autoScrubHours) {
+        final scrubbed = _scrubCase(c, now);
+        await repo.saveCase(scrubbed);
+        result.add(scrubbed);
+      } else {
+        result.add(c);
+      }
+    }
+    return result;
+  }
+
+  CasePackage _scrubCase(CasePackage c, DateTime refTime) {
+    final scrubbedMetrics = c.metrics.scrubExactTimestamps(refTime);
+    final scrubbedNihss = c.nihssHistory
+        .map((n) => n.copyWith(clearRecordedAt: true))
+        .toList();
+    return c.copyWith(
+      metrics: scrubbedMetrics,
+      nihssHistory: scrubbedNihss,
+    );
+  }
+
+  Future<CasePackage> createNewCase({
+    PathwayMode pathwayMode = PathwayMode.adult,
+  }) async {
+    final repo = ref.read(caseRepositoryProvider);
+    final now = DateTime.now();
+    final number = await repo.nextCaseNumber();
+    final caseId = _uuid.v4();
+
+    final initialNihss = NihssAssessment(
+      id: _uuid.v4(),
+      caseId: caseId,
+      stageLabel: 'Baseline',
+      scores: const {},
+      recordedAt: now,
+      relativeMinutesFromStart: 0,
+      isPediatric: pathwayMode == PathwayMode.pediatric,
+    );
+
+    final pkg = CasePackage(
+      id: caseId,
+      caseNumber: number,
+      pathwayMode: pathwayMode,
+      createdAt: now,
+      updatedAt: now,
+      metrics: CaseMetrics(pagedTime: now),
+      nihssHistory: [initialNihss],
+    );
+
+    await repo.saveCase(pkg);
+    final current = state.value ?? const [];
+    state = AsyncData([pkg, ...current]);
+    return pkg;
+  }
+
+  Future<void> updateCase(CasePackage updated) async {
+    final repo = ref.read(caseRepositoryProvider);
+    final stamped = updated.copyWith(updatedAt: DateTime.now());
+    await repo.saveCase(stamped);
+
+    final current = List<CasePackage>.from(state.value ?? const []);
+    final idx = current.indexWhere((c) => c.id == stamped.id);
+    if (idx >= 0) {
+      current[idx] = stamped;
+    } else {
+      current.insert(0, stamped);
+    }
+    current.sort((a, b) {
+      if (a.isArchived != b.isArchived) return a.isArchived ? 1 : -1;
+      return b.updatedAt.compareTo(a.updatedAt);
+    });
+    state = AsyncData(current);
+  }
+
+  Future<void> addSerialNihss(String caseId, String stageLabel) async {
+    final current = state.value ?? const [];
+    final pkg = current.firstWhere((c) => c.id == caseId);
+    final now = DateTime.now();
+    final offsetMins = now.difference(pkg.createdAt).inMinutes.clamp(0, 100000);
+    final newExam = NihssAssessment(
+      id: _uuid.v4(),
+      caseId: caseId,
+      stageLabel: stageLabel,
+      scores: const {},
+      recordedAt: pkg.metrics.isTimeScrubbed ? null : now,
+      relativeMinutesFromStart: offsetMins,
+      isPediatric: pkg.pathwayMode == PathwayMode.pediatric,
+    );
+    await updateCase(
+      pkg.copyWith(nihssHistory: [...pkg.nihssHistory, newExam]),
+    );
+  }
+
+  Future<void> scrubCaseTimestamps(String caseId) async {
+    final current = state.value ?? const [];
+    final pkg = current.firstWhere((c) => c.id == caseId);
+    final scrubbed = _scrubCase(pkg, DateTime.now());
+    await updateCase(scrubbed);
+  }
+
+  Future<void> toggleArchive(String caseId, {bool scrubOnArchive = true}) async {
+    final current = state.value ?? const [];
+    final pkg = current.firstWhere((c) => c.id == caseId);
+    var next = pkg.copyWith(isArchived: !pkg.isArchived);
+    if (next.isArchived && scrubOnArchive) {
+      next = _scrubCase(next, DateTime.now());
+    }
+    await updateCase(next);
+  }
+
+  Future<void> deleteCase(String caseId) async {
+    final repo = ref.read(caseRepositoryProvider);
+    await repo.deleteCase(caseId);
+    final current = (state.value ?? const []).where((c) => c.id != caseId).toList();
+    state = AsyncData(current);
+  }
+
+  Future<void> wipeAllCases() async {
+    final repo = ref.read(caseRepositoryProvider);
+    await repo.deleteAllCases();
+    state = const AsyncData([]);
+  }
+}
+
+final casesProvider = AsyncNotifierProvider<CasesNotifier, List<CasePackage>>(
+  CasesNotifier.new,
+);
+
+/// Convenience selector for a single active CasePackage by ID.
+final caseByIdProvider = Provider.family<CasePackage?, String>((ref, id) {
+  final cases = ref.watch(casesProvider).value;
+  if (cases == null) return null;
+  for (final c in cases) {
+    if (c.id == id) return c;
+  }
+  return null;
+});
