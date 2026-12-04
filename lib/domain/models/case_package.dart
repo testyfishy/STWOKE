@@ -222,11 +222,32 @@ class PediatricAgeBandIds {
   }
 }
 
+/// Acute Peak SBP range observed in spontaneous ICH Stop-Gate (zero free-typing).
+/// Drives tailored 2022 AHA/ASA ICH (§5.1) + 2025 AHA/ACC HTN (§5.3.9.1) BP targets.
+enum IchPeakSbpRange {
+  unknown('Not Selected'),
+  under150('< 150'),
+  range150To180('150–180'),
+  range181To220('181–220'),
+  over220('> 220');
+
+  const IchPeakSbpRange(this.label);
+  final String label;
+
+  static IchPeakSbpRange fromStorage(String? value) {
+    for (final item in IchPeakSbpRange.values) {
+      if (item.name == value) return item;
+    }
+    return IchPeakSbpRange.unknown;
+  }
+}
+
 class CaseDecisionState {
   const CaseDecisionState({
     this.glucoseChecked = false,
     this.hypoglycemiaMimicExcluded = true,
     this.ncctShowsIch,
+    this.ichPeakSbpRange = IchPeakSbpRange.unknown,
     this.disablingDeficit,
     this.selectedLandmarks = const {},
     this.hitAbsoluteContraindications = const {},
@@ -263,6 +284,7 @@ class CaseDecisionState {
   final bool glucoseChecked;
   final bool hypoglycemiaMimicExcluded;
   final bool? ncctShowsIch;
+  final IchPeakSbpRange ichPeakSbpRange;
   final bool? disablingDeficit;
   final Set<ClinicalLandmark> selectedLandmarks;
 
@@ -384,6 +406,7 @@ class CaseDecisionState {
     bool? hypoglycemiaMimicExcluded,
     bool? ncctShowsIch,
     bool clearNcctShowsIch = false,
+    IchPeakSbpRange? ichPeakSbpRange,
     bool? disablingDeficit,
     bool clearDisablingDeficit = false,
     Set<ClinicalLandmark>? selectedLandmarks,
@@ -436,6 +459,7 @@ class CaseDecisionState {
       hypoglycemiaMimicExcluded:
           hypoglycemiaMimicExcluded ?? this.hypoglycemiaMimicExcluded,
       ncctShowsIch: clearNcctShowsIch ? null : (ncctShowsIch ?? this.ncctShowsIch),
+      ichPeakSbpRange: ichPeakSbpRange ?? this.ichPeakSbpRange,
       disablingDeficit:
           clearDisablingDeficit ? null : (disablingDeficit ?? this.disablingDeficit),
       selectedLandmarks: selectedLandmarks ?? this.selectedLandmarks,
@@ -499,6 +523,7 @@ class CaseDecisionState {
         'glucoseChecked': glucoseChecked,
         'hypoglycemiaMimicExcluded': hypoglycemiaMimicExcluded,
         'ncctShowsIch': ncctShowsIch,
+        'ichPeakSbpRange': ichPeakSbpRange.name,
         'disablingDeficit': disablingDeficit,
         'selectedLandmarks': selectedLandmarks.map((e) => e.name).toList(),
         'hitAbsoluteContraindications': hitAbsoluteContraindications.toList(),
@@ -562,6 +587,8 @@ class CaseDecisionState {
       glucoseChecked: json['glucoseChecked'] as bool? ?? false,
       hypoglycemiaMimicExcluded: json['hypoglycemiaMimicExcluded'] as bool? ?? true,
       ncctShowsIch: json['ncctShowsIch'] as bool?,
+      ichPeakSbpRange:
+          IchPeakSbpRange.fromStorage(json['ichPeakSbpRange'] as String?),
       disablingDeficit: json['disablingDeficit'] as bool?,
       selectedLandmarks: landmarks,
       hitAbsoluteContraindications: hits,

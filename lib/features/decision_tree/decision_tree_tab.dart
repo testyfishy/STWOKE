@@ -749,6 +749,20 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
 
         const SizedBox(height: 12),
 
+        // 1B. RAPID CODE ICH STOP-GATE: 1-Tap Peak SBP Selector + Tailored BP Target + 2-Second Action Checklist
+        if (!isPeds && eval.ivtStatus == IvtDecisionStatus.hemorrhageStop) ...[
+          _IchRapidStopGateCard(
+            decisionState: ds,
+            bpGuidance: _engine.evaluateIchPeakBp(ds.ichPeakSbpRange),
+            onSelectPeakSbp: (range) => _updateDecision(
+              ds.copyWith(ichPeakSbpRange: range),
+            ),
+            onToggleAnticoagulant: (onAnticoag) =>
+                _setOnAnticoagulant(onAnticoag),
+          ),
+          const SizedBox(height: 12),
+        ],
+
         // 2. RAPID IVT EXCLUSION SCREEN — TOP PRIORITY ("Fastest Way to Contraindicate IVT")
         // Row A: Objective Lab & Vital Instant-Exclusion Chips
         // Row B: Continuous Rapid-Fire 2026 Table 8 Absolute Contraindications + Clear CTA
@@ -3451,6 +3465,603 @@ class _BilateralCtaVesselSelector extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Immediate Code ICH Stop-Gate Card:
+/// Surfaces 1-tap Peak SBP Observed chips (zero typing) right at the very top,
+/// dynamically displays the tailored 2022 AHA/ASA ICH + 2025 AHA/ACC HTN acute BP
+/// target banner, and renders a 1-glance immediate action checklist with automatic
+/// crimson highlighting when [CaseDecisionState.onAnticoagulant] is true.
+class _IchRapidStopGateCard extends StatelessWidget {
+  const _IchRapidStopGateCard({
+    required this.decisionState,
+    required this.bpGuidance,
+    required this.onSelectPeakSbp,
+    required this.onToggleAnticoagulant,
+  });
+
+  final CaseDecisionState decisionState;
+  final IchPeakBpGuidance bpGuidance;
+  final ValueChanged<IchPeakSbpRange> onSelectPeakSbp;
+  final ValueChanged<bool> onToggleAnticoagulant;
+
+  static const _sbpOptions = [
+    IchPeakSbpRange.under150,
+    IchPeakSbpRange.range150To180,
+    IchPeakSbpRange.range181To220,
+    IchPeakSbpRange.over220,
+  ];
+
+  String _formatAnticoagContext() {
+    final parts = <String>[];
+    final agentLabel = switch (decisionState.anticoagAgent) {
+      'warfarin' => 'Warfarin',
+      'doac' => 'DOAC',
+      'heparin_lmwh' => 'Heparin/LMWH',
+      'other' => 'Other Anticoagulant',
+      _ => null,
+    };
+    if (agentLabel != null) parts.add(agentLabel);
+    final doseLabel = switch (decisionState.anticoagLastDose) {
+      'lt_48h' => 'Last dose <48 h',
+      'gte_48h' => 'Last dose ≥48 h',
+      'unknown' => 'Last dose unknown',
+      _ => null,
+    };
+    if (doseLabel != null) parts.add(doseLabel);
+    if (decisionState.labInr != null) {
+      parts.add('INR ${decisionState.labInr}');
+    }
+    if (decisionState.labAptt != null) {
+      parts.add('aPTT ${decisionState.labAptt}s');
+    }
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+    final selectedRange = decisionState.ichPeakSbpRange;
+    final onAnticoag = decisionState.onAnticoagulant == true;
+    final anticoagContext = _formatAnticoagContext();
+
+    final (bpColor, bpSurface, bpIcon) = switch (selectedRange) {
+      IchPeakSbpRange.under150 => (
+          palette.clear,
+          palette.clearSurface,
+          Icons.check_circle_outline,
+        ),
+      IchPeakSbpRange.range150To180 => (
+          palette.caution,
+          palette.cautionSurface,
+          Icons.trending_down_rounded,
+        ),
+      IchPeakSbpRange.range181To220 => (
+          palette.critical,
+          palette.criticalSurface,
+          Icons.warning_amber_rounded,
+        ),
+      IchPeakSbpRange.over220 => (
+          palette.critical,
+          palette.criticalSurface,
+          Icons.emergency_outlined,
+        ),
+      IchPeakSbpRange.unknown => (
+          palette.accent,
+          palette.accentSurface,
+          Icons.touch_app_outlined,
+        ),
+    };
+
+    return Card(
+      key: const Key('ich_stop_gate_card'),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: palette.critical,
+          width: palette.isHighContrast ? 2.2 : 1.8,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Crimson Stop-Gate Header
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.emergency_rounded,
+                      size: 20,
+                      color: palette.critical,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'IMMEDIATE CODE ICH STOP-GATE',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.4,
+                          color: palette.critical,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.criticalSurface,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: palette.critical,
+                      width: palette.borderWidth,
+                    ),
+                  ),
+                  child: Text(
+                    '2022 ICH · 2025 HTN',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: palette.critical,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // 1-Tap Peak SBP Observed Selector (Zero Free-Typing)
+            Text(
+              'Peak SBP Observed (mm Hg) — 1-Tap BP Target',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: palette.onSurface,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              key: const Key('ich_peak_sbp_selector'),
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final range in _sbpOptions)
+                  _IchPeakSbpChip(
+                    key: Key('ich_peak_sbp_${range.name}'),
+                    range: range,
+                    selected: selectedRange == range,
+                    onTap: () => onSelectPeakSbp(range),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // Dynamic Color-Coded Immediate BP Target Banner
+            Container(
+              key: const Key('ich_bp_target_banner'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: bpSurface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: bpColor,
+                  width: palette.isHighContrast ? 2.0 : 1.5,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(bpIcon, size: 17, color: bpColor),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'IMMEDIATE BP TARGET',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.4,
+                                color: bpColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.surface.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: bpColor,
+                            width: palette.borderWidth,
+                          ),
+                        ),
+                        child: Text(
+                          bpGuidance.badgeLabel,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: bpColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    bpGuidance.headline,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: palette.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    bpGuidance.detail,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.onSurface,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // Super-Fast Immediate Next-Step Bullets (2-Second Scan)
+            Text(
+              'Immediate ICH Action Checklist',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w900,
+                color: palette.onSurface,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Column(
+              key: const Key('ich_immediate_checklist'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _IchChecklistBulletTile(
+                  icon: Icons.block_rounded,
+                  accentColor: palette.critical,
+                  title: 'STOP IVT / Antithrombotics',
+                  body:
+                      'Absolute contraindication to IV thrombolysis; immediately hold all anticoagulants and antiplatelets.',
+                ),
+                const SizedBox(height: 6),
+
+                // Urgent Anticoagulant Reversal — Auto-Highlighted in Bold Crimson if onAnticoagulant == true
+                Container(
+                  key: const Key('ich_anticoag_reversal_tile'),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: onAnticoag
+                        ? palette.criticalSurface
+                        : palette.surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: onAnticoag
+                          ? palette.critical
+                          : (palette.isHighContrast
+                              ? palette.strongBorder
+                              : palette.border),
+                      width: onAnticoag ? 2.2 : palette.borderWidth,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (onAnticoag) ...[
+                        Container(
+                          key: const Key('ich_anticoag_crimson_banner'),
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.critical,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.warning_rounded,
+                                size: 16,
+                                color: theme.brightness == Brightness.dark
+                                    ? const Color(0xFF1F0000)
+                                    : Colors.white,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  anticoagContext.isNotEmpty
+                                      ? 'ACTIVE ANTICOAGULANT ($anticoagContext) — REVERSE STAT (DO NOT WAIT FOR LABS)'
+                                      : 'ACTIVE ANTICOAGULANT — REVERSE STAT (DO NOT WAIT FOR LABS)',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: theme.brightness == Brightness.dark
+                                        ? const Color(0xFF1F0000)
+                                        : Colors.white,
+                                    height: 1.25,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.medication_liquid_outlined,
+                                size: 17,
+                                color: onAnticoag
+                                    ? palette.critical
+                                    : palette.caution,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Urgent Anticoagulant Reversal',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: onAnticoag
+                                        ? palette.critical
+                                        : palette.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          FilterChip(
+                            key: const Key('ich_anticoag_quick_toggle'),
+                            visualDensity: VisualDensity.compact,
+                            label: Text(
+                              onAnticoag
+                                  ? 'On Anticoagulant: YES'
+                                  : 'On Anticoagulant?',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: onAnticoag
+                                    ? palette.critical
+                                    : palette.onSurface,
+                              ),
+                            ),
+                            selected: onAnticoag,
+                            selectedColor: palette.criticalSurface,
+                            onSelected: onToggleAnticoagulant,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        '• Warfarin (VKA): 4F-PCC over FFP (COR 1 B-R) + IV Vitamin K 5–10 mg (COR 1 C-LD).\n'
+                        '• Apixaban / Rivaroxaban (FXa): Andexanet alfa (COR 2a B-NR) or 4F-PCC / aPCC (COR 2b B-NR).\n'
+                        '• Dabigatran: Idarucizumab 5 g IV (COR 2a B-NR; aPCC/PCC or RRT if unavailable).\n'
+                        '• Heparin (UFH/LMWH): IV Protamine (COR 2a UFH; COR 2b partial LMWH).\n'
+                        '• Antiplatelet-only: Avoid routine platelet transfusion outside emergent surgery (PATCH · COR 3: Harm B-R).',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.onSurface,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+
+                _IchChecklistBulletTile(
+                  icon: Icons.monitor_heart_outlined,
+                  accentColor: palette.caution,
+                  title: 'Arterial Line (A-Line) & IV Drip',
+                  body:
+                      'Place arterial line for beat-to-beat titration on continuous IV nicardipine or clevidipine (avoid nitroglycerin); frequent neuro/GCS/pupil checks; HOB 30°.',
+                ),
+                const SizedBox(height: 6),
+
+                _IchChecklistBulletTile(
+                  icon: Icons.medical_services_outlined,
+                  accentColor: palette.critical,
+                  title: 'Stat Neurosurgery Consult',
+                  body:
+                      'Evaluate for EVD (hydrocephalus / large IVH + impaired LOC, COR 1), cerebellar ICH >3 cm (≥15 mL) / brainstem compression (COR 1), or surgical/MIS evacuation (>20–30 mL, GCS 5–12, COR 2a).',
+                ),
+                const SizedBox(height: 6),
+
+                _IchChecklistBulletTile(
+                  icon: Icons.notifications_active_outlined,
+                  accentColor: palette.critical,
+                  title: 'Activate Hemorrhagic Stroke Alert / Neuro-ICU',
+                  body:
+                      'Activate institutional hemorrhagic stroke / Code ICH alert and arrange Neuro-ICU or dedicated stroke unit bed (COR 1 A); secure airway if GCS ≤8.',
+                ),
+                const SizedBox(height: 6),
+
+                _IchChecklistBulletTile(
+                  icon: Icons.biotech_outlined,
+                  accentColor: palette.accent,
+                  title: 'Stat CTA Head & Baseline Labs',
+                  body:
+                      'CTA ± CTV for spot sign & vascular malformation (AVM, aneurysm, dAVF, CVST; COR 1 B-NR high-risk / COR 2a unselected); coags/CBC/type & screen; normoglycemia (<180–200, treat <40–60 COR 1); normothermia (COR 2b).',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IchPeakSbpChip extends StatelessWidget {
+  const _IchPeakSbpChip({
+    super.key,
+    required this.range,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IchPeakSbpRange range;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final (accent, surface) = switch (range) {
+      IchPeakSbpRange.under150 => (palette.clear, palette.clearSurface),
+      IchPeakSbpRange.range150To180 => (palette.caution, palette.cautionSurface),
+      IchPeakSbpRange.range181To220 => (palette.critical, palette.criticalSurface),
+      IchPeakSbpRange.over220 => (palette.critical, palette.criticalSurface),
+      IchPeakSbpRange.unknown => (palette.accent, palette.accentSurface),
+    };
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 72, minHeight: 38),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? surface : palette.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? accent
+                  : (palette.isHighContrast
+                      ? palette.strongBorder
+                      : palette.border),
+              width: selected ? 2.0 : palette.borderWidth,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                Icon(Icons.check_circle, size: 15, color: accent),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                range.label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? accent : palette.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IchChecklistBulletTile extends StatelessWidget {
+  const _IchChecklistBulletTile({
+    required this.icon,
+    required this.accentColor,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final Color accentColor;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: palette.isHighContrast ? palette.strongBorder : palette.border,
+          width: palette.borderWidth,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 17, color: accentColor),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: palette.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.onSurface,
+                    height: 1.32,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

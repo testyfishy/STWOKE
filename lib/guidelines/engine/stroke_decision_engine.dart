@@ -201,12 +201,109 @@ class AntiplateletFlowchartResult {
       activeNodes.contains(node);
 }
 
+/// Structured acute ICH BP target guidance keyed by [IchPeakSbpRange].
+/// Grounded in 2022 AHA/ASA Spontaneous ICH (§5.1) + 2025 AHA/ACC HTN (§5.3.9.1).
+class IchPeakBpGuidance {
+  const IchPeakBpGuidance({
+    required this.range,
+    required this.badgeLabel,
+    required this.headline,
+    required this.detail,
+    required this.urgency,
+    required this.evidence,
+  });
+
+  final IchPeakSbpRange range;
+  final String badgeLabel;
+  final String headline;
+  final String detail;
+  final ActionUrgency urgency;
+  final EvidenceTag evidence;
+}
+
 /// Pure-Dart, UI-independent clinical decision engine verified against:
 /// 1. 2026 AHA/ASA Acute Ischemic Stroke Guideline (Prabhakaran et al., Stroke 2026;57:e316-e436)
 /// 2. 2022 AHA/ASA Spontaneous ICH Guideline (Greenberg et al., Stroke 2022;53:e282-e361)
-/// 3. TNKase (tenecteplase) FDA USPI (Rev 02/2025, Ref ID 5540622)
+/// 3. 2025 AHA/ACC High Blood Pressure Guideline (Circulation 2025;152(11):e114-e218)
+/// 4. TNKase (tenecteplase) FDA USPI (Rev 02/2025, Ref ID 5540622)
 class StrokeDecisionEngine {
   const StrokeDecisionEngine();
+
+  /// Returns tailored acute ICH BP target guidance for the selected [IchPeakSbpRange].
+  IchPeakBpGuidance evaluateIchPeakBp(IchPeakSbpRange range) {
+    return switch (range) {
+      IchPeakSbpRange.under150 => const IchPeakBpGuidance(
+          range: IchPeakSbpRange.under150,
+          badgeLabel: 'AT TARGET · AVOID <130 (COR 3: Harm)',
+          headline: 'Peak SBP < 150 mm Hg — Hold Further Acute BP Lowering',
+          detail:
+              'Already at or below acute target (130–140 mm Hg). Hold further acute BP lowering, prevent hypotension (<130 mm Hg is potentially harmful — COR 3: Harm · LOE B-R) and avoid wide SBP variability (COR 2a · LOE B-NR). Monitor BP and neurologic exam closely.',
+          urgency: ActionUrgency.recommended,
+          evidence: EvidenceTag(
+            section: '2022 ICH §5.1 Recs 1, 5 · 2025 HTN §5.3.9.1',
+            cor: 'COR 3: Harm (<130)',
+            loe: 'LOE B-R',
+            trials: 'INTERACT2 / ATACH-2',
+          ),
+        ),
+      IchPeakSbpRange.range150To180 => const IchPeakBpGuidance(
+          range: IchPeakSbpRange.range150To180,
+          badgeLabel: '2025 HTN COR 2a · LOE A',
+          headline: 'Target SBP 130–140 mm Hg — Smooth IV Lowering Immediately',
+          detail:
+              'Lower smoothly to target SBP 130–140 mm Hg immediately: start ≤2 h, reach target ≤1 h, and maintain ≥7 days (2025 AHA/ACC HTN COR 2a · LOE A; 2022 ICH target 140 / 130–150). Start titratable IV infusion (e.g., nicardipine or clevidipine; avoid nitroglycerin). Withhold/stop lowering if SBP drops <130 mm Hg (COR 3: Harm · LOE B-R).',
+          urgency: ActionUrgency.caution,
+          evidence: EvidenceTag(
+            section: '2025 HTN §5.3.9.1 · 2022 ICH §5.1 Recs 1–3, 5',
+            cor: 'COR 2a / 3: Harm (<130)',
+            loe: 'LOE A',
+            trials: 'INTERACT2 / ATACH-2 / INTERACT3 / RIGHT-2',
+          ),
+        ),
+      IchPeakSbpRange.range181To220 => const IchPeakBpGuidance(
+          range: IchPeakSbpRange.range181To220,
+          badgeLabel: '2025 HTN COR 2a · A · AVOID >60/1h DROP',
+          headline: 'Target SBP 130–140 mm Hg Smoothly — Avoid >60 mm Hg/1 h Drop',
+          detail:
+              'Lower smoothly to SBP 130–140 mm Hg (2025 HTN COR 2a · LOE A; 2022 ICH §5.1) using continuous titratable IV nicardipine or clevidipine + arterial line. Avoid rapid drops >60 mm Hg in 1 h and NEVER drop <130 mm Hg (COR 3: Harm · LOE B-R). Local protocol note: Many hospital Code ICH pathways step down gradually (e.g., ~20% over the first several hours when SBP >180) before approaching 130–140 mm Hg.',
+          urgency: ActionUrgency.critical,
+          evidence: EvidenceTag(
+            section: '2025 HTN §5.3.9.1 · 2022 ICH §5.1 Recs 1–3, 5',
+            cor: 'COR 2a / 3: Harm (<130)',
+            loe: 'LOE A',
+            trials: 'INTERACT2 / ATACH-2 / IPD Variability',
+          ),
+        ),
+      IchPeakSbpRange.over220 => const IchPeakBpGuidance(
+          range: IchPeakSbpRange.over220,
+          badgeLabel: 'SEVERE HTN · AVOID <130 (COR 3: Harm · B-NR)',
+          headline: 'Peak SBP > 220 mm Hg — Cautious, Gradual IV Lowering Only',
+          detail:
+              'Severe hypertension: lower cautiously and gradually with continuous titratable IV infusion (nicardipine or clevidipine) + arterial line. Avoid precipitous drops (>60 mm Hg/1 h or excessive rapid lowering — e.g., many institutional pathways stage a gradual ~20% reduction over ~6 h before approaching 140; ATACH-2 post-hoc showed higher 24-h deterioration & AKI) and AVOID <130 mm Hg (COR 3: Harm · LOE B-NR).',
+          urgency: ActionUrgency.critical,
+          evidence: EvidenceTag(
+            section: '2025 HTN §5.3.9.1 · 2022 ICH §5.1 Rec 5 & Supportive Text',
+            cor: 'COR 3: Harm (<130)',
+            loe: 'LOE B-NR',
+            trials: 'ATACH-2 (SBP ≥220 Post-Hoc)',
+          ),
+        ),
+      IchPeakSbpRange.unknown => const IchPeakBpGuidance(
+          range: IchPeakSbpRange.unknown,
+          badgeLabel: '2025 HTN COR 2a · A · 2022 ICH §5.1',
+          headline: 'Tap Peak Observed SBP Above for Tailored Acute BP Target',
+          detail:
+              'General acute ICH guidance (SBP 150–220): lower smoothly to target SBP 130–140 mm Hg (start ≤2 h, reach ≤1 h, maintain ≥7 d; 2025 AHA/ACC HTN COR 2a · LOE A; 2022 ICH 140 / 130–150). Avoid rapid >60 mm Hg/1 h drops, avoid nitroglycerin, and NEVER lower <130 mm Hg (COR 3: Harm).',
+          urgency: ActionUrgency.info,
+          evidence: EvidenceTag(
+            section: '2025 HTN §5.3.9.1 · 2022 ICH §5.1 Recs 1–5',
+            cor: 'COR 2a / 3: Harm (<130)',
+            loe: 'LOE A',
+            trials: 'INTERACT2 / ATACH-2 / RIGHT-2',
+          ),
+        ),
+    };
+  }
 
   DecisionEvaluation evaluate({
     required PathwayMode pathwayMode,
@@ -758,7 +855,7 @@ class StrokeDecisionEngine {
     final effectiveRelative = state.effectiveRelativeContraindications;
     if (state.ncctShowsIch == true ||
         effectiveAbsolute.contains('ich_on_ncct')) {
-      return _buildAdultIchStopGate();
+      return _buildAdultIchStopGate(state);
     }
 
     // Collect Tier 3 Absolute & Tier 2 Relative Contraindications
@@ -2147,42 +2244,50 @@ class StrokeDecisionEngine {
     );
   }
 
-  DecisionEvaluation _buildAdultIchStopGate() {
-    return const DecisionEvaluation(
+  DecisionEvaluation _buildAdultIchStopGate(CaseDecisionState state) {
+    final bpGuidance = evaluateIchPeakBp(state.ichPeakSbpRange);
+    final bpTitle = state.ichPeakSbpRange == IchPeakSbpRange.unknown
+        ? 'Acute BP Target: 130–140 mm Hg (2025 HTN COR 2a A) — AVOID <130 mm Hg'
+        : bpGuidance.headline;
+    final bpDetail = state.ichPeakSbpRange == IchPeakSbpRange.unknown
+        ? 'Mild-to-moderate ICH (SBP 150–220): lower SBP smoothly to target 130–140 mm Hg (2025 AHA/ACC HTN COR 2a LOE A; 2022 ICH target 140 / 130–150 mm Hg), starting ≤2 h, reaching target ≤1 h, and maintaining ≥7 days. Avoid peaks/variability (COR 2a B-NR), venous vasodilators (nitroglycerin), and >60 mm Hg/1 h drops. HARD FLOOR: acute SBP <130 mm Hg is HARMFUL (COR 3: Harm B-R).'
+        : bpGuidance.detail;
+
+    return DecisionEvaluation(
       metadata: kIch2022Metadata,
       pathwayMode: PathwayMode.adult,
       requiresDisablingGate: false,
       ivtStatus: IvtDecisionStatus.hemorrhageStop,
       ivtHeadline: 'STOP — Acute Intracranial Hemorrhage (ICH) Detected',
       ivtDetail:
-          'ABORT IV thrombolysis and ischemic EVT immediately. Transition to the 2022 AHA/ASA Spontaneous ICH Stabilization Bundle (Greenberg et al., Stroke 2022;53:e282-e361) below.',
-      ivtEvidence: EvidenceTag(
-        section: '2026 Table 8 · 2022 AHA/ASA ICH Guideline',
+          'ABORT IV thrombolysis and ischemic EVT immediately. Transition to the 2022 AHA/ASA Spontaneous ICH & 2025 AHA/ACC HTN Acute ICH Protocol below.',
+      ivtEvidence: const EvidenceTag(
+        section: '2026 Table 8 · 2022 AHA/ASA ICH · 2025 AHA/ACC HTN §5.3.9.1',
         cor: 'COR 3: Harm (IVT)',
         loe: 'LOE B-NR',
         trials: 'INTERACT2 / ATACH-2 / INCH / PATCH',
         rationaleSummary:
-            'Acute ICH is an absolute IVT exclusion. Immediate stabilization focuses on smooth BP control (target 140, avoid <130), rapid anticoagulation reversal, CTA±CTV, and neurosurgery/EVD triggers.',
+            'Acute ICH is an absolute IVT exclusion. Immediate stabilization focuses on smooth BP control (target 130–140, avoid <130 & >60/1h drops), rapid anticoagulation reversal, CTA±CTV, and neurosurgery/EVD triggers.',
       ),
-      shortCircuitReasons: ['CT with hemorrhage (Acute ICH)'],
+      shortCircuitReasons: const ['CT with hemorrhage (Acute ICH)'],
       evtStatus: EvtDecisionStatus.hemorrhageStop,
       evtHeadline: 'AIS Thrombectomy Aborted — Acute ICH Protocol Active',
       evtDetail:
-          'Obtain urgent CTA ± CTV for macrovascular etiology (AVM, aneurysm, dAVF, CVT) and consult Neurosurgery for cerebellar ICH ≥15 mL, hydrocephalus/EVD, or deteriorating mass effect.',
-      evtEvidence: EvidenceTag(
+          'Obtain urgent CTA ± CTV for spot sign & macrovascular etiology (AVM, aneurysm, dAVF, CVST) and consult Neurosurgery STAT for cerebellar ICH >3 cm / ≥15 mL, hydrocephalus/EVD, or surgical/MIS evacuation.',
+      evtEvidence: const EvidenceTag(
         section: '2022 AHA/ASA ICH Sec 4.2 & 6.1',
         cor: 'COR 1',
         loe: 'LOE B-NR',
         trials: 'DIAGRAM / CLEAR III / MISTIE III',
       ),
-      imagingActions: [
+      imagingActions: const [
         ClinicalActionCard(
           title: 'Acute CTA ± CT Venography (CTV) & Serial Head CT',
           detail:
-              'Acute CTA ± CTV is RECOMMENDED (COR 1 B-NR) for lobar ICH <70y, deep/posterior fossa ICH <45y, or deep/posterior fossa 45–70y without HTN history (COR 2a C-LD unselected ICH). Catheter DSA for isolated IVH or positive CTA (COR 1). Serial CT within 24h (~6h & 24h) for hematoma expansion (COR 2a B-NR).',
+              'Acute CTA ± CTV is RECOMMENDED (COR 1 B-NR) for lobar ICH <70y, deep/posterior fossa ICH <45y, or deep/posterior fossa 45–70y without HTN history (COR 2a C-LD unselected ICH) to assess spot sign & exclude AVM, aneurysm, dAVF, or CVST. Catheter DSA for isolated IVH or positive CTA (COR 1). Serial CT within 24h (~6h & 24h) for hematoma expansion (COR 2a B-NR).',
           urgency: ActionUrgency.critical,
           evidence: EvidenceTag(
-            section: '2022 ICH Sec 4.1.2 & 4.2 Recs 1–3',
+            section: '2022 ICH Sec 4.1.2 & 4.2 Recs 1–3, 6',
             cor: 'COR 1',
             loe: 'LOE B-NR',
             trials: 'DIAGRAM',
@@ -2191,25 +2296,21 @@ class StrokeDecisionEngine {
       ],
       nextSteps: [
         ClinicalActionCard(
-          title: 'Acute BP Target: 140 mmHg (130–150) — AVOID <130 mmHg',
-          detail:
-              'Mild-to-moderate ICH (SBP 150–220): lower SBP smoothly to target 140 (130–150 mmHg) (COR 2b B-R), starting ≤2h and reaching target ≤1h (COR 2a C-LD). Avoid peaks/variability (COR 2a B-NR), venous vasodilators (nitroglycerin), and >60 mmHg/h drops. HARD FLOOR: acute SBP <130 mmHg is HARMFUL (COR 3: Harm B-R).',
-          urgency: ActionUrgency.critical,
-          evidence: EvidenceTag(
-            section: '2022 ICH Sec 5.1 Recs 1–5',
-            cor: 'COR 2b / 3: Harm',
-            loe: 'LOE B-R',
-            trials: 'INTERACT2 / ATACH-2 / RIGHT-2',
-          ),
+          title: bpTitle,
+          detail: bpDetail,
+          urgency: bpGuidance.urgency == ActionUrgency.info
+              ? ActionUrgency.critical
+              : bpGuidance.urgency,
+          evidence: bpGuidance.evidence,
         ),
-        ClinicalActionCard(
+        const ClinicalActionCard(
           title: 'Immediate Anticoagulation Reversal (Do NOT Wait for Labs)',
           detail:
               'Stop anticoagulant & reverse STAT (COR 1 C-LD):\n'
               '• VKA (INR ≥2.0): 4-Factor PCC over FFP (COR 1 B-R) + IV Vitamin K 5–10 mg (COR 1 C-LD); INR 1.3–1.9: 4F-PCC (COR 2b) + IV Vit K.\n'
               '• Dabigatran: Idarucizumab 5g IV (COR 2a B-NR; aPCC/PCC or RRT if unavailable, COR 2b).\n'
               '• Factor Xa (apixaban/rivaroxaban): Andexanet alfa (COR 2a B-NR) or 4F-PCC/aPCC (COR 2b B-NR).\n'
-              '• UFH: IV Protamine (COR 2a). Recent DOAC (<2h): activated charcoal (COR 2b).\n'
+              '• UFH: IV Protamine (COR 2a; LMWH partial reversal COR 2b). Recent DOAC (<2–8h): activated charcoal (COR 2b).\n'
               '• ASPIRIN HARM WARNING: Do NOT give routine platelet transfusion for aspirin ICH unless emergency craniotomy (COR 3: Harm B-R; PATCH).',
           urgency: ActionUrgency.critical,
           evidence: EvidenceTag(
@@ -2219,10 +2320,10 @@ class StrokeDecisionEngine {
             trials: 'INCH / RE-VERSE AD / ANNEXA-4 / PATCH',
           ),
         ),
-        ClinicalActionCard(
-          title: 'Neurosurgery, Cerebellar ≥15 mL Evacuation & EVD Triggers',
+        const ClinicalActionCard(
+          title: 'Neurosurgery, Cerebellar >3 cm (≥15 mL) Evacuation & EVD Triggers',
           detail:
-              '• Cerebellar ICH: Immediate surgical evacuation ± EVD if volume ≥15 mL, brainstem compression, hydrocephalus, or deterioration (COR 1 B-NR; avoid EVD alone if cisterns compressed).\n'
+              '• Cerebellar ICH: Immediate surgical evacuation ± EVD if >3 cm / volume ≥15 mL, brainstem compression, hydrocephalus, or deterioration (COR 1 B-NR; avoid EVD alone if cisterns compressed).\n'
               '• Hydrocephalus / Large IVH + impaired LOC: Immediate EVD (COR 1 B-NR; transfer if EVD unavailable; EVD + thrombolytic COR 2a B-R, CLEAR III).\n'
               '• Supratentorial ICH >20–30 mL (GCS 5–12): Consider MIS to reduce mortality (COR 2a B-R, MISTIE III).',
           urgency: ActionUrgency.critical,
@@ -2233,10 +2334,10 @@ class StrokeDecisionEngine {
             trials: 'MISTIE III / CLEAR III / STICH',
           ),
         ),
-        ClinicalActionCard(
+        const ClinicalActionCard(
           title: 'Neuro-ICU Care & Harm Avoidance (NO Steroids / NO Prophylactic ASM)',
           detail:
-              'Admit to stroke unit (COR 1 A) / Neuro-ICU (COR 2a B-NR); stabilize airway (GCS ≤8) before transport (COR 1 C-EO). Monitor glucose (<40–60 COR 1; >180–200 COR 2a). DO NOT give corticosteroids for elevated ICP (COR 3: No Benefit B-R). DO NOT give prophylactic antiseizure medications without seizures (COR 3: No Benefit B-NR; cEEG ≥24h for unexplained/fluctuating mental status, COR 2a).',
+              'Admit to stroke unit (COR 1 A) / Neuro-ICU (COR 2a B-NR); stabilize airway (GCS ≤8) before transport (COR 1 C-EO). Monitor glucose (<40–60 COR 1; >180–200 COR 2a); treat fever (normothermia, COR 2b). DO NOT give corticosteroids for elevated ICP (COR 3: No Benefit B-R). DO NOT give prophylactic antiseizure medications without seizures (COR 3: No Benefit B-NR; cEEG ≥24h for unexplained/fluctuating mental status, COR 2a).',
           urgency: ActionUrgency.caution,
           evidence: EvidenceTag(
             section: '2022 ICH Sec 5.3–5.5',

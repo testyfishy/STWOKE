@@ -42,14 +42,14 @@ workflows:
             esac
             BUILD_NUMBER=$((LATEST_BUILD_NUMBER + 1))
           else
-            BUILD_NUMBER="${PROJECT_BUILD_NUMBER:-7}"
+            BUILD_NUMBER="${PROJECT_BUILD_NUMBER:-8}"
           fi
-          if [ "$BUILD_NUMBER" -lt 7 ]; then
-            BUILD_NUMBER=7
+          if [ "$BUILD_NUMBER" -lt 8 ]; then
+            BUILD_NUMBER=8
           fi
           echo "Using build number: $BUILD_NUMBER"
           flutter build ipa --release \
-            --build-name=1.2.0 \
+            --build-name=1.2.1 \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:

@@ -723,6 +723,81 @@ void main() {
       expect(allText, contains('EVD'));
       expect(allText, contains('corticosteroids'));
       expect(allText, contains('prophylactic antiseizure'));
+      expect(allText.toLowerCase(), isNot(contains('university of utah')));
+    });
+
+    test('IchPeakSbpRange persists safely in CaseDecisionState JSON with backward-compatible default', () {
+      // Legacy payload omitting ichPeakSbpRange defaults cleanly to unknown
+      final legacy = CaseDecisionState.fromJson({'ncctShowsIch': true});
+      expect(legacy.ichPeakSbpRange, IchPeakSbpRange.unknown);
+
+      // Invalid/unknown string falls back safely to unknown
+      final invalid = CaseDecisionState.fromJson({
+        'ncctShowsIch': true,
+        'ichPeakSbpRange': 'legacy_invalid_value',
+      });
+      expect(invalid.ichPeakSbpRange, IchPeakSbpRange.unknown);
+
+      // Round-trip every enum value
+      for (final range in IchPeakSbpRange.values) {
+        final state = CaseDecisionState(
+          ncctShowsIch: true,
+          ichPeakSbpRange: range,
+        );
+        final decoded = CaseDecisionState.fromJson(state.toJson());
+        expect(decoded.ichPeakSbpRange, range);
+        expect(decoded.ncctShowsIch, isTrue);
+      }
+    });
+
+    test('evaluateIchPeakBp & adult ICH stop-gate tailor BP targets for all 4 Peak SBP bands + default', () {
+      final unknown = engine.evaluateIchPeakBp(IchPeakSbpRange.unknown);
+      expect(unknown.headline, contains('Tap Peak Observed SBP'));
+      expect(unknown.detail, contains('130–140 mm Hg'));
+      expect(unknown.detail, contains('COR 2a'));
+      expect(unknown.detail, contains('<130 mm Hg'));
+
+      final under150 = engine.evaluateIchPeakBp(IchPeakSbpRange.under150);
+      expect(under150.headline, contains('Hold Further Acute BP Lowering'));
+      expect(under150.detail, contains('<130 mm Hg'));
+      expect(under150.detail, contains('COR 3: Harm'));
+
+      final r150To180 = engine.evaluateIchPeakBp(IchPeakSbpRange.range150To180);
+      expect(r150To180.headline, contains('130–140 mm Hg'));
+      expect(r150To180.detail, contains('≤2 h'));
+      expect(r150To180.detail, contains('≤1 h'));
+      expect(r150To180.detail, contains('≥7 days'));
+      expect(r150To180.detail, contains('COR 2a · LOE A'));
+      expect(r150To180.detail, contains('nicardipine'));
+      expect(r150To180.detail, contains('clevidipine'));
+      expect(r150To180.detail, contains('<130 mm Hg'));
+
+      final r181To220 = engine.evaluateIchPeakBp(IchPeakSbpRange.range181To220);
+      expect(r181To220.headline, contains('>60 mm Hg/1 h'));
+      expect(r181To220.detail, contains('130–140 mm Hg'));
+      expect(r181To220.detail, contains('~20%'));
+      expect(r181To220.detail, contains('arterial line'));
+      expect(r181To220.detail, contains('<130 mm Hg'));
+
+      final over220 = engine.evaluateIchPeakBp(IchPeakSbpRange.over220);
+      expect(over220.headline, contains('Cautious, Gradual'));
+      expect(over220.detail, contains('~20%'));
+      expect(over220.detail, contains('~6 h'));
+      expect(over220.detail, contains('COR 3: Harm · LOE B-NR'));
+      expect(over220.detail, contains('<130 mm Hg'));
+
+      // Verify engine.evaluate integrates the selected Peak SBP into the BP action card
+      final eval220 = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 16,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: true,
+          ichPeakSbpRange: IchPeakSbpRange.over220,
+        ),
+      );
+      expect(eval220.nextSteps.first.title, contains('Peak SBP > 220'));
+      expect(eval220.nextSteps.first.detail, contains('COR 3: Harm · LOE B-NR'));
     });
   });
 
