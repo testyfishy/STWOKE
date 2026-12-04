@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:stwoke/core/legal/legal_documents.dart';
 import 'package:stwoke/core/privacy/privacy_settings.dart';
 import 'package:stwoke/core/speech/bedside_tts_service.dart';
 import 'package:stwoke/data/repositories/case_repository.dart';
+import 'package:stwoke/domain/models/nihss_models.dart';
 import 'package:stwoke/main.dart';
 import 'package:stwoke/state/app_providers.dart';
 
@@ -151,23 +153,41 @@ void main() {
       expect(find.textContaining('Apex Innovations'), findsNothing);
       expect(find.textContaining('stroke.nih.gov'), findsNothing);
 
-      // Tab 0: Scene (original STWOKE plate in pinch-to-zoom InteractiveViewer)
+      // Tab 0: Scene (original STWOKE plate in pinch-to-zoom InteractiveViewer + official NINDS link)
       expect(find.byType(InteractiveViewer), findsOneWidget);
+      final sceneImage = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((sceneImage.image as AssetImage).assetName, kNihssStwokeSceneAsset);
       expect(
         find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
         findsOneWidget,
       );
+      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
+      expect(find.text('Copy official NINDS link'), findsOneWidget);
 
-      // Tab 1: Naming (original STWOKE plate)
+      // Tab 1: Naming (original STWOKE plate + official NINDS link)
       await tester.ensureVisible(find.text('Naming'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Naming'));
       await tester.pumpAndSettle();
       expect(find.byType(InteractiveViewer), findsOneWidget);
+      final namingImage = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((namingImage.image as AssetImage).assetName, kNihssStwokeNamingAsset);
       expect(
         find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
         findsOneWidget,
       );
+      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
+      expect(find.text('Copy official NINDS link'), findsOneWidget);
 
       // Tab 2: Sentences (March 2025 NINDS public domain)
       await tester.ensureVisible(find.text('Sentences'));
@@ -356,6 +376,12 @@ void main() {
         find.textContaining('Scene and object-naming plates are original, non-validated line art created with AI assistance for STWOKE.'),
         findsOneWidget,
       );
+      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
+      expect(find.textContaining(kNihssPrecariousPainterCitation), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings_copy_official_ninds_link_button')),
+        findsOneWidget,
+      );
       expect(
         find.textContaining('Built with AI assistance (code, UI, and custom bedside illustrations).'),
         findsOneWidget,
@@ -519,6 +545,15 @@ void main() {
       expect(tester.takeException(), isNull);
 
       await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_copy_official_ninds_link_button')),
+        300,
+        scrollable: settingsScroll,
+      );
+      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
+      expect(find.text('Copy official NINDS link'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.scrollUntilVisible(
         find.text('Legal & Store Compliance'),
         300,
         scrollable: settingsScroll,
@@ -534,22 +569,66 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // Intercept clipboard writes to verify 1-tap Copy official NINDS link button
+      String? copiedClipboardText;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedClipboardText = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
       // NIHSS tab (PedNIHSS) + Bedside Stimuli sheet (all 4 tabs) at 1.3x
       await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
       await tester.pumpAndSettle();
+      final sceneImg13x = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((sceneImg13x.image as AssetImage).assetName, kNihssStwokeSceneAsset);
       expect(
         find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
         findsOneWidget,
       );
+      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
+      expect(find.byKey(const Key('copy_official_ninds_link_scene')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('copy_official_ninds_link_scene')));
+      await tester.pumpAndSettle();
+      expect(copiedClipboardText, kNihssOfficialNinds2025Url);
+      expect(
+        find.text('Copied official NINDS March 2025 link to clipboard'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
+
       await tester.ensureVisible(find.text('Naming'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Naming'));
       await tester.pumpAndSettle();
+      final namingImg13x = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((namingImg13x.image as AssetImage).assetName, kNihssStwokeNamingAsset);
       expect(
         find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
         findsOneWidget,
       );
+      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
+      expect(find.byKey(const Key('copy_official_ninds_link_naming')), findsOneWidget);
+      copiedClipboardText = null;
+      await tester.tap(find.byKey(const Key('copy_official_ninds_link_naming')));
+      await tester.pumpAndSettle();
+      expect(copiedClipboardText, kNihssOfficialNinds2025Url);
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.text('Sentences'));
       await tester.pumpAndSettle();

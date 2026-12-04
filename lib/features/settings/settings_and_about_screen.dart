@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/legal/legal_documents.dart';
 import '../../core/privacy/privacy_settings.dart';
+import '../../domain/models/nihss_models.dart';
 import '../../state/app_providers.dart';
 
 /// Full Settings, Accessibility, Clinical Workflow, Zero-PHI Privacy,
@@ -583,6 +584,66 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                               'Non-English item command cues and offline on-device TTS are practical bedside aids and do not replace a qualified medical interpreter. Scene and object-naming plates are original, non-validated line art created with AI assistance for STWOKE.',
                           badgeIcon: Icons.checklist_rtl_outlined,
                           badgeColor: palette.pediatric,
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: palette.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: palette.isHighContrast
+                                  ? palette.strongBorder
+                                  : palette.border,
+                              width: palette.borderWidth,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Official NINDS March 2025 NIHSS Booklet ($kNihssPrecariousPainterCitation)',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: palette.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                kNihssOfficialNinds2025Url,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: palette.accent,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  OutlinedButton.icon(
+                                    key: const Key('settings_copy_official_ninds_link_button'),
+                                    onPressed: () => _copyText(
+                                      context,
+                                      value: kNihssOfficialNinds2025Url,
+                                      label: 'official NINDS March 2025 link',
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.copy_outlined, size: 16),
+                                    label: const Text('Copy official NINDS link'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                         const Divider(height: 24),
                         _ReferenceItem(

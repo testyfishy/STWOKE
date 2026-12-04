@@ -210,6 +210,14 @@ class NihssItemDefinition {
 const String kNihssStwokeSceneAsset = 'assets/nihss/scene_stwoke.png';
 const String kNihssStwokeNamingAsset = 'assets/nihss/naming_stwoke.png';
 
+/// Official March 2025 NINDS Know Stroke NIHSS booklet PDF URL (NIH/NINDS Public Domain).
+const String kNihssOfficialNinds2025Url =
+    'https://www.ninds.nih.gov/sites/default/files/documents/KnowStroke_NIHStrokeScale_March2025_508c.pdf';
+
+/// Citation for the updated NIHSS Precarious Painter / object-naming stimulus validation.
+const String kNihssPrecariousPainterCitation =
+    'Stockbridge et al., Stroke 2024;55:443–451';
+
 /// Official March 2025 NINDS Know Stroke NIHSS public-domain reading & dysarthria stimulus assets
 /// (NIH/NINDS U.S. Government Public Domain).
 const String kNihss2025SentencesAsset = 'assets/nihss/sentences_2025.png';

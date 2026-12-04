@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
@@ -1235,6 +1236,10 @@ class _BedsideStimuliSheetState extends ConsumerState<_BedsideStimuliSheet> {
                           : 'Item 9 (Action Scene · ${_language.bannerName}): Ask patient to describe what is happening in the picture.',
                       attribution:
                           'Original, non-validated line art created with AI assistance for STWOKE.',
+                      officialSourceLabel:
+                          'Official NINDS March 2025 NIHSS booklet (ninds.nih.gov · $kNihssPrecariousPainterCitation)',
+                      officialSourceUrl: kNihssOfficialNinds2025Url,
+                      copyButtonKey: const Key('copy_official_ninds_link_scene'),
                     ),
                     _StimulusPlateTab(
                       assetPath: kNihssStwokeNamingAsset,
@@ -1245,6 +1250,10 @@ class _BedsideStimuliSheetState extends ConsumerState<_BedsideStimuliSheet> {
                           : 'Item 9 (Object Naming · ${_language.bannerName}): Ask patient to name each object shown.',
                       attribution:
                           'Original, non-validated line art created with AI assistance for STWOKE.',
+                      officialSourceLabel:
+                          'Official NINDS March 2025 NIHSS booklet (ninds.nih.gov · $kNihssPrecariousPainterCitation)',
+                      officialSourceUrl: kNihssOfficialNinds2025Url,
+                      copyButtonKey: const Key('copy_official_ninds_link_naming'),
                     ),
                     if (isEnglish)
                       const _StimulusPlateTab(
@@ -1537,12 +1546,18 @@ class _StimulusPlateTab extends StatefulWidget {
     required this.semanticLabel,
     required this.examinerHint,
     required this.attribution,
+    this.officialSourceLabel,
+    this.officialSourceUrl,
+    this.copyButtonKey,
   });
 
   final String assetPath;
   final String semanticLabel;
   final String examinerHint;
   final String attribution;
+  final String? officialSourceLabel;
+  final String? officialSourceUrl;
+  final Key? copyButtonKey;
 
   @override
   State<_StimulusPlateTab> createState() => _StimulusPlateTabState();
@@ -1567,6 +1582,21 @@ class _StimulusPlateTabState extends State<_StimulusPlateTab> {
 
   void _resetZoom() {
     _transformationController.value = Matrix4.identity();
+  }
+
+  Future<void> _copyOfficialSourceUrl() async {
+    final url = widget.officialSourceUrl;
+    if (url == null) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Copied official NINDS March 2025 link to clipboard'),
+          duration: Duration(seconds: 2),
+        ),
+      );
   }
 
   @override
@@ -1682,6 +1712,72 @@ class _StimulusPlateTabState extends State<_StimulusPlateTab> {
               ),
             ],
           ),
+          if (widget.officialSourceUrl != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: palette.isHighContrast ? palette.strongBorder : palette.border,
+                  width: palette.borderWidth,
+                ),
+              ),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.officialSourceLabel ??
+                            'Official NINDS March 2025 NIHSS booklet (ninds.nih.gov)',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: palette.onSurface,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.officialSourceUrl!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: palette.accent,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                  OutlinedButton.icon(
+                    key: widget.copyButtonKey,
+                    onPressed: _copyOfficialSourceUrl,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: palette.accent,
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      side: BorderSide(
+                        color: palette.isHighContrast
+                            ? palette.strongBorder
+                            : palette.accent.withValues(alpha: 0.55),
+                        width: palette.borderWidth,
+                      ),
+                    ),
+                    icon: const Icon(Icons.copy_outlined, size: 14),
+                    label: const Text(
+                      'Copy official NINDS link',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
