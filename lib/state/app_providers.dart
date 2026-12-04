@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../core/legal/legal_documents.dart';
 import '../core/media/local_plate_service.dart';
 import '../core/privacy/privacy_settings.dart';
+import '../core/services/quick_launch_service.dart';
 import '../core/speech/bedside_tts_service.dart';
 import '../data/repositories/case_repository.dart';
 import '../domain/models/case_metrics.dart';
@@ -38,6 +39,13 @@ final bedsideTtsProvider = Provider<BedsideTtsService>((ref) {
 /// Overridable with [FakeLocalPlateService] in unit/widget tests.
 final localPlateServiceProvider = Provider<LocalPlateService>((ref) {
   return DeviceLocalPlateService();
+});
+
+/// Native home/lock-screen widget & deep-link quick-launch bridge.
+final quickLaunchServiceProvider = Provider<QuickLaunchService>((ref) {
+  final service = QuickLaunchService();
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
@@ -101,6 +109,16 @@ class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
 
   Future<void> setEnablePediatricSection(bool enabled) async {
     state = state.copyWith(enablePediatricSection: enabled);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setSwipeRightAction(SwipeCaseAction action) async {
+    state = state.copyWith(swipeRightAction: action);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setSwipeLeftAction(SwipeCaseAction action) async {
+    state = state.copyWith(swipeLeftAction: action);
     await ref.read(privacySettingsStoreProvider).save(state);
   }
 
@@ -206,9 +224,10 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
 
   Future<CasePackage> createNewCase({
     PathwayMode pathwayMode = PathwayMode.adult,
+    DateTime? pagedAt,
   }) async {
     final repo = ref.read(caseRepositoryProvider);
-    final now = DateTime.now();
+    final stamp = pagedAt ?? DateTime.now();
     final number = await repo.nextCaseNumber();
     final caseId = _uuid.v4();
 
@@ -217,7 +236,7 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
       caseId: caseId,
       stageLabel: 'Baseline',
       scores: const {},
-      recordedAt: now,
+      recordedAt: stamp,
       relativeMinutesFromStart: 0,
       isPediatric: pathwayMode == PathwayMode.pediatric,
     );
@@ -226,16 +245,26 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
       id: caseId,
       caseNumber: number,
       pathwayMode: pathwayMode,
-      createdAt: now,
-      updatedAt: now,
-      metrics: CaseMetrics(pagedTime: now),
+      createdAt: stamp,
+      updatedAt: stamp,
+      metrics: CaseMetrics(pagedTime: stamp),
       nihssHistory: [initialNihss],
     );
 
     await repo.saveCase(pkg);
-    final current = state.value ?? const [];
-    state = AsyncData([pkg, ...current]);
+    final current = List<CasePackage>.from(state.value ?? const []);
+    current.add(pkg);
+    _sortCases(current);
+    state = AsyncData(current);
     return pkg;
+  }
+
+  static void _sortCases(List<CasePackage> list) {
+    list.sort((a, b) {
+      if (a.isArchived != b.isArchived) return a.isArchived ? 1 : -1;
+      if (!a.isArchived && a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+      return b.updatedAt.compareTo(a.updatedAt);
+    });
   }
 
   Future<void> updateCase(CasePackage updated) async {
@@ -250,11 +279,36 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
     } else {
       current.insert(0, stamped);
     }
-    current.sort((a, b) {
-      if (a.isArchived != b.isArchived) return a.isArchived ? 1 : -1;
-      return b.updatedAt.compareTo(a.updatedAt);
-    });
+    _sortCases(current);
     state = AsyncData(current);
+  }
+
+  /// Restores an exact snapshot of a case (used for Undo after swipe Archive/Delete).
+  Future<void> restoreCase(CasePackage snapshot) async {
+    final repo = ref.read(caseRepositoryProvider);
+    await repo.saveCase(snapshot);
+    final current = List<CasePackage>.from(state.value ?? const []);
+    final idx = current.indexWhere((c) => c.id == snapshot.id);
+    if (idx >= 0) {
+      current[idx] = snapshot;
+    } else {
+      current.add(snapshot);
+    }
+    _sortCases(current);
+    state = AsyncData(current);
+  }
+
+  Future<void> togglePin(String caseId) async {
+    final current = state.value ?? const [];
+    final pkg = current.firstWhere((c) => c.id == caseId);
+    final next = pkg.copyWith(isPinned: !pkg.isPinned);
+    final repo = ref.read(caseRepositoryProvider);
+    await repo.saveCase(next);
+    final updated = List<CasePackage>.from(current);
+    final idx = updated.indexWhere((c) => c.id == caseId);
+    if (idx >= 0) updated[idx] = next;
+    _sortCases(updated);
+    state = AsyncData(updated);
   }
 
   Future<void> addSerialNihss(String caseId, String stageLabel) async {
@@ -286,7 +340,11 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
   Future<void> toggleArchive(String caseId, {bool scrubOnArchive = true}) async {
     final current = state.value ?? const [];
     final pkg = current.firstWhere((c) => c.id == caseId);
-    var next = pkg.copyWith(isArchived: !pkg.isArchived);
+    final nextArchived = !pkg.isArchived;
+    var next = pkg.copyWith(
+      isArchived: nextArchived,
+      isPinned: nextArchived ? false : pkg.isPinned,
+    );
     if (next.isArchived && scrubOnArchive) {
       next = _scrubCase(next, DateTime.now());
     }

@@ -8,9 +8,12 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
+        # Matches both the main app (com.stwoke.stwoke) and embedded WidgetKit
+        # extension (com.stwoke.stwoke.CodeStrokeWidget) provisioning profiles.
         bundle_identifier: com.stwoke.stwoke
       vars:
         BUNDLE_ID: "com.stwoke.stwoke"
+        WIDGET_BUNDLE_ID: "com.stwoke.stwoke.CodeStrokeWidget"
       flutter: stable
       xcode: latest
       cocoapods: default
@@ -24,8 +27,10 @@ workflows:
       - name: Install CocoaPods
         script: |
           find . -name "Podfile" -execdir pod install \;
-      - name: Apply code signing profiles
+      - name: Apply code signing profiles (Runner + CodeStrokeWidget)
         script: |
+          # Signs both com.stwoke.stwoke (Runner) and com.stwoke.stwoke.CodeStrokeWidget
+          # (WidgetKit extension) and generates /Users/builder/export_options.plist.
           xcode-project use-profiles
       - name: Build signed IPA for TestFlight
         script: |
@@ -37,11 +42,14 @@ workflows:
             esac
             BUILD_NUMBER=$((LATEST_BUILD_NUMBER + 1))
           else
-            BUILD_NUMBER="${PROJECT_BUILD_NUMBER:-1}"
+            BUILD_NUMBER="${PROJECT_BUILD_NUMBER:-5}"
+          fi
+          if [ "$BUILD_NUMBER" -lt 5 ]; then
+            BUILD_NUMBER=5
           fi
           echo "Using build number: $BUILD_NUMBER"
           flutter build ipa --release \
-            --build-name=1.0.0 \
+            --build-name=1.1.0 \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:

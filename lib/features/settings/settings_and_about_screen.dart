@@ -458,6 +458,29 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                           value: settings.use24HourClock,
                           onChanged: notifier.setUse24HourClock,
                         ),
+                        const Divider(height: 16),
+                        _SwipeActionSelectorRow(
+                          dropdownKey:
+                              const Key('settings_swipe_right_dropdown'),
+                          icon: Icons.swipe_right_outlined,
+                          title: 'Case Card Swipe Right',
+                          subtitle:
+                              'Deliberate slide right gesture on Home Active Cases.',
+                          value: settings.swipeRightAction,
+                          onChanged: notifier.setSwipeRightAction,
+                        ),
+                        const Divider(height: 16),
+                        _SwipeActionSelectorRow(
+                          dropdownKey:
+                              const Key('settings_swipe_left_dropdown'),
+                          icon: Icons.swipe_left_outlined,
+                          title: 'Case Card Swipe Left',
+                          subtitle:
+                              'Deliberate slide left gesture on Home Active Cases.',
+                          value: settings.swipeLeftAction,
+                          onChanged: notifier.setSwipeLeftAction,
+                        ),
+                        const SizedBox(height: 6),
                       ],
                     ),
                   ),
@@ -761,6 +784,17 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                         ),
                         const Divider(height: 24),
                         _ReferenceItem(
+                          component: 'Secondary & Primary Stroke Prevention Trees',
+                          citation:
+                              'Kleindorfer et al., 2021 AHA/ASA Secondary Prevention & Bushnell et al., 2024 AHA/ASA Primary Prevention Guidelines.',
+                          details:
+                              '2021 Secondary Prevention: Stroke 2021;52:e364–e467 · DOI: 10.1161/STR.0000000000000375 (BP §4.2, Lipids §4.3/Table 5, ICAS §5.1.1, Anticoagulation §5.4/§5.8.2/§5.18–5.19).\n'
+                              '2024 Primary Prevention: Stroke 2024;55:e344–e424 · DOI: 10.1161/STR.0000000000000475 (AFib §3, BP §4.6, Lipids §4.7, APS §6.3.2, HFrEF §7.1).',
+                          badgeIcon: Icons.account_tree_rounded,
+                          badgeColor: palette.clear,
+                        ),
+                        const Divider(height: 24),
+                        _ReferenceItem(
                           component: 'NIHSS Bedside Scale & Stimuli',
                           citation:
                               'NINDS Know Stroke (March 2025, public domain) & PedNIHSS (Ichord et al. / TIPS).',
@@ -929,15 +963,13 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'STWOKE is designed exclusively for licensed healthcare professionals '
-                                '(physicians, neurology trainees, and acute stroke clinicians) as a '
-                                'transparent Non-Device Clinical Decision Support (CDS) reference under '
-                                'Section 520(o)(1)(E) of the Federal Food, Drug, and Cosmetic Act. '
-                                'It surfaces published clinical guidelines and FDA prescribing information '
-                                'so the clinician can independently review the clinical basis for every '
-                                'recommendation. It is not a medical device, is not intended for patient '
-                                'self-triage or time-critical automated diagnosis, and never substitutes '
-                                'for independent clinical judgment or local institutional stroke protocols.',
+                                'STWOKE is an offline AHA/ASA stroke guideline reference and NIHSS '
+                                'educational companion exclusively for healthcare professionals and '
+                                'trainees (transparent Non-Device CDS under Section 520(o)(1)(E) '
+                                'of the Federal Food, Drug, and Cosmetic Act). It is NOT a medical '
+                                'device, clinical service, diagnostic tool, or drug dosing calculator. '
+                                'Zero PHI is collected; provided AS-IS under GNU GPLv3. Independent '
+                                'clinical judgment and institutional protocols always supersede.',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   height: 1.45,
                                   color: palette.onSurface,
@@ -1420,6 +1452,110 @@ class _CustomPlateSlotRow extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _SwipeActionSelectorRow extends StatelessWidget {
+  const _SwipeActionSelectorRow({
+    required this.dropdownKey,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Key dropdownKey;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final SwipeCaseAction value;
+  final ValueChanged<SwipeCaseAction> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(icon, color: palette.accent, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: palette.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: palette.isHighContrast
+                    ? palette.strongBorder
+                    : palette.border,
+                width: palette.borderWidth,
+              ),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<SwipeCaseAction>(
+                key: dropdownKey,
+                isExpanded: true,
+                value: value,
+                dropdownColor: palette.cardSurface,
+                items: [
+                  for (final action in SwipeCaseAction.values)
+                    DropdownMenuItem<SwipeCaseAction>(
+                      value: action,
+                      child: Text(
+                        action.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: palette.onSurface,
+                        ),
+                      ),
+                    ),
+                ],
+                onChanged: (next) {
+                  if (next != null) onChanged(next);
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

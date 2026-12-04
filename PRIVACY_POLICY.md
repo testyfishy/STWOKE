@@ -2,7 +2,7 @@
 
 **Effective Date:** December 3, 2026  
 **Developer / Maintainer:** `testyfishy` (Independent Open-Source Developer)  
-**App Name:** STWOKE (Acute Stroke & NIHSS Clinical Reference)  
+**App Name:** STWOKE (Offline AHA/ASA Stroke Guideline Reference & NIHSS Educational Companion)  
 **Source Repository:** https://github.com/testyfishy/STWOKE
 
 ---
@@ -13,7 +13,7 @@
 
 - **Zero Data Collected:** We do not collect, transmit, store on external servers, sell, or share any personal information, health information, device identifiers, location data, usage analytics, or crash reports.
 - **100% Offline Local Storage:** Everything you enter in STWOKE stays strictly on your device in local storage. The release version of STWOKE does not even request network or internet permissions.
-- **Zero PHI by Design:** STWOKE is built for de-identified clinical workflow tracking and reference only. It has no fields for patient names, medical record numbers (MRNs), dates of birth, or other Protected Health Information (PHI).
+- **Zero PHI by Design:** STWOKE is an offline AHA/ASA stroke guideline reference and NIHSS educational companion for healthcare professionals and trainees — not a medical device, clinical service, diagnostic tool, or drug dosing calculator. It has no fields for patient names, medical record numbers (MRNs), dates of birth, or other Protected Health Information (PHI).
 
 ---
 

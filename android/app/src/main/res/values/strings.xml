@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="code_stroke_widget_label">CODE STROKE</string>
+    <string name="code_stroke_widget_subtitle">1-Tap · Stamp Paged</string>
+    <string name="code_stroke_widget_description">1-tap Code Stroke launch: stamps exact Paged time and opens a new case on the Clock tab.</string>
+</resources>

@@ -11,9 +11,14 @@ import '../nihss/nihss_tab.dart';
 /// Focused 3-tab bedside workspace inside a single zero-PHI Case Package:
 /// Tab 0: Clock (default entry) | Tab 1: NIHSS & BATHE | Tab 2: 2026 AHA Decision Tree
 class CaseWorkspaceScreen extends ConsumerStatefulWidget {
-  const CaseWorkspaceScreen({super.key, required this.caseId});
+  const CaseWorkspaceScreen({
+    super.key,
+    required this.caseId,
+    this.initialTabIndex = 0,
+  });
 
   final String caseId;
+  final int initialTabIndex;
 
   @override
   ConsumerState<CaseWorkspaceScreen> createState() =>
@@ -21,7 +26,13 @@ class CaseWorkspaceScreen extends ConsumerStatefulWidget {
 }
 
 class _CaseWorkspaceScreenState extends ConsumerState<CaseWorkspaceScreen> {
-  int _tabIndex = 0;
+  late int _tabIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabIndex = widget.initialTabIndex.clamp(0, 2);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -167,6 +178,7 @@ class _CaseWorkspaceScreenState extends ConsumerState<CaseWorkspaceScreen> {
           DecisionTreeTab(
             casePackage: pkg,
             onOpenClockTab: () => setState(() => _tabIndex = 0),
+            onOpenNihssTab: () => setState(() => _tabIndex = 1),
           ),
         ],
       ),
@@ -187,7 +199,7 @@ class _CaseWorkspaceScreenState extends ConsumerState<CaseWorkspaceScreen> {
           NavigationDestination(
             icon: Icon(Icons.account_tree_outlined),
             selectedIcon: Icon(Icons.account_tree),
-            label: '2026 Tree',
+            label: 'Decision Tree',
           ),
         ],
       ),

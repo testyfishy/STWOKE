@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,17 +9,19 @@ import '../../guidelines/aha_2026/guideline_metadata.dart';
 import '../../guidelines/aha_2026/ivt_contraindications.dart';
 import '../../guidelines/engine/stroke_decision_engine.dart';
 import '../../state/app_providers.dart';
-import 'antiplatelet_flowchart_widget.dart';
+import 'aspects_map_widget.dart';
 
 class DecisionTreeTab extends ConsumerStatefulWidget {
   const DecisionTreeTab({
     super.key,
     required this.casePackage,
     this.onOpenClockTab,
+    this.onOpenNihssTab,
   });
 
   final CasePackage casePackage;
   final VoidCallback? onOpenClockTab;
+  final VoidCallback? onOpenNihssTab;
 
   @override
   ConsumerState<DecisionTreeTab> createState() => _DecisionTreeTabState();
@@ -29,12 +32,241 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
   final _evtSectionKey = GlobalKey();
   bool _expandContraindicationsOverride = false;
   bool _expandRelativeAndBenefitDrawer = false;
-  bool? _expandAntiplateletFlowchartOverride;
+  String _ctaSelectedSide = 'right'; // 'right' | 'left'
+
+  late final TextEditingController _inrController;
+  late final TextEditingController _apttController;
+
+  @override
+  void initState() {
+    super.initState();
+    final ds = widget.casePackage.decisionState;
+    _inrController = TextEditingController(
+      text: ds.labInr != null ? _formatLabNumber(ds.labInr!) : '',
+    );
+    _apttController = TextEditingController(
+      text: ds.labAptt != null ? _formatLabNumber(ds.labAptt!) : '',
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant DecisionTreeTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.casePackage.id != widget.casePackage.id) {
+      final ds = widget.casePackage.decisionState;
+      _inrController.text =
+          ds.labInr != null ? _formatLabNumber(ds.labInr!) : '';
+      _apttController.text =
+          ds.labAptt != null ? _formatLabNumber(ds.labAptt!) : '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _inrController.dispose();
+    _apttController.dispose();
+    super.dispose();
+  }
+
+  static String _formatLabNumber(double value) {
+    return value == value.roundToDouble()
+        ? value.toInt().toString()
+        : value.toString();
+  }
 
   Future<void> _updateDecision(CaseDecisionState next) async {
     await ref.read(casesProvider.notifier).updateCase(
           widget.casePackage.copyWith(decisionState: next),
         );
+  }
+
+  Future<void> _setOnAnticoagulant(bool onAnticoag) async {
+    final ds = widget.casePackage.decisionState;
+    if (!onAnticoag) {
+      _inrController.clear();
+      _apttController.clear();
+      final nextAbs = Set<String>.from(ds.hitAbsoluteContraindications)
+        ..remove('lab_inr_gt_1_7')
+        ..remove('lab_aptt_gt_40s');
+      final nextRel = Set<String>.from(ds.hitRelativeContraindications)
+        ..remove('doac_exposure_lt48h');
+      await _updateDecision(
+        ds.copyWith(
+          onAnticoagulant: false,
+          clearAnticoagAgent: true,
+          clearAnticoagLastDose: true,
+          clearLabInr: true,
+          clearLabAptt: true,
+          hitAbsoluteContraindications: nextAbs,
+          hitRelativeContraindications: nextRel,
+        ),
+      );
+      return;
+    }
+    await _updateDecision(ds.copyWith(onAnticoagulant: true));
+  }
+
+  Future<void> _setAnticoagAgentAndDose({
+    String? agent,
+    String? lastDose,
+  }) async {
+    final ds = widget.casePackage.decisionState;
+    final nextAgent = agent ?? ds.anticoagAgent;
+    final nextDose = lastDose ?? ds.anticoagLastDose;
+    final isDoacUnder48 = nextAgent == 'doac' && nextDose == 'lt_48h';
+    final nextRel = Set<String>.from(ds.hitRelativeContraindications);
+    if (isDoacUnder48) {
+      nextRel.add('doac_exposure_lt48h');
+    } else if (ds.anticoagAgent == 'doac' && ds.anticoagLastDose == 'lt_48h') {
+      nextRel.remove('doac_exposure_lt48h');
+    }
+    await _updateDecision(
+      ds.copyWith(
+        onAnticoagulant: true,
+        anticoagAgent: nextAgent,
+        anticoagLastDose: nextDose,
+        hitRelativeContraindications: nextRel,
+      ),
+    );
+  }
+
+  Future<void> _onLabInrChanged(String raw) async {
+    final ds = widget.casePackage.decisionState;
+    final trimmed = raw.trim();
+    final parsed = trimmed.isEmpty ? null : double.tryParse(trimmed);
+    final nextAbs = Set<String>.from(ds.hitAbsoluteContraindications);
+    final triggersStop = parsed != null && parsed > 1.7;
+    if (triggersStop) {
+      nextAbs.add('lab_inr_gt_1_7');
+    } else {
+      nextAbs.remove('lab_inr_gt_1_7');
+    }
+    await _updateDecision(
+      ds.copyWith(
+        labInr: parsed,
+        clearLabInr: parsed == null,
+        hitAbsoluteContraindications: nextAbs,
+        contraindicationsCleared:
+            triggersStop ? false : ds.contraindicationsCleared,
+      ),
+    );
+  }
+
+  Future<void> _onLabApttChanged(String raw) async {
+    final ds = widget.casePackage.decisionState;
+    final trimmed = raw.trim();
+    final parsed = trimmed.isEmpty ? null : double.tryParse(trimmed);
+    final nextAbs = Set<String>.from(ds.hitAbsoluteContraindications);
+    final triggersStop = parsed != null && parsed > 40.0;
+    if (triggersStop) {
+      nextAbs.add('lab_aptt_gt_40s');
+    } else {
+      nextAbs.remove('lab_aptt_gt_40s');
+    }
+    await _updateDecision(
+      ds.copyWith(
+        labAptt: parsed,
+        clearLabAptt: parsed == null,
+        hitAbsoluteContraindications: nextAbs,
+        contraindicationsCleared:
+            triggersStop ? false : ds.contraindicationsCleared,
+      ),
+    );
+  }
+
+  Future<void> _setAspectsLoss(bool hasLoss) async {
+    final ds = widget.casePackage.decisionState;
+    if (!hasLoss) {
+      await _updateDecision(
+        ds.copyWith(
+          hasAspectsLoss: false,
+          aspectsScore: 10,
+          aspectsRegions: const {},
+          aspectsBand: AspectsBand.high6To10,
+        ),
+      );
+      return;
+    }
+    final nextScore = ds.aspectsScore == 10 ? 9 : ds.aspectsScore;
+    await _updateDecision(
+      ds.copyWith(
+        hasAspectsLoss: true,
+        aspectsScore: nextScore,
+        aspectsBand: AspectsBand.fromScore(nextScore),
+      ),
+    );
+  }
+
+  Future<void> _setAspectsScore(int nextScore) async {
+    final clamped = nextScore.clamp(0, 10);
+    final ds = widget.casePackage.decisionState;
+    await _updateDecision(
+      ds.copyWith(
+        hasAspectsLoss: clamped < 10 ? true : ds.hasAspectsLoss,
+        aspectsScore: clamped,
+        aspectsBand: AspectsBand.fromScore(clamped),
+      ),
+    );
+  }
+
+  Future<void> _toggleAspectsRegion(String code) async {
+    final ds = widget.casePackage.decisionState;
+    final nextRegions = Set<String>.from(ds.aspectsRegions);
+    if (nextRegions.contains(code)) {
+      nextRegions.remove(code);
+    } else {
+      nextRegions.add(code);
+    }
+    final nextScore = computeAspectsScore(nextRegions);
+    await _updateDecision(
+      ds.copyWith(
+        hasAspectsLoss: true,
+        aspectsRegions: nextRegions,
+        aspectsScore: nextScore,
+        aspectsBand: AspectsBand.fromScore(nextScore),
+      ),
+    );
+  }
+
+  Future<void> _toggleCtaOcclusion(String key) async {
+    final ds = widget.casePackage.decisionState;
+    final next = Set<String>.from(ds.ctaOcclusions);
+    if (next.contains(key)) {
+      next.remove(key);
+    } else {
+      next.add(key);
+    }
+    final derivedType = CtaVesselCatalog.primaryVesselType(
+      next,
+      m2IsDominant: ds.m2IsDominant,
+      fallback: VesselOcclusionType.pending,
+    );
+    await _updateDecision(
+      ds.copyWith(
+        ctaOcclusions: next,
+        vesselOcclusion: derivedType,
+      ),
+    );
+  }
+
+  Future<void> _setCtaNoOcclusion() async {
+    final ds = widget.casePackage.decisionState;
+    await _updateDecision(
+      ds.copyWith(
+        ctaOcclusions: const {},
+        vesselOcclusion: VesselOcclusionType.none,
+      ),
+    );
+  }
+
+  Future<void> _setCtaPending() async {
+    final ds = widget.casePackage.decisionState;
+    await _updateDecision(
+      ds.copyWith(
+        ctaOcclusions: const {},
+        vesselOcclusion: VesselOcclusionType.pending,
+      ),
+    );
   }
 
   Future<void> _toggleAbsoluteContraindication(String id) async {
@@ -157,48 +389,51 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
             eval.ivtStatus != IvtDecisionStatus.outsideIvtWindow &&
             eval.ivtStatus != IvtDecisionStatus.hemorrhageStop;
 
+    // Hide Advanced Imaging (CTP / MRI) completely when LKW window is < 4.5 h;
+    // show automatically when > 4.5 h (4.5-6h, 6-9h, 9-24h, >24h, Wake-Up, or unset).
     final showAdvancedImagingCard = !isPeds &&
         eval.ivtStatus != IvtDecisionStatus.hemorrhageStop &&
-        (window == LkwWindowCategory.h4_5To6 ||
-            window == LkwWindowCategory.h6To9 ||
-            window == LkwWindowCategory.h9To24 ||
-            window == LkwWindowCategory.wakeUpUnknown);
+        window != LkwWindowCategory.under4_5h;
+
+    final effectiveAbsHits = ds.effectiveAbsoluteContraindications;
+    final effectiveRelHits = ds.effectiveRelativeContraindications;
+    final effectiveAspects = ds.effectiveAspectsBand;
+
+    final hasAnteriorLvoSelected = ds.ctaOcclusions.isNotEmpty
+        ? ds.ctaOcclusions.any(CtaVesselCatalog.anteriorLvoKeys.contains)
+        : ds.vesselOcclusion == VesselOcclusionType.anteriorLvo;
+    final hasBasilarSelected = ds.ctaOcclusions.isNotEmpty
+        ? ds.ctaOcclusions.contains(CtaVesselCatalog.basilarKey)
+        : ds.vesselOcclusion == VesselOcclusionType.basilarPosterior;
+    final hasM2Selected = ds.ctaOcclusions.any(CtaVesselCatalog.m2Keys.contains);
+    final hasDominantM2Selected = ds.ctaOcclusions.isNotEmpty
+        ? (hasM2Selected && ds.m2IsDominant)
+        : ds.vesselOcclusion == VesselOcclusionType.dominantProxM2;
+    final hasAnyEvtTarget = ds.hasAnyEvtTargetOcclusion;
 
     final showLargeCoreGate = !isPeds &&
-        ds.vesselOcclusion == VesselOcclusionType.anteriorLvo &&
+        hasAnteriorLvoSelected &&
         ds.preStrokeMrs == PreStrokeMrsBand.mrs0To1 &&
         window != null &&
         ((window.isEarlyEvt0To6h &&
-                ds.aspectsBand == AspectsBand.veryLarge0To2) ||
+                effectiveAspects == AspectsBand.veryLarge0To2) ||
             (window.isLateEvt6To24h &&
-                ds.aspectsBand == AspectsBand.largeCore3To5));
+                effectiveAspects == AspectsBand.largeCore3To5));
 
     final showEvtAvailabilityToggle = !isPeds &&
-        ds.vesselOcclusion.isEvtTargetVessel &&
+        hasAnyEvtTarget &&
         (window == LkwWindowCategory.h4_5To6 ||
             window == LkwWindowCategory.h6To9 ||
             window == LkwWindowCategory.h9To24 ||
             window == LkwWindowCategory.wakeUpUnknown);
 
     final showPediatricSalvageableGate = isPeds &&
-        ds.vesselOcclusion.isEvtTargetVessel &&
+        hasAnyEvtTarget &&
         window != LkwWindowCategory.over24h &&
         (normalizedPedAgeBand == PediatricAgeBandIds.youngChild28dTo5y ||
             (normalizedPedAgeBand == PediatricAgeBandIds.child6To17y &&
                 window != null &&
                 window.isLateEvt6To24h));
-
-    final showAntiplateletFlowchartCard =
-        !isPeds && eval.ivtStatus != IvtDecisionStatus.hemorrhageStop;
-    final eligibleForRevascularization =
-        eval.isIvtEligible || eval.isEvtCandidate;
-    final autoExpandAntiplateletFlowchart = !eligibleForRevascularization &&
-        (eval.ivtStatus == IvtDecisionStatus.minorNonDisablingNoIvt ||
-            eval.ivtStatus == IvtDecisionStatus.outsideIvtWindow ||
-            eval.ivtStatus == IvtDecisionStatus.contraindicatedShortCircuit ||
-            window == LkwWindowCategory.over24h);
-    final isAntiplateletFlowchartExpanded =
-        _expandAntiplateletFlowchartOverride ?? autoExpandAntiplateletFlowchart;
 
     return SingleChildScrollView(
       key: const Key('decision_tree_list'),
@@ -378,6 +613,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                       value: batheStatusText,
                       accentColor: batheStatusColor,
                       surfaceColor: batheStatusSurface,
+                      onTap: widget.onOpenNihssTab,
                     ),
                   ],
                 ),
@@ -422,6 +658,43 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                     ),
                   ],
                 ),
+
+                // NCCT ASPECTS Loss Gate + Numeric Stepper + Collapsible 10-Region ASPECTS Map
+                if (!isPeds && ds.ncctShowsIch != true) ...[
+                  const SizedBox(height: 10),
+                  _AspectsLossGateSection(
+                    decisionState: ds,
+                    onSetAspectsLoss: _setAspectsLoss,
+                    onSetSide: (side) =>
+                        _updateDecision(ds.copyWith(aspectsSide: side)),
+                    onSetScore: _setAspectsScore,
+                    onToggleRegion: _toggleAspectsRegion,
+                    onResetRegions: () => _updateDecision(
+                      ds.copyWith(
+                        aspectsRegions: const {},
+                        aspectsScore: 10,
+                        aspectsBand: AspectsBand.high6To10,
+                      ),
+                    ),
+                  ),
+                ],
+
+                // Anticoagulation Case Context Gate (Auto-wires INR > 1.7, aPTT > 40, DOAC < 48h)
+                if (ds.ncctShowsIch != true) ...[
+                  const SizedBox(height: 10),
+                  _AnticoagulationGateSection(
+                    decisionState: ds,
+                    inrController: _inrController,
+                    apttController: _apttController,
+                    onSetOnAnticoagulant: _setOnAnticoagulant,
+                    onSelectAgent: (agent) =>
+                        _setAnticoagAgentAndDose(agent: agent),
+                    onSelectLastDose: (dose) =>
+                        _setAnticoagAgentAndDose(lastDose: dose),
+                    onInrChanged: _onLabInrChanged,
+                    onApttChanged: _onLabApttChanged,
+                  ),
+                ],
 
                 // Pediatric Categorical Age Band Chips (Zero DOB / Exact Age) + SCD Alert
                 if (isPeds) ...[
@@ -581,10 +854,8 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                           _QuickExclusionChip(
                             key: Key('exclusion_chip_${item.id}'),
                             label: item.chipLabel ?? item.shortTitle,
-                            selected: ds.hitAbsoluteContraindications
-                                .contains(item.id),
-                            icon: ds.hitAbsoluteContraindications
-                                    .contains(item.id)
+                            selected: effectiveAbsHits.contains(item.id),
+                            icon: effectiveAbsHits.contains(item.id)
                                 ? Icons.cancel
                                 : Icons.warning_amber_rounded,
                             accentColor: palette.critical,
@@ -615,8 +886,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                             in kRapidFireAbsoluteContraindications) ...[
                           _Table8ContraTile(
                             item: item,
-                            isSelected: ds.hitAbsoluteContraindications
-                                .contains(item.id),
+                            isSelected: effectiveAbsHits.contains(item.id),
                             onTap: () =>
                                 _toggleAbsoluteContraindication(item.id),
                           ),
@@ -680,10 +950,10 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                           key: Key('relative_quick_${spec.keyId}'),
                           label: spec.label,
                           selected: spec.relativeIds.any(
-                            ds.hitRelativeContraindications.contains,
+                            effectiveRelHits.contains,
                           ),
                           icon: spec.relativeIds.any(
-                            ds.hitRelativeContraindications.contains,
+                            effectiveRelHits.contains,
                           )
                               ? Icons.warning_amber_rounded
                               : Icons.info_outline,
@@ -728,17 +998,16 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                                   ),
                                 ),
                                 Text(
-                                  ds.hitRelativeContraindications.isEmpty
+                                  effectiveRelHits.isEmpty
                                       ? '2026 Table 8 Tiers 2 & 1 · Tap to inspect or flag cautions'
-                                      : '${ds.hitRelativeContraindications.length} relative caution(s) flagged for individualized review',
+                                      : '${effectiveRelHits.length} relative caution(s) flagged for individualized review',
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: ds.hitRelativeContraindications.isEmpty
+                                    color: effectiveRelHits.isEmpty
                                         ? palette.mutedText
                                         : palette.caution,
-                                    fontWeight:
-                                        ds.hitRelativeContraindications.isEmpty
-                                            ? FontWeight.w400
-                                            : FontWeight.w700,
+                                    fontWeight: effectiveRelHits.isEmpty
+                                        ? FontWeight.w400
+                                        : FontWeight.w700,
                                   ),
                                 ),
                               ],
@@ -774,8 +1043,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                     for (final item in kIvtRelativeContraindications) ...[
                       _Table8ContraTile(
                         item: item,
-                        isSelected:
-                            ds.hitRelativeContraindications.contains(item.id),
+                        isSelected: effectiveRelHits.contains(item.id),
                         onTap: () => _toggleRelativeContraindication(item.id),
                       ),
                       const SizedBox(height: 6),
@@ -805,152 +1073,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
           const SizedBox(height: 12),
         ],
 
-        // 3. Minor Stroke (NIHSS 0-5) Disabling Deficit Gate (BATHE Criteria)
-        if (eval.requiresDisablingGate) ...[
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(
-                color: palette.caution,
-                width: palette.borderWidth,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.accessibility_new,
-                        color: palette.caution,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${isPeds ? "PedNIHSS" : "NIHSS"} is $latestNihss (0–5) — Is the Deficit Clearly Disabling?',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: palette.caution,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Table 4 BATHE ADLs: Bathing/dressing, Ambulating, Toileting, Hygiene, Eating (+ return to work & independent swallowing). Clearly disabling: complete hemianopsia (≥2), severe aphasia (≥2), severe neglect/extinction (≥2), or weakness limiting sustained effort against gravity (≥2).',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: palette.mutedText,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: ds.disablingDeficit == true
-                              ? palette.cautionSurface
-                              : null,
-                          foregroundColor: ds.disablingDeficit == true
-                              ? palette.caution
-                              : palette.onSurface,
-                          side: ds.disablingDeficit == true
-                              ? BorderSide(
-                                  color: palette.caution,
-                                  width: palette.borderWidth,
-                                )
-                              : null,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                        ),
-                        onPressed: () =>
-                            _updateDecision(ds.copyWith(disablingDeficit: true)),
-                        icon: const Icon(Icons.warning_amber_rounded, size: 18),
-                        label: const Text(
-                          'YES — Disabling',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: ds.disablingDeficit == false
-                              ? palette.accentSurface
-                              : null,
-                          foregroundColor: ds.disablingDeficit == false
-                              ? palette.accent
-                              : palette.onSurface,
-                          side: ds.disablingDeficit == false
-                              ? BorderSide(
-                                  color: palette.accent,
-                                  width: palette.borderWidth,
-                                )
-                              : null,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                        ),
-                        onPressed: () => _updateDecision(
-                          ds.copyWith(disablingDeficit: false),
-                        ),
-                        icon: const Icon(Icons.check_circle_outline, size: 18),
-                        label: const Text(
-                          'NO — Non-Disabling (DAPT)',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Optional Coarse Clinical Landmarks (Zero-PHI)',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: palette.mutedText,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final lm in ClinicalLandmark.values)
-                        FilterChip(
-                          visualDensity: VisualDensity.compact,
-                          label: Text(
-                            lm.label,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          selected: ds.selectedLandmarks.contains(lm),
-                          onSelected: (sel) {
-                            final next =
-                                Set<ClinicalLandmark>.from(ds.selectedLandmarks);
-                            if (sel) {
-                              next.add(lm);
-                            } else {
-                              next.remove(lm);
-                            }
-                            _updateDecision(ds.copyWith(selectedLandmarks: next));
-                          },
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-
-        // 4. IVT VERDICT BANNER (with 1-tap expandable Guideline Basis drawer)
+        // 3. IVT VERDICT BANNER (BATHE is exclusively in the NIHSS tab & mirrored in the top status strip)
         _VerdictBannerCard(
           title: isPeds
               ? 'PEDIATRIC IV THROMBOLYSIS (ALTEPLASE ONLY)'
@@ -967,9 +1090,11 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
 
         const SizedBox(height: 12),
 
-        // 5. Extended / Wake-Up Advanced Selection Imaging Card
+        // 4. Conditional Extended / Wake-Up Advanced Selection Imaging Card
+        // Hidden completely when LKW window is < 4.5 h; shown automatically otherwise.
         if (showAdvancedImagingCard) ...[
           Card(
+            key: const Key('advanced_imaging_card'),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(
@@ -1010,7 +1135,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
           const SizedBox(height: 12),
         ],
 
-        // 6. SMART PROGRESSIVE DISCLOSURE EVT SECTION (Short-circuit scroll target)
+        // 5. SMART PROGRESSIVE DISCLOSURE EVT SECTION (Short-circuit scroll target)
         Container(
           key: _evtSectionKey,
           child: Column(
@@ -1032,30 +1157,33 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          'CTA / MRA Vessel Occlusion',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: palette.mutedText,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final occ in VesselOcclusionType.values)
-                              ChoiceChip(
-                                label: Text(occ.label),
-                                selected: ds.vesselOcclusion == occ,
-                                onSelected: (_) => _updateDecision(
-                                  ds.copyWith(vesselOcclusion: occ),
-                                ),
+                        _BilateralCtaVesselSelector(
+                          selectedSide: _ctaSelectedSide,
+                          onSelectSide: (s) =>
+                              setState(() => _ctaSelectedSide = s),
+                          ctaOcclusions: ds.ctaOcclusions,
+                          vesselOcclusion: ds.vesselOcclusion,
+                          m2IsDominant: ds.m2IsDominant,
+                          onToggleVessel: _toggleCtaOcclusion,
+                          onSelectNoOcclusion: _setCtaNoOcclusion,
+                          onSelectPending: _setCtaPending,
+                          onSetM2Dominant: (dominant) {
+                            final derived = CtaVesselCatalog.primaryVesselType(
+                              ds.ctaOcclusions,
+                              m2IsDominant: dominant,
+                              fallback: ds.vesselOcclusion,
+                            );
+                            _updateDecision(
+                              ds.copyWith(
+                                m2IsDominant: dominant,
+                                vesselOcclusion: derived,
                               ),
-                          ],
+                            );
+                          },
                         ),
 
                         // Progressive Disclosure 1: Pre-Stroke mRS (Adult target vessels)
-                        if (!isPeds && ds.vesselOcclusion.isEvtTargetVessel) ...[
+                        if (!isPeds && hasAnyEvtTarget) ...[
                           const SizedBox(height: 12),
                           Text(
                             'Pre-Stroke Functional Baseline (mRS)',
@@ -1080,15 +1208,15 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                           ),
                         ],
 
-                        // Progressive Disclosure 2: Anterior ASPECTS Band
+                        // Progressive Disclosure 2: Anterior ASPECTS Band (synced with NCCT ASPECTS Gate)
                         if (!isPeds &&
-                            (ds.vesselOcclusion ==
-                                    VesselOcclusionType.anteriorLvo ||
-                                ds.vesselOcclusion ==
-                                    VesselOcclusionType.dominantProxM2)) ...[
+                            (hasAnteriorLvoSelected ||
+                                hasDominantM2Selected)) ...[
                           const SizedBox(height: 12),
                           Text(
-                            'Baseline NCCT / MRI ASPECTS Band',
+                            ds.hasAspectsLoss
+                                ? 'Baseline NCCT ASPECTS Band (Synced: ${formatAspectsReadout(side: ds.aspectsSide, score: ds.aspectsScore, regions: ds.aspectsRegions)})'
+                                : 'Baseline NCCT / MRI ASPECTS Band',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: palette.mutedText,
                             ),
@@ -1101,10 +1229,26 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                               for (final asp in AspectsBand.values)
                                 ChoiceChip(
                                   label: Text(asp.label),
-                                  selected: ds.aspectsBand == asp,
-                                  onSelected: (_) => _updateDecision(
-                                    ds.copyWith(aspectsBand: asp),
-                                  ),
+                                  selected: effectiveAspects == asp,
+                                  onSelected: (_) {
+                                    final mappedScore = switch (asp) {
+                                      AspectsBand.veryLarge0To2 => 2,
+                                      AspectsBand.largeCore3To5 => 4,
+                                      AspectsBand.high6To10 => 10,
+                                      AspectsBand.unknown => 10,
+                                    };
+                                    _updateDecision(
+                                      ds.copyWith(
+                                        aspectsBand: asp,
+                                        hasAspectsLoss:
+                                            asp == AspectsBand.largeCore3To5 ||
+                                                asp ==
+                                                    AspectsBand.veryLarge0To2,
+                                        aspectsScore: mappedScore,
+                                        aspectsRegions: const {},
+                                      ),
+                                    );
+                                  },
                                 ),
                             ],
                           ),
@@ -1173,9 +1317,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                         ],
 
                         // Progressive Disclosure 4: Basilar PC-ASPECTS >= 6 Gate
-                        if (!isPeds &&
-                            ds.vesselOcclusion ==
-                                VesselOcclusionType.basilarPosterior) ...[
+                        if (!isPeds && hasBasilarSelected) ...[
                           const SizedBox(height: 12),
                           Container(
                             width: double.infinity,
@@ -1339,96 +1481,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
 
         const SizedBox(height: 16),
 
-        // 6B. Interactive Antiplatelet Flowchart (2026 AHA/ASA Figure 4, p. e379)
-        if (showAntiplateletFlowchartCard) ...[
-          Card(
-            key: const Key('antiplatelet_flowchart_card'),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(
-                color: isAntiplateletFlowchartExpanded
-                    ? palette.accent
-                    : (palette.isHighContrast
-                        ? palette.strongBorder
-                        : palette.border),
-                width: isAntiplateletFlowchartExpanded
-                    ? (palette.isHighContrast ? 2.0 : 1.5)
-                    : palette.borderWidth,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InkWell(
-                    key: const Key('antiplatelet_flowchart_toggle'),
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => setState(
-                      () => _expandAntiplateletFlowchartOverride =
-                          !isAntiplateletFlowchartExpanded,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.account_tree_outlined,
-                            color: palette.accent,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Interactive Antiplatelet Flowchart (2026 AHA Fig. 4)',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  eligibleForRevascularization
-                                      ? 'Revascularization active (IVT/EVT) · Tap to inspect post-protocol branches'
-                                      : 'DAPT vs SAPT for noncardioembolic AIS / TIA · Synced with NIHSS & LKN',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: palette.mutedText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            isAntiplateletFlowchartExpanded
-                                ? Icons.expand_less
-                                : Icons.expand_more,
-                            color: palette.mutedText,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (isAntiplateletFlowchartExpanded) ...[
-                    const Divider(height: 20),
-                    AntiplateletFlowchartWidget(
-                      eligibleForRevascularization:
-                          eligibleForRevascularization,
-                      latestNihss: latestNihss,
-                      window: window,
-                      decisionState: ds,
-                      onUpdateDecision: _updateDecision,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-
-        // 7. Recommended Imaging Steps
+        // 6. Recommended Imaging Steps
         if (eval.imagingActions.isNotEmpty) ...[
           Text(
             'Imaging Pathway Recommendations',
@@ -2452,6 +2505,952 @@ class _QuickExclusionChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// NCCT ASPECTS Loss binary toggle + Left/Right hemisphere toggle + 0–10
+/// numeric stepper + collapsible Interactive 10-Region ASPECTS Map.
+class _AspectsLossGateSection extends StatelessWidget {
+  const _AspectsLossGateSection({
+    required this.decisionState,
+    required this.onSetAspectsLoss,
+    required this.onSetSide,
+    required this.onSetScore,
+    required this.onToggleRegion,
+    required this.onResetRegions,
+  });
+
+  final CaseDecisionState decisionState;
+  final ValueChanged<bool> onSetAspectsLoss;
+  final ValueChanged<String> onSetSide;
+  final ValueChanged<int> onSetScore;
+  final ValueChanged<String> onToggleRegion;
+  final VoidCallback onResetRegions;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+    final hasLoss = decisionState.hasAspectsLoss;
+    final score = decisionState.aspectsScore;
+    final side = decisionState.aspectsSide;
+    final regions = decisionState.aspectsRegions;
+
+    final isExplicitNoLoss =
+        !hasLoss && decisionState.aspectsBand == AspectsBand.high6To10;
+    final scoreColor = score >= 6
+        ? palette.clear
+        : (score >= 3 ? palette.caution : palette.critical);
+    final scoreSurface = score >= 6
+        ? palette.clearSurface
+        : (score >= 3 ? palette.cautionSurface : palette.criticalSurface);
+
+    return Container(
+      key: const Key('aspects_loss_toggle'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: hasLoss
+            ? scoreSurface.withValues(alpha: 0.35)
+            : (isExplicitNoLoss
+                ? palette.clearSurface.withValues(alpha: 0.35)
+                : palette.surface),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: hasLoss
+              ? scoreColor
+              : (isExplicitNoLoss
+                  ? palette.clear
+                  : (palette.isHighContrast
+                      ? palette.strongBorder
+                      : palette.border)),
+          width: hasLoss || isExplicitNoLoss ? 1.5 : palette.borderWidth,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.grid_view_rounded,
+                    size: 16,
+                    color: hasLoss ? scoreColor : palette.mutedText,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'ASPECTS Loss on NCCT?',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: palette.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: palette.cardSurface,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: palette.isHighContrast
+                        ? palette.strongBorder
+                        : palette.border,
+                    width: palette.borderWidth,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: IntrinsicHeight(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CtBleedSegment(
+                        key: const Key('aspects_loss_no'),
+                        label: 'No (10)',
+                        selected: isExplicitNoLoss,
+                        activeColor: palette.clear,
+                        activeSurface: palette.clearSurface,
+                        onTap: () => onSetAspectsLoss(false),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: palette.isHighContrast
+                            ? palette.strongBorder
+                            : palette.border,
+                      ),
+                      _CtBleedSegment(
+                        key: const Key('aspects_loss_yes'),
+                        label: 'Yes',
+                        selected: hasLoss,
+                        activeColor: palette.caution,
+                        activeSurface: palette.cautionSurface,
+                        onTap: () => onSetAspectsLoss(true),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (hasLoss) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                // Left / Right Hemisphere toggle
+                Container(
+                  decoration: BoxDecoration(
+                    color: palette.cardSurface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: palette.isHighContrast
+                          ? palette.strongBorder
+                          : palette.border,
+                      width: palette.borderWidth,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: IntrinsicHeight(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _CtBleedSegment(
+                          key: const Key('aspects_side_left'),
+                          label: 'Left',
+                          selected: side != 'right',
+                          activeColor: palette.accent,
+                          activeSurface: palette.accentSurface,
+                          onTap: () => onSetSide('left'),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: palette.isHighContrast
+                              ? palette.strongBorder
+                              : palette.border,
+                        ),
+                        _CtBleedSegment(
+                          key: const Key('aspects_side_right'),
+                          label: 'Right',
+                          selected: side == 'right',
+                          activeColor: palette.accent,
+                          activeSurface: palette.accentSurface,
+                          onTap: () => onSetSide('right'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Numeric 0-10 ASPECTS Stepper
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: palette.cardSurface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: scoreColor,
+                      width: palette.borderWidth,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: const Key('aspects_score_decrement'),
+                        tooltip: 'Decrease ASPECTS',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.remove, size: 18),
+                        onPressed:
+                            score > 0 ? () => onSetScore(score - 1) : null,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          'ASPECTS $score',
+                          key: const Key('aspects_score_value'),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: scoreColor,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('aspects_score_increment'),
+                        tooltip: 'Increase ASPECTS',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.add, size: 18),
+                        onPressed:
+                            score < 10 ? () => onSetScore(score + 1) : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${formatAspectsReadout(side: side, score: score, regions: regions)} · ${AspectsBand.fromScore(score).label}',
+              key: const Key('aspects_summary_line'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: scoreColor,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Material(
+              color: palette.cardSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+                side: BorderSide(
+                  color: palette.isHighContrast
+                      ? palette.strongBorder
+                      : palette.border,
+                  width: palette.borderWidth,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  key: const Key('aspects_map_expansion_tile'),
+                  initiallyExpanded: false,
+                  tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+                  childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                  leading: Icon(
+                    Icons.map_outlined,
+                    size: 18,
+                    color: palette.accent,
+                  ),
+                  title: Text(
+                    'Interactive 10-Region ASPECTS Map',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: palette.onSurface,
+                    ),
+                  ),
+                  subtitle: Text(
+                    regions.isEmpty
+                        ? 'Tap regions (C, L, IC, I, M1–M6) to auto-score'
+                        : '${regions.length} region(s) marked · Tap to adjust',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.mutedText,
+                    ),
+                  ),
+                  children: [
+                    AspectsMapWidget(
+                      side: side,
+                      selectedRegions: regions,
+                      score: score,
+                      onToggleRegion: onToggleRegion,
+                      onClearAll: onResetRegions,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Anticoagulation Case Context Gate: reveals Agent, Last Dose, and strictly
+/// numeric INR & aPTT (s) fields when `Yes`, auto-wiring INR > 1.7, aPTT > 40,
+/// and DOAC < 48 h into the IVT contraindication engine & exclusion wall.
+class _AnticoagulationGateSection extends StatelessWidget {
+  const _AnticoagulationGateSection({
+    required this.decisionState,
+    required this.inrController,
+    required this.apttController,
+    required this.onSetOnAnticoagulant,
+    required this.onSelectAgent,
+    required this.onSelectLastDose,
+    required this.onInrChanged,
+    required this.onApttChanged,
+  });
+
+  final CaseDecisionState decisionState;
+  final TextEditingController inrController;
+  final TextEditingController apttController;
+  final ValueChanged<bool> onSetOnAnticoagulant;
+  final ValueChanged<String> onSelectAgent;
+  final ValueChanged<String> onSelectLastDose;
+  final ValueChanged<String> onInrChanged;
+  final ValueChanged<String> onApttChanged;
+
+  static const _agents = [
+    (id: 'warfarin', label: 'Warfarin'),
+    (id: 'doac', label: 'DOAC'),
+    (id: 'heparin_lmwh', label: 'Heparin/LMWH'),
+    (id: 'other', label: 'Other'),
+  ];
+
+  static const _doses = [
+    (id: 'lt_48h', label: '< 48 h'),
+    (id: 'gte_48h', label: '≥ 48 h'),
+    (id: 'unknown', label: 'Unknown'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+    final onAnticoag = decisionState.onAnticoagulant;
+    final inrHigh =
+        decisionState.labInr != null && decisionState.labInr! > 1.7;
+    final apttHigh =
+        decisionState.labAptt != null && decisionState.labAptt! > 40.0;
+    final doacRecent = onAnticoag == true &&
+        decisionState.anticoagAgent == 'doac' &&
+        decisionState.anticoagLastDose == 'lt_48h';
+    final hasStop = inrHigh || apttHigh;
+
+    final borderColor = hasStop
+        ? palette.critical
+        : (onAnticoag == true
+            ? palette.caution
+            : (onAnticoag == false
+                ? palette.clear
+                : (palette.isHighContrast
+                    ? palette.strongBorder
+                    : palette.border)));
+
+    return Container(
+      key: const Key('anticoag_gate_toggle'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: hasStop
+            ? palette.criticalSurface.withValues(alpha: 0.4)
+            : (onAnticoag == true
+                ? palette.cautionSurface.withValues(alpha: 0.35)
+                : (onAnticoag == false
+                    ? palette.clearSurface.withValues(alpha: 0.35)
+                    : palette.surface)),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: borderColor,
+          width: onAnticoag != null ? 1.5 : palette.borderWidth,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.medication_liquid_outlined,
+                    size: 16,
+                    color: hasStop
+                        ? palette.critical
+                        : (onAnticoag == true
+                            ? palette.caution
+                            : (onAnticoag == false
+                                ? palette.clear
+                                : palette.mutedText)),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'On Blood Thinner / Anticoagulant?',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: palette.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: palette.cardSurface,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: palette.isHighContrast
+                        ? palette.strongBorder
+                        : palette.border,
+                    width: palette.borderWidth,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: IntrinsicHeight(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CtBleedSegment(
+                        key: const Key('anticoag_no'),
+                        label: 'No',
+                        selected: onAnticoag == false,
+                        activeColor: palette.clear,
+                        activeSurface: palette.clearSurface,
+                        onTap: () => onSetOnAnticoagulant(false),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: palette.isHighContrast
+                            ? palette.strongBorder
+                            : palette.border,
+                      ),
+                      _CtBleedSegment(
+                        key: const Key('anticoag_yes'),
+                        label: 'Yes',
+                        selected: onAnticoag == true,
+                        activeColor:
+                            hasStop ? palette.critical : palette.caution,
+                        activeSurface: hasStop
+                            ? palette.criticalSurface
+                            : palette.cautionSurface,
+                        onTap: () => onSetOnAnticoagulant(true),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (onAnticoag == true) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Anticoagulant Agent',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: palette.mutedText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final a in _agents)
+                  ChoiceChip(
+                    key: Key('anticoag_agent_${a.id}'),
+                    label: Text(a.label),
+                    selected: decisionState.anticoagAgent == a.id,
+                    selectedColor: palette.cautionSurface,
+                    onSelected: (_) => onSelectAgent(a.id),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Last Dose Timing',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: palette.mutedText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final d in _doses)
+                  ChoiceChip(
+                    key: Key('anticoag_dose_${d.id}'),
+                    label: Text(d.label),
+                    selected: decisionState.anticoagLastDose == d.id,
+                    selectedColor: palette.cautionSurface,
+                    onSelected: (_) => onSelectLastDose(d.id),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                final stackLabs =
+                    constraints.maxWidth < 300 || textScale >= 1.25;
+                final inrField = _NumericLabField(
+                  fieldKey: const Key('anticoag_inr_input'),
+                  controller: inrController,
+                  label: 'INR (Cutoff > 1.7)',
+                  hint: 'e.g. 1.2',
+                  isAlert: inrHigh,
+                  alertLabel: 'INR > 1.7 · IVT Stop',
+                  onChanged: onInrChanged,
+                );
+                final apttField = _NumericLabField(
+                  fieldKey: const Key('anticoag_aptt_input'),
+                  controller: apttController,
+                  label: 'aPTT (s) (Cutoff > 40)',
+                  hint: 'e.g. 32',
+                  isAlert: apttHigh,
+                  alertLabel: 'aPTT > 40 s · IVT Stop',
+                  onChanged: onApttChanged,
+                );
+                if (stackLabs) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      inrField,
+                      const SizedBox(height: 8),
+                      apttField,
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: inrField),
+                    const SizedBox(width: 8),
+                    Expanded(child: apttField),
+                  ],
+                );
+              },
+            ),
+            if (doacRecent) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('anticoag_doac_lt48h_banner'),
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: palette.cautionSurface,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: palette.caution,
+                    width: palette.borderWidth,
+                  ),
+                ),
+                child: Text(
+                  'Auto-flagged in Table 8 Relative Cautions: DOAC < 48 h (individualize risk-benefit; check anti-Xa / thrombin time / reversal).',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: palette.caution,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _NumericLabField extends StatelessWidget {
+  const _NumericLabField({
+    required this.fieldKey,
+    required this.controller,
+    required this.label,
+    required this.hint,
+    required this.isAlert,
+    required this.alertLabel,
+    required this.onChanged,
+  });
+
+  final Key fieldKey;
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final bool isAlert;
+  final String alertLabel;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    return TextField(
+      key: fieldKey,
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*$')),
+      ],
+      onChanged: onChanged,
+      style: TextStyle(
+        fontWeight: FontWeight.w700,
+        color: isAlert ? palette.critical : palette.onSurface,
+      ),
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: isAlert ? palette.criticalSurface : palette.cardSurface,
+        labelText: label,
+        hintText: hint,
+        helperText: isAlert ? alertLabel : null,
+        helperStyle: TextStyle(
+          color: palette.critical,
+          fontWeight: FontWeight.w800,
+          fontSize: 11,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: isAlert ? palette.critical : palette.border,
+          ),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: isAlert ? palette.critical : palette.border,
+            width: isAlert ? 1.8 : palette.borderWidth,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(
+            color: isAlert ? palette.critical : palette.accent,
+            width: 1.8,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bilateral Multi-Vessel CTA / MRA Occlusion Selector supporting simultaneous
+/// bilateral and multi-territory clots (e.g., R ICA + L P1, R M1 + Basilar).
+class _BilateralCtaVesselSelector extends StatelessWidget {
+  const _BilateralCtaVesselSelector({
+    required this.selectedSide,
+    required this.onSelectSide,
+    required this.ctaOcclusions,
+    required this.vesselOcclusion,
+    required this.m2IsDominant,
+    required this.onToggleVessel,
+    required this.onSelectNoOcclusion,
+    required this.onSelectPending,
+    required this.onSetM2Dominant,
+  });
+
+  final String selectedSide; // 'right' | 'left'
+  final ValueChanged<String> onSelectSide;
+  final Set<String> ctaOcclusions;
+  final VesselOcclusionType vesselOcclusion;
+  final bool m2IsDominant;
+  final ValueChanged<String> onToggleVessel;
+  final VoidCallback onSelectNoOcclusion;
+  final VoidCallback onSelectPending;
+  final ValueChanged<bool> onSetM2Dominant;
+
+  static const _anteriorVessels = [
+    (suffix: 'ICA', label: 'ICA'),
+    (suffix: 'M1', label: 'M1'),
+    (suffix: 'M2', label: 'M2'),
+    (suffix: 'M3', label: 'M3'),
+  ];
+
+  static const _posteriorVessels = [
+    (suffix: 'VERT', label: 'Vertebral'),
+    (suffix: 'P1', label: 'P1'),
+    (suffix: 'P2', label: 'P2'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+    final sidePrefix = selectedSide == 'left' ? 'L' : 'R';
+    final orderedActive = CtaVesselCatalog.orderedKeys(ctaOcclusions);
+    final isPending =
+        ctaOcclusions.isEmpty && vesselOcclusion == VesselOcclusionType.pending;
+    final isNone =
+        ctaOcclusions.isEmpty && vesselOcclusion == VesselOcclusionType.none;
+    final hasM2 = ctaOcclusions.any(CtaVesselCatalog.m2Keys.contains);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'CTA / MRA Vessel Occlusion (Multi-Vessel Bilateral Selector)',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: palette.mutedText,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Quick Pending / No Occlusion pills + Right / Left Hemisphere toggle
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ChoiceChip(
+              key: const Key('cta_occlusion_pending'),
+              label: const Text('CTA Pending'),
+              selected: isPending,
+              onSelected: (_) => onSelectPending(),
+            ),
+            ChoiceChip(
+              key: const Key('cta_occlusion_none'),
+              label: const Text('No Occlusion'),
+              selected: isNone,
+              selectedColor: palette.clearSurface,
+              onSelected: (_) => onSelectNoOcclusion(),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: palette.isHighContrast
+                      ? palette.strongBorder
+                      : palette.border,
+                  width: palette.borderWidth,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: IntrinsicHeight(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _CtBleedSegment(
+                      key: const Key('cta_side_right'),
+                      label: 'Right',
+                      selected: selectedSide != 'left',
+                      activeColor: palette.accent,
+                      activeSurface: palette.accentSurface,
+                      onTap: () => onSelectSide('right'),
+                    ),
+                    VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: palette.isHighContrast
+                          ? palette.strongBorder
+                          : palette.border,
+                    ),
+                    _CtBleedSegment(
+                      key: const Key('cta_side_left'),
+                      label: 'Left',
+                      selected: selectedSide == 'left',
+                      activeColor: palette.accent,
+                      activeSurface: palette.accentSurface,
+                      onTap: () => onSelectSide('left'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 10),
+
+        // Anterior multi-select (for active Right/Left hemisphere)
+        Text(
+          '${selectedSide == "left" ? "Left" : "Right"} Anterior Circulation',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: palette.mutedText,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final v in _anteriorVessels) ...[
+              Builder(
+                builder: (_) {
+                  final vesselKey = '${sidePrefix}_${v.suffix}';
+                  final selected = ctaOcclusions.contains(vesselKey);
+                  return FilterChip(
+                    key: Key('cta_vessel_$vesselKey'),
+                    label: Text('$sidePrefix ${v.label}'),
+                    selected: selected,
+                    selectedColor: palette.accentSurface,
+                    onSelected: (_) => onToggleVessel(vesselKey),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+
+        const SizedBox(height: 8),
+
+        // Posterior multi-select (active Right/Left hemisphere) + Midline Basilar
+        Text(
+          '${selectedSide == "left" ? "Left" : "Right"} Posterior & Midline',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: palette.mutedText,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            FilterChip(
+              key: const Key('cta_vessel_BASILAR'),
+              label: const Text('Basilar'),
+              selected: ctaOcclusions.contains(CtaVesselCatalog.basilarKey),
+              selectedColor: palette.cautionSurface,
+              onSelected: (_) => onToggleVessel(CtaVesselCatalog.basilarKey),
+            ),
+            for (final v in _posteriorVessels) ...[
+              Builder(
+                builder: (_) {
+                  final vesselKey = '${sidePrefix}_${v.suffix}';
+                  final selected = ctaOcclusions.contains(vesselKey);
+                  return FilterChip(
+                    key: Key('cta_vessel_$vesselKey'),
+                    label: Text('$sidePrefix ${v.label}'),
+                    selected: selected,
+                    selectedColor: palette.accentSurface,
+                    onSelected: (_) => onToggleVessel(vesselKey),
+                  );
+                },
+              ),
+            ],
+          ],
+        ),
+
+        // Active Occlusion Chips Strip (e.g. R ICA, L P1, Basilar)
+        if (orderedActive.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            key: const Key('cta_active_occlusions_strip'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: palette.accentSurface.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: palette.accent,
+                width: palette.borderWidth,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Active Occlusions (${orderedActive.length})',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: palette.accent,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final key in orderedActive)
+                      InputChip(
+                        key: Key('cta_active_chip_$key'),
+                        label: Text(
+                          CtaVesselCatalog.displayLabel(key),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: palette.accent,
+                          ),
+                        ),
+                        backgroundColor: palette.cardSurface,
+                        side: BorderSide(
+                          color: palette.accent,
+                          width: palette.borderWidth,
+                        ),
+                        onDeleted: () => onToggleVessel(key),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        // M2 dominance selector when R_M2 or L_M2 is active
+        if (hasM2) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                key: const Key('cta_m2_dominant_yes'),
+                label: const Text('Dominant Prox M2 (≥50% MCA)'),
+                selected: m2IsDominant,
+                selectedColor: palette.clearSurface,
+                onSelected: (_) => onSetM2Dominant(true),
+              ),
+              ChoiceChip(
+                key: const Key('cta_m2_dominant_no'),
+                label: const Text('Nondominant M2'),
+                selected: !m2IsDominant,
+                selectedColor: palette.criticalSurface,
+                onSelected: (_) => onSetM2Dominant(false),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

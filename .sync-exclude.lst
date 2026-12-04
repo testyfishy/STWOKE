@@ -81,3 +81,14 @@ desktop.ini
 *.pyc
 __pycache__/
 migrate_working_dir/
+
+# Release signing secrets, keystores, certificates, and environment files (never sync)
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+*.cer
+*.pem
+.env
+.env.*

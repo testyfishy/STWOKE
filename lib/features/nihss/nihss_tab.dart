@@ -12,6 +12,7 @@ import '../../domain/models/case_package.dart';
 import '../../domain/models/clinical_enums.dart';
 import '../../domain/models/nihss_models.dart';
 import '../../state/app_providers.dart';
+import 'nihss_summary.dart';
 
 class NihssTab extends ConsumerStatefulWidget {
   const NihssTab({
@@ -381,7 +382,10 @@ class _NihssTabState extends ConsumerState<NihssTab> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              exam.severityLabel,
+                              summarizeNihssDeficits(exam),
+                              key: const Key('nihss_deficit_summary'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
@@ -1970,7 +1974,102 @@ class _BatheDisablingAssessmentSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 4),
+        const SizedBox(height: 10),
+        // Unmistakable visual step transition separating NIHSS Item 11 from BATHE
+        Padding(
+          key: const Key('nihss_exam_complete_divider'),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Divider(
+                  color: palette.accent,
+                  thickness: palette.isHighContrast ? 2.0 : 1.4,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.clearSurface,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: palette.clear,
+                      width: palette.borderWidth,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 15,
+                        color: palette.clear,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '${isPediatric ? "PedNIHSS" : "NIHSS"} 15-Item Exam Complete · Score $totalScore',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: palette.clear,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Divider(
+                  color: palette.accent,
+                  thickness: palette.isHighContrast ? 2.0 : 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          key: const Key('nihss_next_step_bathe_header'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: palette.cautionSurface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: palette.caution,
+              width: palette.borderWidth,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.arrow_downward_rounded,
+                size: 18,
+                color: palette.caution,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Next Step · Disabling Symptoms (2026 Table 4 BATHE)',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: palette.caution,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         Card(
           key: const Key('nihss_bathe_card'),
           shape: RoundedRectangleBorder(
@@ -2014,7 +2113,7 @@ class _BatheDisablingAssessmentSection extends StatelessWidget {
                           Text(
                             isMinorScore
                                 ? '${isPediatric ? "PedNIHSS" : "NIHSS"} $totalScore (0–5) · Determines IVT vs DAPT in minor stroke'
-                                : '${isPediatric ? "PedNIHSS" : "NIHSS"} $totalScore · Synced with 2026 Decision Tree',
+                                : '${isPediatric ? "PedNIHSS" : "NIHSS"} $totalScore · Synced with Decision Tree',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: isMinorScore
                                   ? palette.caution
@@ -2213,7 +2312,7 @@ class _BatheDisablingAssessmentSection extends StatelessWidget {
             icon: const Icon(Icons.arrow_forward_rounded),
             iconAlignment: IconAlignment.end,
             label: const Text(
-              'Continue to 2026 Decision Tree',
+              'Continue to Decision Tree',
               textAlign: TextAlign.center,
             ),
           ),

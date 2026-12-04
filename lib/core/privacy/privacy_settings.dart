@@ -44,6 +44,55 @@ enum ColorBlindMode {
   }
 }
 
+/// Customizable swipe gesture actions on Home Active Case cards.
+enum SwipeCaseAction {
+  pin(
+    storageKey: 'pin',
+    label: 'Pin / Unpin to Top',
+    shortLabel: 'Pin',
+  ),
+  archive(
+    storageKey: 'archive',
+    label: 'Archive & Scrub Times',
+    shortLabel: 'Archive',
+  ),
+  scrubTimestamps(
+    storageKey: 'scrubTimestamps',
+    label: 'Scrub Clock Times (Zero-PHI)',
+    shortLabel: 'Scrub Times',
+  ),
+  delete(
+    storageKey: 'delete',
+    label: 'Delete Case',
+    shortLabel: 'Delete',
+  ),
+  none(
+    storageKey: 'none',
+    label: 'Disabled (None)',
+    shortLabel: 'None',
+  );
+
+  const SwipeCaseAction({
+    required this.storageKey,
+    required this.label,
+    required this.shortLabel,
+  });
+
+  final String storageKey;
+  final String label;
+  final String shortLabel;
+
+  static SwipeCaseAction fromStorageKey(
+    String? key, {
+    SwipeCaseAction fallback = SwipeCaseAction.none,
+  }) {
+    for (final action in values) {
+      if (action.storageKey == key) return action;
+    }
+    return fallback;
+  }
+}
+
 class PrivacySettings {
   const PrivacySettings({
     this.hcpAttested = false,
@@ -58,6 +107,8 @@ class PrivacySettings {
     this.enablePediatricSection = true,
     this.customSceneImagePath,
     this.customNamingImagePath,
+    this.swipeRightAction = SwipeCaseAction.pin,
+    this.swipeLeftAction = SwipeCaseAction.archive,
   });
 
   /// Supported discrete text-scaling presets for bedside legibility.
@@ -115,6 +166,12 @@ class PrivacySettings {
   /// Optional 100% local on-device file path for clinician-imported NIHSS Item 9 Naming plate.
   final String? customNamingImagePath;
 
+  /// Action triggered when deliberately swiping right on an Active Case card.
+  final SwipeCaseAction swipeRightAction;
+
+  /// Action triggered when deliberately swiping left on an Active Case card.
+  final SwipeCaseAction swipeLeftAction;
+
   PrivacySettings copyWith({
     bool? hcpAttested,
     String? acceptedTosVersion,
@@ -131,6 +188,8 @@ class PrivacySettings {
     bool clearCustomSceneImagePath = false,
     String? customNamingImagePath,
     bool clearCustomNamingImagePath = false,
+    SwipeCaseAction? swipeRightAction,
+    SwipeCaseAction? swipeLeftAction,
   }) {
     return PrivacySettings(
       hcpAttested: hcpAttested ?? this.hcpAttested,
@@ -154,6 +213,8 @@ class PrivacySettings {
       customNamingImagePath: clearCustomNamingImagePath
           ? null
           : (customNamingImagePath ?? this.customNamingImagePath),
+      swipeRightAction: swipeRightAction ?? this.swipeRightAction,
+      swipeLeftAction: swipeLeftAction ?? this.swipeLeftAction,
     );
   }
 }
@@ -175,6 +236,8 @@ class PrivacySettingsStore {
   static const _kEnablePediatricSection = 'stwoke_enable_pediatric_section';
   static const _kCustomSceneImagePath = 'stwoke_custom_scene_image_path';
   static const _kCustomNamingImagePath = 'stwoke_custom_naming_image_path';
+  static const _kSwipeRightAction = 'stwoke_swipe_right_action';
+  static const _kSwipeLeftAction = 'stwoke_swipe_left_action';
 
   static String? _nonEmptyOrNull(String? value) {
     final trimmed = value?.trim();
@@ -209,6 +272,14 @@ class PrivacySettingsStore {
       ),
       customNamingImagePath: _nonEmptyOrNull(
         _prefs.getString(_kCustomNamingImagePath),
+      ),
+      swipeRightAction: SwipeCaseAction.fromStorageKey(
+        _prefs.getString(_kSwipeRightAction),
+        fallback: SwipeCaseAction.pin,
+      ),
+      swipeLeftAction: SwipeCaseAction.fromStorageKey(
+        _prefs.getString(_kSwipeLeftAction),
+        fallback: SwipeCaseAction.archive,
       ),
     );
   }
@@ -248,5 +319,13 @@ class PrivacySettingsStore {
     } else {
       await _prefs.remove(_kCustomNamingImagePath);
     }
+    await _prefs.setString(
+      _kSwipeRightAction,
+      settings.swipeRightAction.storageKey,
+    );
+    await _prefs.setString(
+      _kSwipeLeftAction,
+      settings.swipeLeftAction.storageKey,
+    );
   }
 }

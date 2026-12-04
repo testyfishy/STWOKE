@@ -27,7 +27,7 @@ class SqliteCaseRepository implements CaseRepository {
   Future<List<CasePackage>> loadAllCases() async {
     final caseRows = await _db.query(
       'case_packages',
-      orderBy: 'is_archived ASC, updated_at DESC',
+      orderBy: 'is_archived ASC, is_pinned DESC, updated_at DESC',
     );
     if (caseRows.isEmpty) return [];
 
@@ -62,6 +62,7 @@ class SqliteCaseRepository implements CaseRepository {
         id: id,
         caseNumber: (row['case_number'] as num).toInt(),
         pathwayMode: PathwayMode.fromStorage(row['pathway_mode'] as String?),
+        isPinned: ((row['is_pinned'] as num?)?.toInt() ?? 0) == 1,
         isArchived: (row['is_archived'] as num).toInt() == 1,
         createdAt: DateTime.parse(row['created_at'] as String),
         updatedAt: DateTime.parse(row['updated_at'] as String),
@@ -92,6 +93,7 @@ class SqliteCaseRepository implements CaseRepository {
           'id': pkg.id,
           'case_number': pkg.caseNumber,
           'pathway_mode': pkg.pathwayMode.name,
+          'is_pinned': pkg.isPinned ? 1 : 0,
           'is_archived': pkg.isArchived ? 1 : 0,
           'created_at': pkg.createdAt.toIso8601String(),
           'updated_at': pkg.updatedAt.toIso8601String(),
@@ -152,6 +154,7 @@ class SharedPrefsCaseRepository implements CaseRepository {
         id: m['id'] as String,
         caseNumber: (m['caseNumber'] as num).toInt(),
         pathwayMode: PathwayMode.fromStorage(m['pathwayMode'] as String?),
+        isPinned: m['isPinned'] as bool? ?? false,
         isArchived: m['isArchived'] as bool? ?? false,
         createdAt: DateTime.parse(m['createdAt'] as String),
         updatedAt: DateTime.parse(m['updatedAt'] as String),
@@ -164,6 +167,7 @@ class SharedPrefsCaseRepository implements CaseRepository {
     }).toList();
     cases.sort((a, b) {
       if (a.isArchived != b.isArchived) return a.isArchived ? 1 : -1;
+      if (!a.isArchived && a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
       return b.updatedAt.compareTo(a.updatedAt);
     });
     return cases;
@@ -175,6 +179,7 @@ class SharedPrefsCaseRepository implements CaseRepository {
               'id': c.id,
               'caseNumber': c.caseNumber,
               'pathwayMode': c.pathwayMode.name,
+              'isPinned': c.isPinned,
               'isArchived': c.isArchived,
               'createdAt': c.createdAt.toIso8601String(),
               'updatedAt': c.updatedAt.toIso8601String(),

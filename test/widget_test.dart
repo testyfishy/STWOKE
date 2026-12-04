@@ -256,8 +256,8 @@ void main() {
       await tester.tap(find.byTooltip('Close stimuli viewer'));
       await tester.pumpAndSettle();
 
-      // 5. Switch to 2026 Decision Tree & verify Rapid IVT Exclusion Screen at the top
-      await tester.tap(find.text('2026 Tree'));
+      // 5. Switch to Decision Tree & verify Rapid IVT Exclusion Screen at the top
+      await tester.tap(find.text('Decision Tree'));
       await tester.pumpAndSettle();
       final treeScrollable = find.descendant(
         of: find.byKey(const Key('decision_tree_list')),
@@ -703,8 +703,8 @@ void main() {
       expect(find.byKey(const Key('nihss_bathe_card')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // 2026 Tree tab (Pediatric) at 1.3x
-      await tester.tap(find.text('2026 Tree'));
+      // Decision Tree tab (Pediatric) at 1.3x
+      await tester.tap(find.text('Decision Tree'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
@@ -983,7 +983,7 @@ void main() {
   );
 
   testWidgets(
-    'Interactive Antiplatelet Flowchart (2026 AHA Fig. 4): auto-expands for non-revascularized pathways, routes interactively across CHANCE/POINT, CHANCE 2 (CYP2C19), INSPIRES (24-72h athero), and SAPT with zero overflow at 1.3x text scale on 390x844',
+    'Interactive Antiplatelet Flowchart (2026 AHA Fig. 4) via Home Stroke Decision Trees Hub: routes interactively across CHANCE/POINT, CHANCE 2 (CYP2C19), INSPIRES (24-72h athero), and SAPT with zero overflow at 1.3x text scale on 390x844',
     (tester) async {
       await _pumpApp(
         tester,
@@ -997,46 +997,63 @@ void main() {
         ),
       );
 
-      // Open Adult Case #1 -> select '> 24 h' window in Clock tab (single source of truth)
-      await tester.tap(find.text('New Stroke Code'));
+      // Open Stroke Decision Trees Hub directly from Home
+      expect(find.byKey(const Key('home_decision_trees_hub_card')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('home_decision_trees_hub_card')));
       await tester.pumpAndSettle();
-      final clockScroll = find.descendant(
-        of: find.byKey(const Key('clock_tab_list')),
+      expect(find.text('Stroke Decision Trees'), findsOneWidget);
+      final hubScroll = find.descendant(
+        of: find.byKey(const Key('decision_trees_hub_list')),
         matching: find.byType(Scrollable),
       );
+      expect(find.byKey(const Key('hub_tree_antiplatelet')), findsOneWidget);
+      expect(find.byKey(const Key('hub_tree_anticoagulation')), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('> 24 h'),
+        find.byKey(const Key('hub_tree_hyperlipidemia')),
         220,
-        scrollable: clockScroll,
+        scrollable: hubScroll,
       );
-      await tester.ensureVisible(find.text('> 24 h'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('> 24 h'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hub_tree_blood_pressure')), findsOneWidget);
+      expect(find.byKey(const Key('hub_tree_hyperlipidemia')), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
-      // Switch to 2026 Tree -> '> 24 h' auto-pulled -> Figure 4 flowchart auto-expands
-      await tester.tap(find.text('2026 Tree'));
+      // Scroll back to Antiplatelet card & enter Interactive Antiplatelet Decision Tree
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('hub_tree_antiplatelet')),
+        -220,
+        scrollable: hubScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('hub_tree_antiplatelet')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hub_tree_antiplatelet')));
+      await tester.pumpAndSettle();
+      expect(find.text('Antiplatelet Decision Tree'), findsOneWidget);
 
       final treeScrollable = find.descendant(
-        of: find.byKey(const Key('decision_tree_list')),
+        of: find.byKey(const Key('standalone_antiplatelet_scroll')),
         matching: find.byType(Scrollable),
       );
 
+      // Select LKN >= 24 hr -> Branch B: Athero (>50%) YES -> LKN 24-72 hr YES -> INSPIRES DAPT
       await tester.scrollUntilVisible(
-        find.byKey(const Key('antiplatelet_flowchart_card')),
-        250,
+        find.byKey(const Key('standalone_ap_lkn_over24')),
+        180,
         scrollable: treeScrollable,
       );
-      expect(
-        find.text('Interactive Antiplatelet Flowchart (2026 AHA Fig. 4)'),
-        findsOneWidget,
+      await tester.ensureVisible(find.byKey(const Key('standalone_ap_lkn_over24')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('standalone_ap_lkn_over24')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_node_athero')),
+        220,
+        scrollable: treeScrollable,
       );
       expect(find.byKey(const Key('fig4_node_lkn24')), findsOneWidget);
       expect(find.byKey(const Key('fig4_node_athero')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // Branch B: LKN >= 24h -> Athero (>50%) YES -> LKN 24-72 hr YES + ABCD2 >= 4 YES -> INSPIRES DAPT
       await tester.scrollUntilVisible(
         find.byKey(const Key('fig4_athero_yes')),
         200,
@@ -1057,7 +1074,7 @@ void main() {
       await tester.tap(find.byKey(const Key('fig4_lkn24to72_yes')));
       await tester.pumpAndSettle();
 
-      // Auto-synced NIHSS 0 satisfies NIHSS <= 5 -> immediately lands on INSPIRES DAPT
+      // Default NIHSS 0-3 satisfies NIHSS <= 5 -> immediately lands on INSPIRES DAPT
       await tester.scrollUntilVisible(
         find.byKey(const Key('fig4_terminal_late_inspires')),
         200,
@@ -1089,7 +1106,7 @@ void main() {
       expect(find.byKey(const Key('fig4_terminal_sapt_no_athero')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // Tap LKN < 24 hr YES -> ABCD2 >= 4 already YES -> CHANCE/POINT + Rec 4.8.12 21d note
+      // Tap LKN < 24 hr YES -> CHANCE/POINT + Rec 4.8.12 21d note
       await tester.scrollUntilVisible(
         find.byKey(const Key('fig4_lkn24_yes')),
         -200,
@@ -1373,14 +1390,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // Verify clean navigation bar labels in exact Clock -> NIHSS -> 2026 Tree order
+      // Verify clean navigation bar labels in exact Clock -> NIHSS -> Decision Tree order
       final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect(navBar.selectedIndex, 0);
       expect(
         navBar.destinations
             .map((d) => (d as NavigationDestination).label)
             .toList(),
-        ['Clock', 'NIHSS', '2026 Tree'],
+        ['Clock', 'NIHSS', 'Decision Tree'],
       );
 
       // Verify clean Clock tab hierarchy with zero developer jargon
@@ -1514,36 +1531,19 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // Verify 2-way sync: DecisionTreeTab reflects Disabling = YES and Aphasia selected
-      final treeScroll = find.descendant(
-        of: find.byKey(const Key('decision_tree_list')),
-        matching: find.byType(Scrollable),
-      );
-      await tester.scrollUntilVisible(
-        find.textContaining('Is the Deficit Clearly Disabling?'),
-        220,
-        scrollable: treeScroll,
-      );
-      await tester.scrollUntilVisible(
+      // Verify read-only BATHE status pill synced in DecisionTreeTab (NO duplicate BATHE card!)
+      expect(find.byKey(const Key('tree_status_bathe')), findsOneWidget);
+      expect(
         find.descendant(
-          of: find.byKey(const Key('decision_tree_list')),
-          matching: find.text('Aphasia'),
+          of: find.byKey(const Key('tree_status_bathe')),
+          matching: find.textContaining('Disabling'),
         ),
-        200,
-        scrollable: treeScroll,
+        findsOneWidget,
       );
-      final aphasiaChip = tester.widget<FilterChip>(
-        find.ancestor(
-          of: find.descendant(
-            of: find.byKey(const Key('decision_tree_list')),
-            matching: find.text('Aphasia'),
-          ),
-          matching: find.byType(FilterChip),
-        ),
-      );
-      expect(aphasiaChip.selected, isTrue);
+      expect(find.textContaining('Is the Deficit Clearly Disabling?'), findsNothing);
+      expect(find.byKey(const Key('antiplatelet_flowchart_card')), findsNothing);
 
-      // Zero free-text TextFields anywhere inside Case Workspace
+      // Zero free-text TextFields anywhere inside Case Workspace when Anticoagulant is unset/No
       expect(find.byType(TextField), findsNothing);
       expect(find.byType(TextFormField), findsNothing);
 
@@ -1709,10 +1709,26 @@ void main() {
         ),
       );
 
-      // Start a fresh Adult Stroke Code and jump straight to Tab 2 (2026 Tree)
+      // Start a fresh Adult Stroke Code, mark BATHE = Disabling on NIHSS tab, then jump to Decision Tree
       await tester.tap(find.text('New Stroke Code'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('2026 Tree'));
+      await tester.tap(find.text('NIHSS'));
+      await tester.pumpAndSettle();
+      final nihssScroll = find.descendant(
+        of: find.byKey(const Key('nihss_items_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('nihss_bathe_yes_button')),
+        350,
+        scrollable: nihssScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('nihss_bathe_yes_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('nihss_bathe_yes_button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Decision Tree'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
@@ -1721,7 +1737,7 @@ void main() {
         matching: find.byType(Scrollable),
       );
 
-      // 1. Auto-pulled synced context strip: NO duplicate 6-chip time window selector on 2026 Tree
+      // 1. Auto-pulled synced context strip: NO duplicate 6-chip time window selector on Decision Tree
       expect(find.byKey(const Key('decision_tree_synced_strip')), findsOneWidget);
       expect(find.textContaining('Not set'), findsOneWidget);
       expect(find.byKey(const Key('tree_set_time_in_clock_chip')), findsOneWidget);
@@ -1732,7 +1748,7 @@ void main() {
       expect(find.text('> 24 h'), findsNothing);
       expect(find.text('Wake-Up / Unk'), findsNothing);
 
-      // Tap 1-tap 'Set Time in Clock →' -> jumps back to Tab 0 (Clock), set LKW to Now, return to Tree
+      // Tap 1-tap 'Set Time in Clock →' -> jumps back to Tab 0 (Clock), set LKW to Now, return to Decision Tree
       await tester.tap(find.byKey(const Key('tree_set_time_in_clock_chip')));
       await tester.pumpAndSettle();
       expect(
@@ -1742,7 +1758,7 @@ void main() {
       await tester.tap(find.byKey(const Key('clock_lkw_now_button')));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('2026 Tree'));
+      await tester.tap(find.text('Decision Tree'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('tree_set_time_in_clock_chip')), findsNothing);
       expect(
@@ -1936,6 +1952,451 @@ void main() {
         find.textContaining('Flagged Relative Cautions (Individualize):'),
         findsOneWidget,
       );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'v1.1 Home UX: Brain logo asset, Stroke Decision Trees hub, deliberate swipe Pin/Archive/Undo, pinned-first sorting, collapsible Archived Cases + 1-tap Unarchive, and Settings swipe customization at 1.3x on 390x844',
+    (tester) async {
+      final store = await _pumpApp(
+        tester,
+        size: const Size(390, 844),
+        initialSettings: const PrivacySettings(
+          hcpAttested: true,
+          acceptedTosVersion: kCurrentTosVersion,
+          highContrastMode: true,
+          textScaleFactor: 1.3,
+        ),
+      );
+
+      // 1. Top-left Funny Brain Logo renders assets/icon/stwoke_icon_1024.png (no ECG heart-monitor icon)
+      expect(find.byKey(const Key('home_stwoke_logo')), findsOneWidget);
+      final logoImg = tester.widget<Image>(
+        find.descendant(
+          of: find.byKey(const Key('home_stwoke_logo')),
+          matching: find.byType(Image),
+        ),
+      );
+      expect(
+        (logoImg.image as AssetImage).assetName,
+        'assets/icon/stwoke_icon_1024.png',
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.monitor_heart_outlined),
+        ),
+        findsNothing,
+      );
+
+      // 2. Create 2 cases: Case #1 and Case #2 (Case #2 is newer so it starts on top)
+      await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      final homeScroll = find.descendant(
+        of: find.byKey(const Key('home_cases_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('Case #1 ·'),
+        200,
+        scrollable: homeScroll,
+      );
+
+      final case1YBefore = tester.getTopLeft(find.textContaining('Case #1 ·')).dy;
+      final case2YBefore = tester.getTopLeft(find.textContaining('Case #2 ·')).dy;
+      expect(case2YBefore, lessThan(case1YBefore));
+
+      // 3. Deliberate swipe RIGHT on Case #1 -> Pins Case #1 (springs back & sorts above Case #2!)
+      await tester.drag(
+        find.textContaining('Case #1 ·'),
+        const Offset(260, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Case #1 pinned to top.'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.textContaining('Case #1 ·'),
+        -200,
+        scrollable: homeScroll,
+      );
+      final case1YAfterPin = tester.getTopLeft(find.textContaining('Case #1 ·')).dy;
+      final case2YAfterPin = tester.getTopLeft(find.textContaining('Case #2 ·')).dy;
+      expect(case1YAfterPin, lessThan(case2YAfterPin));
+      expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
+
+      // 4. Deliberate swipe LEFT on Case #2 -> Archives Case #2 with Undo SnackBar & collapsible Archived Cases (1)
+      await tester.drag(
+        find.textContaining('Case #2 ·'),
+        const Offset(-260, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Case #2 archived'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+      expect(find.text('Active Cases (1)'), findsOneWidget);
+
+      // Wait for Undo SnackBar to auto-dismiss so Archived Cases header is unobstructed
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      // Collapsible Archived Cases (1) starts collapsed (Unarchive hidden until expanded)
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home_archived_cases_tile')),
+        200,
+        scrollable: homeScroll,
+      );
+      expect(find.text('Archived Cases (1)'), findsOneWidget);
+      expect(find.text('Unarchive'), findsNothing);
+
+      // Expand Archived Cases -> tap 1-tap Unarchive -> Case #2 returns to Active Cases (2)
+      await tester.ensureVisible(find.text('Archived Cases (1)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archived Cases (1)'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Unarchive'),
+        150,
+        scrollable: homeScroll,
+      );
+      await tester.ensureVisible(find.text('Unarchive'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Unarchive'));
+      await tester.pumpAndSettle();
+      expect(find.text('Active Cases (2)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 5. Settings Swipe Action customization dropdowns persist cleanly at 1.3x
+      await tester.tap(find.byTooltip('Settings & About'));
+      await tester.pumpAndSettle();
+      final settingsScroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_swipe_left_dropdown')),
+        250,
+        scrollable: settingsScroll,
+      );
+      expect(find.byKey(const Key('settings_swipe_right_dropdown')), findsOneWidget);
+      expect(find.byKey(const Key('settings_swipe_left_dropdown')), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('settings_swipe_right_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_swipe_right_dropdown')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scrub Clock Times (Zero-PHI)').last);
+      await tester.pumpAndSettle();
+      expect(store.load().swipeRightAction, SwipeCaseAction.scrubTimestamps);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'v1.1 Clock Collapsible Caret, NIHSS Plain-English Summary & BATHE Step Transition, Anticoag Gate, ASPECTS 10-Region Map, Conditional Advanced Imaging, and Bilateral Multi-Vessel CTA at 1.3x on 390x844',
+    (tester) async {
+      await _pumpApp(
+        tester,
+        size: const Size(390, 844),
+        initialSettings: const PrivacySettings(
+          hcpAttested: true,
+          acceptedTosVersion: kCurrentTosVersion,
+          highContrastMode: true,
+          textScaleFactor: 1.3,
+        ),
+      );
+
+      // Open Adult Case #1 on Clock tab
+      await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+
+      // 1. Clock Tab: Manual Time Window starts collapsed behind caret with summary chip
+      final clockScroll = find.descendant(
+        of: find.byKey(const Key('clock_tab_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('clock_manual_window_tile')),
+        220,
+        scrollable: clockScroll,
+      );
+      expect(find.byKey(const Key('clock_manual_window_summary_chip')), findsOneWidget);
+      expect(find.text('Auto · Not set'), findsOneWidget);
+      expect(find.byKey(const Key('clock_manual_window_h4_5To6')), findsNothing);
+
+      // Expand Manual Time Window caret -> chips appear cleanly
+      await tester.ensureVisible(find.byKey(const Key('clock_manual_window_tile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Manual Time Window'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('clock_manual_window_h4_5To6')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 2. NIHSS Tab: plain-English summary replaces 'Minor'/'Moderate' + unmistakable step transition to BATHE
+      await tester.tap(find.text('NIHSS'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('nihss_deficit_summary'))).data,
+        'No focal deficit',
+      );
+
+      final nihssScroll = find.descendant(
+        of: find.byKey(const Key('nihss_items_list')),
+        matching: find.byType(Scrollable),
+      );
+
+      // Score 5b (Motor — Right Arm) = 2 ('Some effort')
+      await tester.scrollUntilVisible(
+        find.text('Motor — Right Arm'),
+        250,
+        scrollable: nihssScroll,
+      );
+      final rightArmCard = find.ancestor(
+        of: find.text('Motor — Right Arm'),
+        matching: find.byType(Card),
+      );
+      final rightArm2 = find.descendant(
+        of: rightArmCard,
+        matching: find.text('Some effort'),
+      );
+      await tester.ensureVisible(rightArm2);
+      await tester.pumpAndSettle();
+      await tester.tap(rightArm2);
+      await tester.pumpAndSettle();
+
+      // Score 9 (Best Language) = 2 ('Severe')
+      await tester.scrollUntilVisible(
+        find.text('Best Language'),
+        250,
+        scrollable: nihssScroll,
+      );
+      final langCard = find.ancestor(
+        of: find.text('Best Language'),
+        matching: find.byType(Card),
+      );
+      final langSevere = find.descendant(
+        of: langCard,
+        matching: find.text('Severe'),
+      );
+      await tester.ensureVisible(langSevere);
+      await tester.pumpAndSettle();
+      await tester.tap(langSevere);
+      await tester.pumpAndSettle();
+
+      // Verify top NIHSS bar shows attending-ready plain-English summary
+      expect(
+        tester.widget<Text>(find.byKey(const Key('nihss_deficit_summary'))).data,
+        'R arm weakness · severe aphasia',
+      );
+
+      // Scroll past Item 11 -> verify unmistakable step transition divider + Next Step BATHE header
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('nihss_next_step_bathe_header')),
+        300,
+        scrollable: nihssScroll,
+      );
+      expect(find.byKey(const Key('nihss_exam_complete_divider')), findsOneWidget);
+      expect(
+        find.text('NIHSS 15-Item Exam Complete · Score 4'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Next Step · Disabling Symptoms (2026 Table 4 BATHE)'),
+        findsOneWidget,
+      );
+
+      // Mark BATHE Disabling = YES so IVT/EVT evaluation proceeds cleanly
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('nihss_bathe_yes_button')),
+        200,
+        scrollable: nihssScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('nihss_bathe_yes_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('nihss_bathe_yes_button')));
+      await tester.pumpAndSettle();
+
+      // 3. Decision Tree Tab (renamed): Conditional Advanced Imaging, Anticoag Gate, ASPECTS 10-Region Map, Bilateral CTA
+      await tester.tap(find.text('Decision Tree'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Is the Deficit Clearly Disabling?'), findsNothing);
+      expect(find.byKey(const Key('antiplatelet_flowchart_card')), findsNothing);
+
+      final treeScroll = find
+          .descendant(
+            of: find.byKey(const Key('decision_tree_list')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      // LKW is unset -> Advanced Imaging IS shown automatically
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('advanced_imaging_card')),
+        250,
+        scrollable: treeScroll,
+      );
+      expect(find.byKey(const Key('advanced_imaging_card')), findsOneWidget);
+
+      // Set LKW to Now (< 4.5 h) on Clock tab -> Advanced Imaging HIDES completely!
+      await tester.tap(find.text('Clock'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('clock_lkw_now_button')),
+        -250,
+        scrollable: clockScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('clock_lkw_now_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('clock_lkw_now_button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Decision Tree'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('advanced_imaging_card')), findsNothing);
+
+      // Anticoagulation Gate: Yes -> DOAC + < 48 h -> INR = 2.1 auto-stops IVT!
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('anticoag_yes')),
+        -250,
+        scrollable: treeScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('anticoag_yes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('anticoag_yes')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('anticoag_agent_doac')),
+        180,
+        scrollable: treeScroll,
+      );
+      await tester.tap(find.byKey(const Key('anticoag_agent_doac')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('anticoag_dose_lt_48h')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('anticoag_doac_lt48h_banner')), findsOneWidget);
+
+      // Enter INR 2.1 -> auto-short-circuits IVT!
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('anticoag_inr_input')),
+        180,
+        scrollable: treeScroll,
+      );
+      await tester.enterText(find.byKey(const Key('anticoag_inr_input')), '2.1');
+      await tester.pumpAndSettle();
+      expect(find.text('INR > 1.7 · IVT Stop'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('IVT CONTRAINDICATED'),
+        220,
+        scrollable: treeScroll,
+      );
+      expect(find.textContaining('IVT CONTRAINDICATED'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // ASPECTS Loss Gate + Collapsible 10-Region ASPECTS Map (I, M2, M5 -> Left ASPECTS 7)
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('aspects_loss_yes')),
+        -250,
+        scrollable: treeScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('aspects_loss_yes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('aspects_loss_yes')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('aspects_map_expansion_tile')),
+        200,
+        scrollable: treeScroll,
+      );
+      // Map starts collapsed
+      expect(find.byKey(const Key('aspects_region_I')), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('aspects_map_expansion_tile')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Interactive 10-Region ASPECTS Map'));
+      await tester.pumpAndSettle();
+
+      for (final code in const ['I', 'M2', 'M5']) {
+        final regionFinder = find.byKey(Key('aspects_region_$code'));
+        await tester.scrollUntilVisible(
+          regionFinder,
+          180,
+          scrollable: treeScroll,
+        );
+        await tester.ensureVisible(regionFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(regionFinder);
+        await tester.pumpAndSettle();
+      }
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('aspects_map_readout')),
+        -180,
+        scrollable: treeScroll,
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('aspects_map_readout'))).data,
+        'Left ASPECTS 7 (I, M2, M5)',
+      );
+
+      // Collapse ASPECTS map before scrolling to Bilateral Multi-Vessel CTA Selector
+      await tester.scrollUntilVisible(
+        find.text('Interactive 10-Region ASPECTS Map'),
+        -180,
+        scrollable: treeScroll,
+      );
+      await tester.tap(find.text('Interactive 10-Region ASPECTS Map'));
+      await tester.pumpAndSettle();
+
+      // Bilateral Multi-Vessel CTA: select R ICA + switch to Left + select L P1
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('cta_vessel_R_ICA')),
+        250,
+        scrollable: treeScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('cta_vessel_R_ICA')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cta_vessel_R_ICA')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('cta_side_left')),
+        -180,
+        scrollable: treeScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('cta_side_left')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cta_side_left')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('cta_vessel_L_P1')),
+        180,
+        scrollable: treeScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('cta_vessel_L_P1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cta_vessel_L_P1')));
+      await tester.pumpAndSettle();
+
+      // Active occlusion chips show BOTH R ICA and L P1
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('cta_active_occlusions_strip')),
+        180,
+        scrollable: treeScroll,
+      );
+      expect(find.byKey(const Key('cta_active_chip_R_ICA')), findsOneWidget);
+      expect(find.byKey(const Key('cta_active_chip_L_P1')), findsOneWidget);
+
+      // EVT Verdict Banner evaluates BOTH territories
+      await tester.scrollUntilVisible(
+        find.textContaining('R ICA + L P1'),
+        220,
+        scrollable: treeScroll,
+      );
+      expect(find.textContaining('R ICA + L P1'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );

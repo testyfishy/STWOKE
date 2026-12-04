@@ -3,6 +3,8 @@ import 'package:stwoke/core/speech/bedside_tts_service.dart';
 import 'package:stwoke/domain/models/case_package.dart';
 import 'package:stwoke/domain/models/clinical_enums.dart';
 import 'package:stwoke/domain/models/nihss_models.dart';
+import 'package:stwoke/features/decision_tree/aspects_map_widget.dart';
+import 'package:stwoke/features/nihss/nihss_summary.dart';
 import 'package:stwoke/guidelines/aha_2026/guideline_metadata.dart';
 import 'package:stwoke/guidelines/aha_2026/ivt_contraindications.dart';
 import 'package:stwoke/guidelines/engine/stroke_decision_engine.dart';
@@ -1225,6 +1227,234 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('STWOKE v1.1 — Plain-English NIHSS Summary, Anticoag Auto-Wiring, ASPECTS & Bilateral Multi-Vessel CTA', () {
+    test('summarizeNihssDeficits generates concise attending-ready plain-English summaries', () {
+      const zeroExam = NihssAssessment(
+        id: 'e0',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {},
+      );
+      expect(summarizeNihssDeficits(zeroExam), 'No focal deficit');
+
+      const leftHemiExam = NihssAssessment(
+        id: 'e1',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'5a': 2, '6a': 2, '11': 2, '10': 1},
+      );
+      expect(
+        summarizeNihssDeficits(leftHemiExam),
+        'L hemibody weakness · visual/tactile neglect · dysarthria',
+      );
+
+      const rightArmAphasia = NihssAssessment(
+        id: 'e2',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'5b': 2, '9': 2},
+      );
+      expect(
+        summarizeNihssDeficits(rightArmAphasia),
+        'R arm weakness · severe aphasia',
+      );
+
+      const bilateralExam = NihssAssessment(
+        id: 'e3',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'1a': 3, '5a': 4, '5b': 4, '3': 2},
+      );
+      expect(
+        summarizeNihssDeficits(bilateralExam),
+        'Comatose · bilateral weakness · complete hemianopia',
+      );
+
+      const isolatedFace = NihssAssessment(
+        id: 'e4',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'4': 1},
+      );
+      expect(summarizeNihssDeficits(isolatedFace), 'Facial droop');
+    });
+
+    test('Anticoagulation auto-wires INR > 1.7, aPTT > 40, and DOAC < 48 h into IVT engine', () {
+      // INR > 1.7 -> auto-short-circuits IVT even without manually toggling Row A
+      final highInr = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 12,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          glucoseChecked: true,
+          ncctShowsIch: false,
+          contraindicationsCleared: true,
+          onAnticoagulant: true,
+          anticoagAgent: 'warfarin',
+          labInr: 1.9,
+          ctaOcclusions: {'L_M1'},
+        ),
+      );
+      expect(highInr.isIvtShortCircuited, isTrue);
+      expect(highInr.ivtStatus, IvtDecisionStatus.contraindicatedShortCircuit);
+      expect(highInr.shortCircuitReasons, contains('INR > 1.7 (2026 AHA Table 8)'));
+      expect(highInr.isEvtCandidate, isTrue);
+
+      // INR == 1.7 (at boundary) does NOT short-circuit
+      final borderInr = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 12,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          glucoseChecked: true,
+          ncctShowsIch: false,
+          contraindicationsCleared: true,
+          onAnticoagulant: true,
+          anticoagAgent: 'warfarin',
+          labInr: 1.7,
+        ),
+      );
+      expect(borderInr.isIvtShortCircuited, isFalse);
+      expect(borderInr.ivtStatus, IvtDecisionStatus.eligibleAcuteWindow);
+
+      // aPTT > 40 -> auto-short-circuits IVT
+      final highAptt = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 10,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          glucoseChecked: true,
+          ncctShowsIch: false,
+          contraindicationsCleared: true,
+          onAnticoagulant: true,
+          anticoagAgent: 'heparin_lmwh',
+          labAptt: 44.5,
+        ),
+      );
+      expect(highAptt.isIvtShortCircuited, isTrue);
+      expect(highAptt.shortCircuitReasons, contains('aPTT > 40 s (2026 AHA Table 8)'));
+
+      // DOAC < 48 h -> auto-flags Tier 2 Relative caution WITHOUT auto-short-circuiting IVT
+      final doacLt48 = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 11,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          glucoseChecked: true,
+          ncctShowsIch: false,
+          contraindicationsCleared: true,
+          onAnticoagulant: true,
+          anticoagAgent: 'doac',
+          anticoagLastDose: 'lt_48h',
+        ),
+      );
+      expect(doacLt48.isIvtShortCircuited, isFalse);
+      expect(doacLt48.ivtStatus, IvtDecisionStatus.eligibleAcuteWindow);
+      expect(doacLt48.relativeCautionTitles, contains('DOAC exposure (<48 hours)'));
+    });
+
+    test('ASPECTS 10-region math & readout auto-feed 2026 EVT Large-Core logic', () {
+      const regions3 = {'M5', 'I', 'M2'};
+      final score7 = computeAspectsScore(regions3);
+      expect(score7, 7);
+      expect(
+        formatAspectsReadout(side: 'left', score: score7, regions: regions3),
+        'Left ASPECTS 7 (I, M2, M5)',
+      );
+      expect(
+        formatAspectsReadout(side: 'right', score: 10, regions: const {}),
+        'Right ASPECTS 10',
+      );
+
+      // 6 regions infarcted -> ASPECTS 4 -> Large Core (3-5) COR 1 A in 0-6h
+      const regions6 = {'C', 'L', 'I', 'M1', 'M2', 'M5'};
+      expect(computeAspectsScore(regions6), 4);
+      final earlyLargeCore = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 18,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          hasAspectsLoss: true,
+          aspectsSide: 'left',
+          aspectsScore: 4,
+          aspectsRegions: regions6,
+          ctaOcclusions: {'L_M1'},
+        ),
+      );
+      expect(earlyLargeCore.evtStatus, EvtDecisionStatus.candidateLargeCore);
+      expect(earlyLargeCore.evtEvidence.cor, 'COR 1');
+
+      // Same ASPECTS 4 in 6-24h requires Age <80 & No Mass Effect confirmation
+      final lateLargeCorePending = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 18,
+        window: LkwWindowCategory.h9To24,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          hasAspectsLoss: true,
+          aspectsSide: 'left',
+          aspectsScore: 4,
+          aspectsRegions: regions6,
+          ctaOcclusions: {'L_M1'},
+        ),
+      );
+      expect(
+        lateLargeCorePending.evtStatus,
+        EvtDecisionStatus.pendingSelectionCriteria,
+      );
+    });
+
+    test('Bilateral multi-vessel CTA evaluates ALL selected occlusions (e.g., R ICA + L P1 and R M1 + Basilar)', () {
+      final bilateral = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 16,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          glucoseChecked: true,
+          ncctShowsIch: false,
+          contraindicationsCleared: true,
+          ctaOcclusions: {'R_ICA', 'L_P1'},
+          aspectsBand: AspectsBand.high6To10,
+        ),
+      );
+      expect(bilateral.isEvtCandidate, isTrue);
+      expect(bilateral.evtStatus, EvtDecisionStatus.candidateEarlyWindow);
+      expect(bilateral.evtHeadline, contains('R ICA'));
+      expect(bilateral.evtHeadline, contains('L P1'));
+      expect(bilateral.evtDetail, contains('R ICA'));
+      expect(bilateral.evtDetail, contains('L P1'));
+      expect(bilateral.evtDetail, contains('COR 3: No Benefit'));
+
+      final multiTarget = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 20,
+        window: LkwWindowCategory.h6To9,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          ctaOcclusions: {'R_M1', 'BASILAR'},
+          aspectsBand: AspectsBand.high6To10,
+          pcAspectsGe6: true,
+        ),
+      );
+      expect(multiTarget.isEvtCandidate, isTrue);
+      expect(multiTarget.evtDetail, contains('R M1'));
+      expect(multiTarget.evtDetail, contains('Basilar'));
+
+      final nondominantM2 = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 10,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          ctaOcclusions: {'L_M2'},
+          m2IsDominant: false,
+        ),
+      );
+      expect(nondominantM2.evtStatus, EvtDecisionStatus.notRecommendedNoBenefit);
     });
   });
 }

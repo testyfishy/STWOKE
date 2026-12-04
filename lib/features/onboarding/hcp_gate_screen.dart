@@ -73,7 +73,7 @@ class _HcpGateScreenState extends ConsumerState<HcpGateScreen> {
                               ),
                             ),
                             Text(
-                              'Acute Stroke & NIHSS Clinical Reference',
+                              'Offline AHA/ASA Stroke Guideline Reference & NIHSS Companion',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: palette.mutedText,
                               ),
@@ -186,10 +186,11 @@ class _HcpGateScreenState extends ConsumerState<HcpGateScreen> {
                           const _KeyTermItem(
                             lead: 'Does NOT Replace Clinical Acumen: ',
                             body:
-                                'Transparent FDA Non-Device CDS clinical reference '
-                                'only (FD&C Act § 520(o)(1)(E)) — not a medical '
-                                'device. Never replaces independent medical '
-                                'judgment, imaging review, or hospital protocols.',
+                                'Offline AHA/ASA stroke guideline reference and '
+                                'NIHSS educational companion (FD&C Act § 520(o)(1)(E)) '
+                                '— not a medical device, clinical service, diagnostic '
+                                'tool, or drug dosing calculator. Independent '
+                                'clinical judgment and institutional protocols always supersede.',
                           ),
                           const SizedBox(height: 10),
                           const _KeyTermItem(
@@ -204,18 +205,18 @@ class _HcpGateScreenState extends ConsumerState<HcpGateScreen> {
                           const _KeyTermItem(
                             lead: 'Cited Authoritative Sources: ',
                             body:
-                                '2026 AHA/ASA AIS Guideline, 2022 AHA/ASA ICH '
-                                'Guideline, Feb 2025 TNKase FDA USPI, and March '
-                                '2025 NINDS NIHSS / PedNIHSS.',
+                                '2026 AHA/ASA AIS, 2022 ICH, 2021 Secondary '
+                                'Prevention, and 2024 Primary Prevention Guidelines, '
+                                'Feb 2025 TNKase FDA USPI, and March 2025 NINDS NIHSS / PedNIHSS.',
                           ),
                           const SizedBox(height: 10),
                           const _KeyTermItem(
-                            lead: 'Zero-PHI · 100% Offline · AS-IS: ',
+                            lead: 'Zero-PHI · 100% Offline · GNU GPLv3 AS-IS: ',
                             body:
                                 'Zero data collected or transmitted; local-only '
-                                'storage on this device. Provided AS-IS without '
-                                'warranty and with limitation of liability; no '
-                                'physician-patient relationship.',
+                                'storage on this device. Provided AS-IS under GNU '
+                                'GPLv3 without warranty and with limitation of '
+                                'liability; no physician-patient relationship.',
                           ),
                         ],
                       ),

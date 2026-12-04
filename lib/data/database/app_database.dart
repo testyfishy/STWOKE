@@ -30,9 +30,10 @@ class AppDatabase {
       final dbPath = p.join(dir.path, 'stwoke_local_v1.db');
       final db = await openDatabase(
         dbPath,
-        version: 1,
+        version: 2,
         onConfigure: _onConfigure,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       );
       return AppDatabase._(db);
     }
@@ -41,9 +42,10 @@ class AppDatabase {
     final dbPath = p.join(databasesPath, 'stwoke_local_v1.db');
     final db = await openDatabase(
       dbPath,
-      version: 1,
+      version: 2,
       onConfigure: _onConfigure,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
     return AppDatabase._(db);
   }
@@ -53,9 +55,10 @@ class AppDatabase {
     final db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onConfigure: _onConfigure,
         onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       ),
     );
     return AppDatabase._(db);
@@ -65,12 +68,25 @@ class AppDatabase {
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
+  static Future<void> _onUpgrade(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await db.execute(
+        'ALTER TABLE case_packages ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0',
+      );
+    }
+  }
+
   static Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
       CREATE TABLE case_packages (
         id TEXT PRIMARY KEY,
         case_number INTEGER NOT NULL,
         pathway_mode TEXT NOT NULL,
+        is_pinned INTEGER NOT NULL DEFAULT 0,
         is_archived INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,

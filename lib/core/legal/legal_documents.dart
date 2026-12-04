@@ -93,11 +93,14 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
     LegalSection(
       heading: '2. Reference Tool Only — Does Not Replace Clinical Judgment',
       bullets: [
-        'No Substitute for Clinical Acumen: STWOKE is a structured clinical '
-            'reference and workflow timer only. It NEVER replaces your '
-            'independent medical judgment, clinical acumen, bedside physical '
-            'examination, neuroimaging review, specialist consultation, or '
-            'local hospital/institutional stroke protocols.',
+        'No Substitute for Clinical Acumen: STWOKE is an offline AHA/ASA '
+            'stroke guideline reference and NIHSS educational companion for '
+            'healthcare professionals and trainees — not a medical device, '
+            'clinical service, diagnostic tool, or drug dosing calculator. '
+            'It NEVER replaces your independent clinical judgment, clinical '
+            'acumen, bedside physical examination, neuroimaging review, '
+            'specialist consultation, or local hospital/institutional stroke '
+            'protocols, which always supersede.',
         'Verify Every Clinical Decision: You are solely responsible for '
             'independently verifying all clinical criteria, drug doses, '
             'contraindications, imaging findings, laboratory thresholds, and '
@@ -110,7 +113,8 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
       heading: '3. Regulatory Status — FDA Non-Device Clinical Decision Support (CDS)',
       bullets: [
         'Not a Medical Device: STWOKE is NOT a medical device (Software as a '
-            'Medical Device / SaMD) and has NOT been cleared, authorized, or '
+            'Medical Device / SaMD), clinical service, diagnostic tool, or '
+            'drug dosing calculator, and has NOT been cleared, authorized, or '
             'approved by the U.S. Food and Drug Administration (FDA), EMA, or '
             'any other regulatory authority. STWOKE does not diagnose, treat, '
             'cure, mitigate, or prevent any disease or medical condition.',
@@ -151,6 +155,12 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
             'superseded 02/2018 AMI-only label is excluded.',
         '2022 AHA/ASA Spontaneous ICH Guideline: Greenberg SM, et al. '
             'Stroke. 2022;53:e282–e361. DOI: 10.1161/STR.0000000000000407.',
+        '2021 AHA/ASA Secondary Prevention of Stroke and TIA Guideline: '
+            'Kleindorfer DO, et al. Stroke. 2021;52:e364–e467. '
+            'DOI: 10.1161/STR.0000000000000375.',
+        '2024 AHA/ASA Primary Prevention of Stroke Guideline: Bushnell C, '
+            'et al. Stroke. 2024;55:e344–e424. '
+            'DOI: 10.1161/STR.0000000000000475.',
         'NIH Stroke Scale & Pediatric NIHSS: NINDS / NIH Know Stroke Campaign '
             '(Updated March 2025; scale text, reading sentences, and dysarthria '
             'word list are U.S. Federal Government public-domain works) and '
@@ -195,10 +205,10 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
         'Source Code License: STWOKE\'s source code is copyright testyfishy '
             'and licensed under the GNU General Public License v3.0 (GNU GPLv3) '
             'at https://github.com/testyfishy/STWOKE.',
-        'App Store / Binary Distribution: Official Apple App Store and Google '
-            'Play releases are published by the sole copyright owner '
-            '(testyfishy) subject to applicable store terms alongside GPLv3 '
-            'source availability.',
+        'Binary & TestFlight Distribution: Official signed Android APKs '
+            '(via GitHub Releases) and iOS TestFlight / store builds are '
+            'published by the sole copyright owner (testyfishy) alongside '
+            'GNU GPLv3 source availability.',
         'Third-Party Materials & Bedside Illustrations: Referenced clinical '
             'guidelines and trademarks (AHA/ASA, TNKase®/Genentech, NIH/NINDS) '
             'remain the property of their respective owners. STWOKE (software '
@@ -274,8 +284,10 @@ const LegalDocumentData kPrivacyPolicyDocument = LegalDocumentData(
         '100% Offline Local Storage: Everything stays strictly on your device. '
             'Release builds of STWOKE do not request network or internet '
             'permissions.',
-        'Zero PHI by Design: Built for de-identified clinical workflow '
-            'tracking and reference only. There are no fields for patient '
+        'Zero PHI by Design: Offline AHA/ASA stroke guideline reference and '
+            'NIHSS educational companion for healthcare professionals and '
+            'trainees — not a medical device, clinical service, diagnostic '
+            'tool, or drug dosing calculator. There are no fields for patient '
             'names, MRNs, dates of birth, or other Protected Health '
             'Information (PHI).',
       ],

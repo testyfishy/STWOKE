@@ -104,6 +104,7 @@ void main() {
         id: 'c1',
         caseNumber: await repo.nextCaseNumber(),
         pathwayMode: PathwayMode.adult,
+        isPinned: true,
         createdAt: now,
         updatedAt: now,
         nihssHistory: [baseline, postIvt],
@@ -113,6 +114,17 @@ void main() {
           selectedLandmarks: {ClinicalLandmark.rightUeWeakness, ClinicalLandmark.aphasia},
           hitRelativeContraindications: {'doac_exposure_lt48h'},
           vesselOcclusion: VesselOcclusionType.dominantProxM2,
+          ctaOcclusions: {'R_ICA', 'L_P1'},
+          m2IsDominant: false,
+          hasAspectsLoss: true,
+          aspectsSide: 'right',
+          aspectsScore: 7,
+          aspectsRegions: {'I', 'M2', 'M5'},
+          onAnticoagulant: true,
+          anticoagAgent: 'doac',
+          anticoagLastDose: 'lt_48h',
+          labInr: 1.4,
+          labAptt: 34.5,
           preStrokeMrs: PreStrokeMrsBand.mrs2,
           largeCoreEligibleProfile: true,
           pcAspectsGe6: true,
@@ -126,6 +138,7 @@ void main() {
       final loaded = await repo.loadAllCases();
       expect(loaded.length, 1);
       expect(loaded.first.caseNumber, 1);
+      expect(loaded.first.isPinned, isTrue);
       expect(loaded.first.nihssHistory.length, 2);
       expect(loaded.first.latestNihssDelta, -6);
 
@@ -136,6 +149,17 @@ void main() {
       );
       expect(ds.hitRelativeContraindications, contains('doac_exposure_lt48h'));
       expect(ds.vesselOcclusion, VesselOcclusionType.dominantProxM2);
+      expect(ds.ctaOcclusions, {'R_ICA', 'L_P1'});
+      expect(ds.m2IsDominant, isFalse);
+      expect(ds.hasAspectsLoss, isTrue);
+      expect(ds.aspectsSide, 'right');
+      expect(ds.aspectsScore, 7);
+      expect(ds.aspectsRegions, {'I', 'M2', 'M5'});
+      expect(ds.onAnticoagulant, isTrue);
+      expect(ds.anticoagAgent, 'doac');
+      expect(ds.anticoagLastDose, 'lt_48h');
+      expect(ds.labInr, 1.4);
+      expect(ds.labAptt, 34.5);
       expect(ds.preStrokeMrs, PreStrokeMrsBand.mrs2);
       expect(ds.largeCoreEligibleProfile, isTrue);
       expect(ds.pcAspectsGe6, isTrue);
@@ -143,16 +167,35 @@ void main() {
       expect(ds.pediatricAgeBand, PediatricAgeBandIds.child6To17y);
       expect(ds.pediatricSalvageableTissue, isTrue);
 
+      // Verify pinned cases sort above newer unpinned active cases
+      final newerUnpinned = CasePackage(
+        id: 'c2',
+        caseNumber: await repo.nextCaseNumber(),
+        pathwayMode: PathwayMode.adult,
+        isPinned: false,
+        createdAt: now.add(const Duration(minutes: 10)),
+        updatedAt: now.add(const Duration(minutes: 10)),
+      );
+      await repo.saveCase(newerUnpinned);
+      final sorted = await repo.loadAllCases();
+      expect(sorted.map((c) => c.id).toList(), ['c1', 'c2']);
+
+      await repo.deleteCase('c2');
       await repo.deleteCase('c1');
       expect(await repo.loadAllCases(), isEmpty);
     });
   });
 
-  group('PrivacySettingsStore — Accessibility & Workflow Persistence', () {
-    test('Persists ThemeMode, High-Contrast, ColorBlindMode, Text Scale, and Adult-Only mode', () async {
+  group('PrivacySettingsStore — Accessibility, Swipe Actions & Workflow Persistence', () {
+    test('Persists ThemeMode, High-Contrast, ColorBlindMode, Text Scale, Adult-Only & SwipeCaseAction settings', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final store = PrivacySettingsStore(prefs);
+
+      // Verify defaults first
+      final defaults = store.load();
+      expect(defaults.swipeRightAction, SwipeCaseAction.pin);
+      expect(defaults.swipeLeftAction, SwipeCaseAction.archive);
 
       const custom = PrivacySettings(
         hcpAttested: true,
@@ -164,6 +207,8 @@ void main() {
         use24HourClock: false,
         autoScrubHours: 48,
         autoPurgeDays: 14,
+        swipeRightAction: SwipeCaseAction.scrubTimestamps,
+        swipeLeftAction: SwipeCaseAction.delete,
       );
 
       await store.save(custom);
@@ -177,6 +222,8 @@ void main() {
       expect(reloaded.use24HourClock, isFalse);
       expect(reloaded.autoScrubHours, 48);
       expect(reloaded.autoPurgeDays, 14);
+      expect(reloaded.swipeRightAction, SwipeCaseAction.scrubTimestamps);
+      expect(reloaded.swipeLeftAction, SwipeCaseAction.delete);
     });
   });
 }

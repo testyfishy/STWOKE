@@ -2,7 +2,7 @@
 
 **Effective Date:** December 3, 2026  
 **Developer / Maintainer:** `testyfishy` (Independent Open-Source Developer)  
-**App Name:** STWOKE (Acute Stroke & NIHSS Clinical Reference)  
+**App Name:** STWOKE (Offline AHA/ASA Stroke Guideline Reference & NIHSS Educational Companion)  
 **Source Repository:** https://github.com/testyfishy/STWOKE
 
 By downloading, installing, accessing, or using STWOKE ("the App"), you agree to these Terms of Service & Clinical Disclaimer ("Terms"). If you do not agree to these Terms, or if you are not a qualified healthcare professional or supervised clinical trainee, **do not use this App**.
@@ -19,14 +19,14 @@ By downloading, installing, accessing, or using STWOKE ("the App"), you agree to
 
 ## 2. Reference Tool Only — Does Not Replace Clinical Judgment
 
-- **No Substitute for Clinical Acumen:** STWOKE is a structured clinical reference and workflow timer only. It **never replaces** your independent medical judgment, clinical acumen, bedside physical examination, neuroimaging review, specialist consultation, or local hospital/institutional stroke protocols.
+- **No Substitute for Clinical Acumen:** STWOKE is an offline AHA/ASA stroke guideline reference and NIHSS educational companion for healthcare professionals and trainees only — **not a medical device, clinical service, diagnostic tool, or drug dosing calculator**. It **never replaces** your independent clinical judgment, clinical acumen, bedside physical examination, neuroimaging review, specialist consultation, or local hospital/institutional stroke protocols, which always supersede.
 - **Verify Every Clinical Decision:** You are solely responsible for independently verifying all clinical criteria, drug doses, contraindications, imaging findings, laboratory thresholds, and time windows against primary clinical guidelines, current FDA prescribing information, and your institution's approved policies before making any clinical decision or administering any therapy.
 
 ---
 
 ## 3. Regulatory Status — FDA Non-Device Clinical Decision Support (CDS)
 
-- **Not a Medical Device:** STWOKE is **not** a medical device (Software as a Medical Device / SaMD) and has **not** been cleared, authorized, or approved by the U.S. Food and Drug Administration (FDA), the European Medicines Agency (EMA), or any other regulatory authority. STWOKE does **not** diagnose, treat, cure, mitigate, or prevent any disease or medical condition.
+- **Not a Medical Device:** STWOKE is **not** a medical device (Software as a Medical Device / SaMD), clinical service, diagnostic tool, or drug dosing calculator, and has **not** been cleared, authorized, or approved by the U.S. Food and Drug Administration (FDA), the European Medicines Agency (EMA), or any other regulatory authority. STWOKE does **not** diagnose, treat, cure, mitigate, or prevent any disease or medical condition.
 - **Transparent Non-Device CDS Architecture:** STWOKE is designed to operate as a transparent **Non-Device Clinical Decision Support (CDS)** reference tool aligned with **Section 520(o)(1)(E) of the Federal Food, Drug, and Cosmetic Act** (21st Century Cures Act § 3060(a)):
   1. It does **not** acquire, process, or analyze medical images (CT/MRI/CTA/CTP) or signals/patterns from *in vitro* diagnostic devices or physiological signal acquisition systems.
   2. It displays and organizes published peer-reviewed guidelines, FDA prescribing information, and discrete clinician-entered parameters.
@@ -49,7 +49,9 @@ STWOKE's structured clinical reference content is derived from the following pri
 1. **2026 AHA/ASA Acute Ischemic Stroke Guideline:** Prabhakaran S, et al. *2026 Guideline for the Early Management of Patients With Acute Ischemic Stroke: A Guideline From the American Heart Association/American Stroke Association.* `Stroke`. 2026;57:e316–e436. DOI: `10.1161/STR.0000000000000513`.
 2. **Tenecteplase FDA Prescribing Information:** *TNKase (tenecteplase) for Injection*, Genentech, Inc., Full Prescribing Information, Revised `02/2025` (Reference ID `5540622`) — acute ischemic stroke indication and weight-tiered dosing (0.25 mg/kg IV bolus, max 25 mg). *(The superseded 02/2018 AMI-only label is excluded.)*
 3. **2022 AHA/ASA Spontaneous ICH Guideline:** Greenberg SM, et al. *2022 Guideline for the Management of Patients With Spontaneous Intracerebral Hemorrhage.* `Stroke`. 2022;53:e282–e361. DOI: `10.1161/STR.0000000000000407`.
-4. **NIH Stroke Scale & Pediatric NIHSS:** National Institute of Neurological Disorders and Stroke (NINDS), NIH — *NIH Stroke Scale* (Know Stroke Campaign, Updated March 2025; scale text, reading sentences, and dysarthria word list are U.S. Federal Government public-domain works) and *PedNIHSS* (Ichord RN, et al. / TIPS).
+4. **2021 AHA/ASA Secondary Prevention of Stroke and TIA Guideline:** Kleindorfer DO, et al. *2021 Guideline for the Prevention of Stroke in Patients With Stroke and Transient Ischemic Attack.* `Stroke`. 2021;52:e364–e467. DOI: `10.1161/STR.0000000000000375`.
+5. **2024 AHA/ASA Primary Prevention of Stroke Guideline:** Bushnell C, et al. *2024 Guideline for the Primary Prevention of Stroke.* `Stroke`. 2024;55:e344–e424. DOI: `10.1161/STR.0000000000000475`.
+6. **NIH Stroke Scale & Pediatric NIHSS:** National Institute of Neurological Disorders and Stroke (NINDS), NIH — *NIH Stroke Scale* (Know Stroke Campaign, Updated March 2025; scale text, reading sentences, and dysarthria word list are U.S. Federal Government public-domain works) and *PedNIHSS* (Ichord RN, et al. / TIPS).
 
 Medical knowledge, clinical guidelines, and drug labels evolve continuously. Although reasonable care has been taken to align STWOKE with the sources above, the developer makes **no guarantee** that the App is free of typographical, programming, or clinical-logic errors, or that it reflects subsequent guideline errata, drug label revisions, or local regulatory variations outside the United States.
 
@@ -71,7 +73,7 @@ Nothing in STWOKE creates a physician-patient relationship, clinician-patient re
 ## 8. Intellectual Property & Open-Source License
 
 - **Source Code License:** STWOKE's source code is copyright `testyfishy` and made available under the **GNU General Public License v3.0 (GNU GPLv3)** at https://github.com/testyfishy/STWOKE.
-- **App Store / Binary Distribution:** Official Apple App Store and Google Play releases are published and maintained by the sole copyright owner (`testyfishy`) subject to applicable store terms alongside GPLv3 source availability.
+- **Binary & TestFlight Distribution:** Official signed Android APKs (via GitHub Releases) and iOS TestFlight / store builds are published and maintained by the sole copyright owner (`testyfishy`) alongside GNU GPLv3 source availability.
 - **Third-Party Materials & Bedside Illustrations:** Referenced clinical guidelines and trademarks (including AHA/ASA, TNKase®/Genentech, and NIH/NINDS) remain the property of their respective owners. STWOKE (software and custom illustrations) was built with AI assistance. Scene and object-naming plates are original, non-validated line art created for STWOKE; NIHSS scale text, reading sentences, and dysarthria words are U.S. Government public-domain NINDS materials.
 
 ---

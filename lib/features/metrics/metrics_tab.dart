@@ -408,46 +408,106 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
           ),
         ],
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
 
-        // 4. Secondary: Manual Time Window (neatly below the 3 primary clocks)
-        Text(
-          'Manual Time Window',
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
+        // 4. Secondary / Collapsed: Manual Time Window (default-closed caret + active window summary chip)
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Theme(
+            data: theme.copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              key: const Key('clock_manual_window_tile'),
+              initiallyExpanded: false,
+              leading: Icon(
+                Icons.tune_outlined,
+                color: palette.accent,
+              ),
+              title: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text(
+                    'Manual Time Window',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                  ),
+                  Container(
+                    key: const Key('clock_manual_window_summary_chip'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: windowBadgeSurface,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: palette.isHighContrast
+                            ? windowBadgeColor
+                            : windowBadgeColor.withValues(alpha: 0.5),
+                        width: palette.borderWidth,
+                      ),
+                    ),
+                    child: Text(
+                      m.manualWindowOverride != null
+                          ? 'Manual · ${m.manualWindowOverride!.shortLabel}'
+                          : (effectiveWindow != null
+                              ? 'Auto · ${effectiveWindow.shortLabel}'
+                              : 'Auto · Not set'),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: windowBadgeColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              subtitle: Text(
+                'Optional — tap to override if exact LKW time is unavailable',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.mutedText,
+                ),
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              children: [
+                const Divider(height: 1),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChoiceChip(
+                        key: const Key('clock_manual_window_auto'),
+                        label: const Text('Auto'),
+                        selected: m.manualWindowOverride == null,
+                        onSelected: (_) => _updateMetrics(
+                          m.copyWith(clearManualWindowOverride: true),
+                        ),
+                      ),
+                      for (final cat in LkwWindowCategory.values)
+                        ChoiceChip(
+                          key: Key('clock_manual_window_${cat.name}'),
+                          label: Text(
+                            cat == LkwWindowCategory.wakeUpUnknown
+                                ? 'Wake-Up'
+                                : cat.shortLabel,
+                          ),
+                          selected: m.manualWindowOverride == cat,
+                          onSelected: (_) => _updateMetrics(
+                            m.copyWith(manualWindowOverride: cat),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'Optional — select directly if exact LKW time is unavailable',
-          style: theme.textTheme.bodySmall?.copyWith(color: palette.mutedText),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('Auto'),
-              selected: m.manualWindowOverride == null,
-              onSelected: (_) =>
-                  _updateMetrics(m.copyWith(clearManualWindowOverride: true)),
-            ),
-            for (final cat in LkwWindowCategory.values)
-              ChoiceChip(
-                label: Text(
-                  cat == LkwWindowCategory.wakeUpUnknown
-                      ? 'Wake-Up'
-                      : cat.shortLabel,
-                ),
-                selected: m.manualWindowOverride == cat,
-                onSelected: (_) =>
-                    _updateMetrics(m.copyWith(manualWindowOverride: cat)),
-              ),
-          ],
-        ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
 
         // 5. Secondary / Collapsed: Optional Code Milestones
         Card(

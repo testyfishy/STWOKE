@@ -54,11 +54,120 @@ enum AspectsBand {
   const AspectsBand(this.label);
   final String label;
 
+  static AspectsBand fromScore(int score) {
+    if (score >= 6) return AspectsBand.high6To10;
+    if (score >= 3) return AspectsBand.largeCore3To5;
+    return AspectsBand.veryLarge0To2;
+  }
+
   static AspectsBand fromStorage(String? value) {
     for (final item in AspectsBand.values) {
       if (item.name == value) return item;
     }
     return AspectsBand.unknown;
+  }
+}
+
+/// Canonical bilateral multi-vessel CTA/MRA occlusion catalog supporting
+/// simultaneous bilateral and multi-territory clots.
+class CtaVesselCatalog {
+  static const List<String> canonicalOrder = [
+    'R_ICA',
+    'L_ICA',
+    'R_M1',
+    'L_M1',
+    'R_M2',
+    'L_M2',
+    'R_M3',
+    'L_M3',
+    'BASILAR',
+    'R_VERT',
+    'L_VERT',
+    'R_P1',
+    'L_P1',
+    'R_P2',
+    'L_P2',
+  ];
+
+  static const Set<String> anteriorLvoKeys = {
+    'R_ICA',
+    'L_ICA',
+    'R_M1',
+    'L_M1',
+  };
+
+  static const Set<String> m2Keys = {'R_M2', 'L_M2'};
+
+  static const Set<String> distalMevoKeys = {
+    'R_M3',
+    'L_M3',
+    'R_P1',
+    'L_P1',
+    'R_P2',
+    'L_P2',
+  };
+
+  static const Set<String> vertebralKeys = {'R_VERT', 'L_VERT'};
+
+  static const String basilarKey = 'BASILAR';
+
+  static String displayLabel(String key) => switch (key) {
+        'R_ICA' => 'R ICA',
+        'L_ICA' => 'L ICA',
+        'R_M1' => 'R M1',
+        'L_M1' => 'L M1',
+        'R_M2' => 'R M2',
+        'L_M2' => 'L M2',
+        'R_M3' => 'R M3',
+        'L_M3' => 'L M3',
+        'BASILAR' => 'Basilar',
+        'R_VERT' => 'R Vert',
+        'L_VERT' => 'L Vert',
+        'R_P1' => 'R P1',
+        'L_P1' => 'L P1',
+        'R_P2' => 'R P2',
+        'L_P2' => 'L P2',
+        _ => key,
+      };
+
+  static List<String> orderedKeys(Set<String> keys) {
+    final result = <String>[];
+    for (final k in canonicalOrder) {
+      if (keys.contains(k)) result.add(k);
+    }
+    for (final k in keys) {
+      if (!canonicalOrder.contains(k)) result.add(k);
+    }
+    return result;
+  }
+
+  static bool isEvtTargetKey(String key, {bool m2IsDominant = true}) {
+    if (anteriorLvoKeys.contains(key)) return true;
+    if (key == basilarKey) return true;
+    if (m2IsDominant && m2Keys.contains(key)) return true;
+    return false;
+  }
+
+  /// Derives the backward-compatible primary [VesselOcclusionType] from a
+  /// multi-vessel [ctaOcclusions] set.
+  static VesselOcclusionType primaryVesselType(
+    Set<String> occlusions, {
+    bool m2IsDominant = true,
+    VesselOcclusionType fallback = VesselOcclusionType.pending,
+  }) {
+    if (occlusions.isEmpty) return fallback;
+    if (occlusions.any(anteriorLvoKeys.contains)) {
+      return VesselOcclusionType.anteriorLvo;
+    }
+    if (occlusions.contains(basilarKey)) {
+      return VesselOcclusionType.basilarPosterior;
+    }
+    if (occlusions.any(m2Keys.contains)) {
+      return m2IsDominant
+          ? VesselOcclusionType.dominantProxM2
+          : VesselOcclusionType.nondominantOrDistalMevo;
+    }
+    return VesselOcclusionType.nondominantOrDistalMevo;
   }
 }
 
@@ -125,7 +234,18 @@ class CaseDecisionState {
     this.contraindicationsCleared = false,
     this.advancedImaging = AdvancedImagingResult.notDone,
     this.vesselOcclusion = VesselOcclusionType.pending,
+    this.ctaOcclusions = const {},
+    this.m2IsDominant = true,
     this.aspectsBand = AspectsBand.unknown,
+    this.hasAspectsLoss = false,
+    this.aspectsSide = 'left',
+    this.aspectsScore = 10,
+    this.aspectsRegions = const {},
+    this.onAnticoagulant,
+    this.anticoagAgent,
+    this.anticoagLastDose,
+    this.labInr,
+    this.labAptt,
     this.preStrokeMrs = PreStrokeMrsBand.mrs0To1,
     this.preStrokeIndependent,
     this.largeCoreEligibleProfile,
@@ -158,7 +278,30 @@ class CaseDecisionState {
 
   final AdvancedImagingResult advancedImaging;
   final VesselOcclusionType vesselOcclusion;
+
+  /// Bilateral multi-vessel CTA/MRA occlusions (e.g., 'R_ICA', 'L_M1', 'BASILAR', 'L_P1').
+  /// Empty set preserves 100% backward compatibility with [vesselOcclusion].
+  final Set<String> ctaOcclusions;
+
+  /// When `R_M2` or `L_M2` is selected in [ctaOcclusions], marks whether the
+  /// occluded proximal M2 is dominant (≥50% MCA territory; COR 2a) vs nondominant (COR 3).
+  final bool m2IsDominant;
+
   final AspectsBand aspectsBand;
+
+  /// Explicit NCCT ASPECTS loss toggle + hemisphere + 0-10 score + 10-region map.
+  final bool hasAspectsLoss;
+  final String aspectsSide; // 'left' | 'right'
+  final int aspectsScore; // 0..10
+  final Set<String> aspectsRegions; // 'C','L','IC','I','M1'..'M6'
+
+  /// Anticoagulation context gate (strictly non-PHI lab/medication flags).
+  final bool? onAnticoagulant;
+  final String? anticoagAgent; // 'warfarin' | 'doac' | 'heparin_lmwh' | 'other'
+  final String? anticoagLastDose; // 'lt_48h' | 'gte_48h' | 'unknown'
+  final double? labInr;
+  final double? labAptt;
+
   final PreStrokeMrsBand preStrokeMrs;
   final bool? preStrokeIndependent;
 
@@ -196,8 +339,45 @@ class CaseDecisionState {
   /// null = not tested, false = non-carrier, true = LoF allele carrier.
   final bool? cyp2c19LofCarrier;
 
+  /// Effective Tier 3 absolute exclusions merging manually toggled items with
+  /// auto-wired numeric lab thresholds (INR > 1.7, aPTT > 40 s).
+  Set<String> get effectiveAbsoluteContraindications => {
+        ...hitAbsoluteContraindications,
+        if (labInr != null && labInr! > 1.7) 'lab_inr_gt_1_7',
+        if (labAptt != null && labAptt! > 40.0) 'lab_aptt_gt_40s',
+      };
+
+  /// Effective Tier 2 relative exclusions merging manually toggled items with
+  /// auto-wired DOAC < 48 h exposure.
+  Set<String> get effectiveRelativeContraindications => {
+        ...hitRelativeContraindications,
+        if (onAnticoagulant == true &&
+            anticoagAgent == 'doac' &&
+            anticoagLastDose == 'lt_48h')
+          'doac_exposure_lt48h',
+      };
+
+  /// Effective ASPECTS band auto-derived from numeric [aspectsScore] whenever
+  /// ASPECTS loss is flagged or score < 10; preserves legacy [aspectsBand] otherwise.
+  AspectsBand get effectiveAspectsBand {
+    if (hasAspectsLoss || aspectsScore < 10) {
+      return AspectsBand.fromScore(aspectsScore);
+    }
+    return aspectsBand;
+  }
+
+  /// True if any selected occlusion (multi-vessel or legacy single-select) is an EVT target.
+  bool get hasAnyEvtTargetOcclusion {
+    if (ctaOcclusions.isNotEmpty) {
+      return ctaOcclusions.any(
+        (k) => CtaVesselCatalog.isEvtTargetKey(k, m2IsDominant: m2IsDominant),
+      );
+    }
+    return vesselOcclusion.isEvtTargetVessel;
+  }
+
   bool get hasAnyAbsoluteContraindication =>
-      hitAbsoluteContraindications.isNotEmpty || ncctShowsIch == true;
+      effectiveAbsoluteContraindications.isNotEmpty || ncctShowsIch == true;
 
   CaseDecisionState copyWith({
     bool? glucoseChecked,
@@ -212,7 +392,23 @@ class CaseDecisionState {
     bool? contraindicationsCleared,
     AdvancedImagingResult? advancedImaging,
     VesselOcclusionType? vesselOcclusion,
+    Set<String>? ctaOcclusions,
+    bool? m2IsDominant,
     AspectsBand? aspectsBand,
+    bool? hasAspectsLoss,
+    String? aspectsSide,
+    int? aspectsScore,
+    Set<String>? aspectsRegions,
+    bool? onAnticoagulant,
+    bool clearOnAnticoagulant = false,
+    String? anticoagAgent,
+    bool clearAnticoagAgent = false,
+    String? anticoagLastDose,
+    bool clearAnticoagLastDose = false,
+    double? labInr,
+    bool clearLabInr = false,
+    double? labAptt,
+    bool clearLabAptt = false,
     PreStrokeMrsBand? preStrokeMrs,
     bool? preStrokeIndependent,
     bool clearPreStrokeIndependent = false,
@@ -251,7 +447,24 @@ class CaseDecisionState {
           contraindicationsCleared ?? this.contraindicationsCleared,
       advancedImaging: advancedImaging ?? this.advancedImaging,
       vesselOcclusion: vesselOcclusion ?? this.vesselOcclusion,
+      ctaOcclusions: ctaOcclusions ?? this.ctaOcclusions,
+      m2IsDominant: m2IsDominant ?? this.m2IsDominant,
       aspectsBand: aspectsBand ?? this.aspectsBand,
+      hasAspectsLoss: hasAspectsLoss ?? this.hasAspectsLoss,
+      aspectsSide: aspectsSide ?? this.aspectsSide,
+      aspectsScore: (aspectsScore ?? this.aspectsScore).clamp(0, 10),
+      aspectsRegions: aspectsRegions ?? this.aspectsRegions,
+      onAnticoagulant: clearOnAnticoagulant
+          ? null
+          : (onAnticoagulant ?? this.onAnticoagulant),
+      anticoagAgent: clearAnticoagAgent
+          ? null
+          : (anticoagAgent ?? this.anticoagAgent),
+      anticoagLastDose: clearAnticoagLastDose
+          ? null
+          : (anticoagLastDose ?? this.anticoagLastDose),
+      labInr: clearLabInr ? null : (labInr ?? this.labInr),
+      labAptt: clearLabAptt ? null : (labAptt ?? this.labAptt),
       preStrokeMrs: preStrokeMrs ?? this.preStrokeMrs,
       preStrokeIndependent: clearPreStrokeIndependent
           ? null
@@ -293,7 +506,18 @@ class CaseDecisionState {
         'contraindicationsCleared': contraindicationsCleared,
         'advancedImaging': advancedImaging.name,
         'vesselOcclusion': vesselOcclusion.name,
+        'ctaOcclusions': ctaOcclusions.toList(),
+        'm2IsDominant': m2IsDominant,
         'aspectsBand': aspectsBand.name,
+        'hasAspectsLoss': hasAspectsLoss,
+        'aspectsSide': aspectsSide,
+        'aspectsScore': aspectsScore,
+        'aspectsRegions': aspectsRegions.toList(),
+        'onAnticoagulant': onAnticoagulant,
+        'anticoagAgent': anticoagAgent,
+        'anticoagLastDose': anticoagLastDose,
+        'labInr': labInr,
+        'labAptt': labAptt,
         'preStrokeMrs': preStrokeMrs.name,
         'preStrokeIndependent': preStrokeIndependent,
         'largeCoreEligibleProfile': largeCoreEligibleProfile,
@@ -319,6 +543,12 @@ class CaseDecisionState {
     final relHits = (json['hitRelativeContraindications'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
         .toSet();
+    final occlusions = (json['ctaOcclusions'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toSet();
+    final regions = (json['aspectsRegions'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toSet();
 
     final legacyIndependent = json['preStrokeIndependent'] as bool?;
     final rawMrs = json['preStrokeMrs'] as String?;
@@ -341,7 +571,18 @@ class CaseDecisionState {
           AdvancedImagingResult.fromStorage(json['advancedImaging'] as String?),
       vesselOcclusion:
           VesselOcclusionType.fromStorage(json['vesselOcclusion'] as String?),
+      ctaOcclusions: occlusions,
+      m2IsDominant: json['m2IsDominant'] as bool? ?? true,
       aspectsBand: AspectsBand.fromStorage(json['aspectsBand'] as String?),
+      hasAspectsLoss: json['hasAspectsLoss'] as bool? ?? false,
+      aspectsSide: (json['aspectsSide'] as String?) == 'right' ? 'right' : 'left',
+      aspectsScore: ((json['aspectsScore'] as num?)?.toInt() ?? 10).clamp(0, 10),
+      aspectsRegions: regions,
+      onAnticoagulant: json['onAnticoagulant'] as bool?,
+      anticoagAgent: json['anticoagAgent'] as String?,
+      anticoagLastDose: json['anticoagLastDose'] as String?,
+      labInr: (json['labInr'] as num?)?.toDouble(),
+      labAptt: (json['labAptt'] as num?)?.toDouble(),
       preStrokeMrs: resolvedMrs,
       preStrokeIndependent: legacyIndependent,
       largeCoreEligibleProfile: json['largeCoreEligibleProfile'] as bool?,
@@ -368,6 +609,7 @@ class CasePackage {
     required this.pathwayMode,
     required this.createdAt,
     required this.updatedAt,
+    this.isPinned = false,
     this.isArchived = false,
     this.metrics = const CaseMetrics(),
     this.nihssHistory = const [],
@@ -379,6 +621,7 @@ class CasePackage {
   final PathwayMode pathwayMode;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool isPinned;
   final bool isArchived;
   final CaseMetrics metrics;
   final List<NihssAssessment> nihssHistory;
@@ -403,6 +646,7 @@ class CasePackage {
     PathwayMode? pathwayMode,
     DateTime? createdAt,
     DateTime? updatedAt,
+    bool? isPinned,
     bool? isArchived,
     CaseMetrics? metrics,
     List<NihssAssessment>? nihssHistory,
@@ -414,6 +658,7 @@ class CasePackage {
       pathwayMode: pathwayMode ?? this.pathwayMode,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      isPinned: isPinned ?? this.isPinned,
       isArchived: isArchived ?? this.isArchived,
       metrics: metrics ?? this.metrics,
       nihssHistory: nihssHistory ?? this.nihssHistory,
