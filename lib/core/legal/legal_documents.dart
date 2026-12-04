@@ -199,12 +199,13 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
             'Play releases are published by the sole copyright owner '
             '(testyfishy) subject to applicable store terms alongside GPLv3 '
             'source availability.',
-        'Third-Party Materials & Public-Domain Stimuli: Referenced clinical '
+        'Third-Party Materials & Bedside Illustrations: Referenced clinical '
             'guidelines and trademarks (AHA/ASA, TNKase®/Genentech, NIH/NINDS) '
-            'remain the property of their respective owners. Only NIH/NINDS '
-            'U.S. Government public-domain NIHSS scale text, reading sentences, '
-            'and dysarthria words are bundled; third-party copyrighted visual '
-            'scene and object-naming plates are omitted.',
+            'remain the property of their respective owners. STWOKE (software '
+            'and custom illustrations) was built with AI assistance. Scene and '
+            'object-naming plates are original, non-validated line art created '
+            'for STWOKE; NIHSS scale text, reading sentences, and dysarthria '
+            'words are U.S. Government public-domain NINDS materials.',
       ],
     ),
     LegalSection(

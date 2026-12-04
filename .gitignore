@@ -55,3 +55,14 @@ docs/guidelines/*.pdf
 docs/guidelines/**/*.pdf
 docs/guidelines/extracted_*.md
 docs/guidelines/audit_pass2_verification.md
+
+# Release signing secrets, keystores, certificates, and environment files (never commit)
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+*.cer
+*.pem
+.env
+.env.*

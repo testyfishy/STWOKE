@@ -570,20 +570,20 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                         ),
                         const Divider(height: 24),
                         _ReferenceItem(
-                          component: 'NIHSS Bedside Scale & Public-Domain Stimuli',
+                          component: 'NIHSS Bedside Scale & Stimuli',
                           citation:
-                              'NINDS Know Stroke NIH Stroke Scale (Updated March 2025; NIH/NINDS U.S. Government Public Domain) & PedNIHSS (Ichord et al. / TIPS).',
+                              'NINDS Know Stroke (March 2025, public domain) & PedNIHSS (Ichord et al. / TIPS).',
                           details:
-                              'Standardized adult and pediatric neurological deficit scoring items, serial exam delta tracking, and NIH/NINDS U.S. Government public-domain reading sentences and 7-word dysarthria list. Third-party copyrighted scene/naming plates are omitted; use your official NINDS booklet (stroke.nih.gov) or bedside objects for Item 9.',
+                              'Scale text, reading sentences, and dysarthria words: NINDS Know Stroke (March 2025, public domain) & PedNIHSS (Ichord et al. / TIPS); Spanish prompts/stimuli: Domínguez et al. (Stroke 2006) / Montaner & Álvarez-Sabín (2006). Scene and object-naming plates are original, non-validated line art created with AI assistance for STWOKE.',
                           badgeIcon: Icons.checklist_rtl_outlined,
                           badgeColor: palette.pediatric,
                         ),
                         const Divider(height: 24),
                         _ReferenceItem(
-                          component: 'Open-Source License & Community Feedback',
+                          component: 'Open-Source License & Development',
                           citation: 'GNU General Public License v3.0 (GNU GPLv3)',
                           details:
-                              '$_repoUrl\nIssues-only community feedback: please report bugs, guideline feedback, or feature requests via GitHub Issues (pull requests restricted to repository maintainer).',
+                              'Built with AI assistance (code, UI, and custom bedside illustrations).\n$_repoUrl\nIssues-only community feedback: please report bugs, guideline feedback, or feature requests via GitHub Issues (pull requests restricted to repository maintainer).',
                           badgeIcon: Icons.code_rounded,
                           badgeColor: palette.clear,
                           onCopy: () => _copyText(

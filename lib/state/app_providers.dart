@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/legal/legal_documents.dart';
 import '../core/privacy/privacy_settings.dart';
+import '../core/speech/bedside_tts_service.dart';
 import '../data/repositories/case_repository.dart';
 import '../domain/models/case_metrics.dart';
 import '../domain/models/case_package.dart';
@@ -20,6 +21,16 @@ final caseRepositoryProvider = Provider<CaseRepository>((ref) {
 /// Must be overridden in ProviderScope at startup.
 final privacySettingsStoreProvider = Provider<PrivacySettingsStore>((ref) {
   throw UnimplementedError('privacySettingsStoreProvider must be overridden');
+});
+
+/// Offline on-device TTS service for Spanish bedside NIHSS prompts.
+/// Overridable with [NoopBedsideTtsService] in unit/widget tests.
+final bedsideTtsProvider = Provider<BedsideTtsService>((ref) {
+  final service = FlutterBedsideTtsService();
+  ref.onDispose(() {
+    service.dispose();
+  });
+  return service;
 });
 
 class PrivacySettingsNotifier extends Notifier<PrivacySettings> {

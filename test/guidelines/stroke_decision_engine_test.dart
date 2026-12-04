@@ -768,7 +768,7 @@ void main() {
   });
 
   group('March 2025 NINDS NIHSS Models & Stimulus Definitions', () {
-    test('Encodes 15 items (max 42), 5 public-domain reading sentences, 7 dysarthria words incl. CATERPILLAR, and only public-domain PNG assets', () {
+    test('Encodes 15 items (max 42), 5 public-domain reading sentences, 7 dysarthria words incl. CATERPILLAR, and original STWOKE + public-domain PNG assets', () {
       expect(kNihssItems.length, 15);
       final maxTotal = kNihssItems.fold<int>(0, (sum, item) => sum + item.maxScore);
       expect(maxTotal, 42);
@@ -778,12 +778,16 @@ void main() {
       expect(kNihss2025DysarthriaWords, contains('CATERPILLAR'));
 
       final item9 = kNihssItems.firstWhere((e) => e.code == '9');
-      expect(item9.bedsideCue, contains('official NINDS plates or bedside objects'));
-      expect(item9.bedsideCue, contains('read standard sentences'));
+      expect(
+        item9.bedsideCue,
+        'Describe action scene, name objects, and read standard sentences.',
+      );
 
       final item10 = kNihssItems.firstWhere((e) => e.code == '10');
       expect(item10.bedsideCue, contains('CATERPILLAR'));
 
+      expect(kNihssStwokeSceneAsset, 'assets/nihss/scene_stwoke.png');
+      expect(kNihssStwokeNamingAsset, 'assets/nihss/naming_stwoke.png');
       expect(kNihss2025SentencesAsset, 'assets/nihss/sentences_2025.png');
       expect(kNihss2025WordsAsset, 'assets/nihss/words_2025.png');
     });

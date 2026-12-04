@@ -72,7 +72,7 @@ Nothing in STWOKE creates a physician-patient relationship, clinician-patient re
 
 - **Source Code License:** STWOKE's source code is copyright `testyfishy` and made available under the **GNU General Public License v3.0 (GNU GPLv3)** at https://github.com/testyfishy/STWOKE.
 - **App Store / Binary Distribution:** Official Apple App Store and Google Play releases are published and maintained by the sole copyright owner (`testyfishy`) subject to applicable store terms alongside GPLv3 source availability.
-- **Third-Party Materials & Public-Domain Stimuli:** Referenced clinical guidelines and trademarks (including AHA/ASA, TNKase®/Genentech, and NIH/NINDS) remain the property of their respective owners. Only NIH/NINDS U.S. Government public-domain NIHSS scale text, reading sentences, and dysarthria words are bundled in STWOKE; third-party copyrighted visual scene and object-naming plates are omitted.
+- **Third-Party Materials & Bedside Illustrations:** Referenced clinical guidelines and trademarks (including AHA/ASA, TNKase®/Genentech, and NIH/NINDS) remain the property of their respective owners. STWOKE (software and custom illustrations) was built with AI assistance. Scene and object-naming plates are original, non-validated line art created for STWOKE; NIHSS scale text, reading sentences, and dysarthria words are U.S. Government public-domain NINDS materials.
 
 ---
 

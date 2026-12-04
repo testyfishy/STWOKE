@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stwoke/core/legal/legal_documents.dart';
 import 'package:stwoke/core/privacy/privacy_settings.dart';
+import 'package:stwoke/core/speech/bedside_tts_service.dart';
 import 'package:stwoke/data/repositories/case_repository.dart';
 import 'package:stwoke/main.dart';
 import 'package:stwoke/state/app_providers.dart';
@@ -12,6 +13,7 @@ Future<PrivacySettingsStore> _pumpApp(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   PrivacySettings? initialSettings,
+  NoopBedsideTtsService? ttsService,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -25,12 +27,14 @@ Future<PrivacySettingsStore> _pumpApp(
     await settingsStore.save(initialSettings);
   }
   final repo = SharedPrefsCaseRepository(prefs);
+  final tts = ttsService ?? NoopBedsideTtsService();
 
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         privacySettingsStoreProvider.overrideWithValue(settingsStore),
         caseRepositoryProvider.overrideWithValue(repo),
+        bedsideTtsProvider.overrideWithValue(tts),
       ],
       child: const StwokeApp(),
     ),
@@ -132,35 +136,53 @@ void main() {
       await tester.tap(find.text('New Stroke Code'));
       await tester.pumpAndSettle();
 
-      // 3. Opens directly onto NIHSS tab inside Case #1; verify Bedside Stimuli (March 2025)
+      // 3. Opens directly onto NIHSS tab inside Case #1; verify 4-tab Bedside Stimuli viewer
       expect(find.text('Case #1'), findsOneWidget);
       expect(find.text('Level of Consciousness (LOC)'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
       await tester.pumpAndSettle();
       expect(find.text('NIHSS Bedside Stimuli'), findsOneWidget);
+      expect(find.text('Scene'), findsOneWidget);
+      expect(find.text('Naming'), findsOneWidget);
       expect(find.text('Sentences'), findsOneWidget);
       expect(find.text('Words'), findsOneWidget);
-      expect(find.text('Scene & Naming'), findsOneWidget);
-      expect(find.text('Scene'), findsNothing);
-      expect(find.text('Naming'), findsNothing);
+      expect(find.text('Scene & Naming'), findsNothing);
       expect(find.textContaining('Apex Innovations'), findsNothing);
+      expect(find.textContaining('stroke.nih.gov'), findsNothing);
+
+      // Tab 0: Scene (original STWOKE plate in pinch-to-zoom InteractiveViewer)
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(
+        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        findsOneWidget,
+      );
+
+      // Tab 1: Naming (original STWOKE plate)
+      await tester.ensureVisible(find.text('Naming'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Naming'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(
+        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        findsOneWidget,
+      );
+
+      // Tab 2: Sentences (March 2025 NINDS public domain)
+      await tester.ensureVisible(find.text('Sentences'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sentences'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('NIH/NINDS Public Domain'), findsOneWidget);
 
+      // Tab 3: Words (March 2025 NINDS 7-word dysarthria list incl. CATERPILLAR)
       await tester.ensureVisible(find.text('Words'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Words'));
       await tester.pumpAndSettle();
       expect(find.textContaining('CATERPILLAR'), findsOneWidget);
       expect(find.textContaining('NIH/NINDS Public Domain'), findsOneWidget);
-
-      await tester.ensureVisible(find.text('Scene & Naming'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Scene & Naming'));
-      await tester.pumpAndSettle();
-      expect(find.text('Certified Scene & Naming Plates Omitted'), findsOneWidget);
-      expect(find.textContaining('stroke.nih.gov'), findsOneWidget);
-      expect(find.textContaining('Apex Innovations'), findsNothing);
 
       await tester.tap(find.byTooltip('Close stimuli viewer'));
       await tester.pumpAndSettle();
@@ -327,10 +349,19 @@ void main() {
       expect(find.textContaining('Rev. 02/2025 (Ref ID 5540622)'), findsOneWidget);
       expect(find.textContaining('02/2018 AMI-only label is superseded'), findsOneWidget);
       expect(find.textContaining('Greenberg et al., 2022 AHA/ASA'), findsOneWidget);
-      expect(find.textContaining('NINDS Know Stroke NIH Stroke Scale'), findsOneWidget);
+      expect(find.textContaining('NINDS Know Stroke (March 2025, public domain)'), findsWidgets);
       expect(find.textContaining('Apex Innovations'), findsNothing);
-      expect(find.textContaining('U.S. Government public-domain'), findsOneWidget);
-      expect(find.textContaining('PedNIHSS'), findsOneWidget);
+      expect(find.textContaining('stroke.nih.gov'), findsNothing);
+      expect(
+        find.textContaining('Scene and object-naming plates are original, non-validated line art created with AI assistance for STWOKE.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Built with AI assistance (code, UI, and custom bedside illustrations).'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PedNIHSS'), findsWidgets);
+      expect(find.textContaining('Domínguez et al. (Stroke 2006)'), findsOneWidget);
       expect(find.textContaining('GNU General Public License v3.0'), findsOneWidget);
 
       // Scroll to Legal & Store Compliance section & verify offline viewers
@@ -478,20 +509,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // NIHSS tab (PedNIHSS) + Bedside Stimuli sheet (all 3 tabs) at 1.3x
+      // NIHSS tab (PedNIHSS) + Bedside Stimuli sheet (all 4 tabs) at 1.3x
       await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Naming'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Naming'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Sentences'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sentences'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.text('Words'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Words'));
       await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Scene & Naming'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Scene & Naming'));
-      await tester.pumpAndSettle();
-      expect(find.text('Certified Scene & Naming Plates Omitted'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('Close stimuli viewer'));
       await tester.pumpAndSettle();
@@ -519,6 +562,168 @@ void main() {
       await tester.ensureVisible(find.text('6 – 17 y'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('6 – 17 y'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Spanish NIHSS & Offline TTS: EN default hides prompts, ES toggle reveals italicized prompts & speaks via bedsideTtsProvider, Spanish Bedside Stimuli renders cleanly with zero overflow at 1.3x text scale on 390x844',
+    (tester) async {
+      final tts = NoopBedsideTtsService();
+      await _pumpApp(
+        tester,
+        size: const Size(390, 844),
+        ttsService: tts,
+        initialSettings: const PrivacySettings(
+          hcpAttested: true,
+          acceptedTosVersion: kCurrentTosVersion,
+          highContrastMode: true,
+          textScaleFactor: 1.3,
+        ),
+      );
+
+      await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // 1. Default mode is EN: no Spanish prompts or ES notice banner shown
+      expect(find.byKey(const Key('nihss_lang_en')), findsOneWidget);
+      expect(find.byKey(const Key('nihss_lang_es')), findsOneWidget);
+      expect(
+        find.textContaining('Español bedside command aid'),
+        findsNothing,
+      );
+      expect(find.text('¿En qué mes estamos?'), findsNothing);
+      expect(find.text('Abra y cierre los ojos.'), findsNothing);
+
+      // 2. Toggle ES mode on
+      await tester.tap(find.byKey(const Key('nihss_lang_es')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining(
+          'Español bedside command aid (offline on-device voice) — does not replace a qualified medical interpreter.',
+        ),
+        findsOneWidget,
+      );
+
+      // 3. Scroll to item 1c and verify italicized Spanish prompt + 1-tap speaker call
+      final nihssScroll = find.byType(ListView).first;
+      await tester.scrollUntilVisible(
+        find.text('Abra y cierre los ojos.'),
+        200,
+        scrollable: find.descendant(
+          of: nihssScroll,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.ensureVisible(find.text('Abra y cierre los ojos.'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final promptText = tester.widget<Text>(find.text('Abra y cierre los ojos.'));
+      expect(promptText.style?.fontStyle, FontStyle.italic);
+
+      await tester.tap(find.byTooltip('Speak: Abra y cierre los ojos.'));
+      await tester.pumpAndSettle();
+      expect(tts.spokenPhrases, contains('Abra y cierre los ojos.'));
+      expect(tester.takeException(), isNull);
+
+      // 4. Open Bedside Stimuli modal while ES is active -> Scene & Naming plates + Spanish Sentences & Words
+      await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Tab 0 (Scene) renders language-independent STWOKE plate in ES mode
+      expect(
+        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Domínguez et al. (Stroke 2006)'),
+        findsWidgets,
+      );
+
+      // Switch to Naming tab in ES mode
+      await tester.ensureVisible(find.text('Naming'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Naming'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      // Switch to Sentences tab in ES mode
+      await tester.ensureVisible(find.text('Sentences'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sentences'));
+      await tester.pumpAndSettle();
+      expect(find.text('Usted sabe cómo.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Switch to Words tab in ES mode and tap a dysarthria word speaker button
+      await tester.ensureVisible(find.text('Words'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Words'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('MAMÁ'), findsOneWidget);
+      expect(find.text('TA-TE-TI'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Speak: MAMÁ'));
+      await tester.pumpAndSettle();
+      expect(tts.spokenPhrases, contains('MAMÁ'));
+
+      // Toggle back to EN inside the modal and confirm March 2025 NINDS English Words returns
+      await tester.tap(find.byKey(const Key('stimuli_lang_en')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('CATERPILLAR'), findsOneWidget);
+      expect(find.text('MAMÁ'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('Close stimuli viewer'));
+      await tester.pumpAndSettle();
+
+      // Confirm NIHSS tab synced back to EN (Spanish prompts hidden again)
+      expect(find.textContaining('Español bedside command aid'), findsNothing);
+
+      // Verify Item 9 quick button opens Scene (tab 0) and Item 10 quick button opens Words (tab 3)
+      final nihssScrollable = find.descendant(
+        of: nihssScroll,
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Open Language Plates'),
+        250,
+        scrollable: nihssScrollable,
+      );
+      await tester.ensureVisible(find.text('Open Language Plates'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Language Plates'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Close stimuli viewer'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Open Word List'),
+        250,
+        scrollable: nihssScrollable,
+      );
+      await tester.ensureVisible(find.text('Open Word List'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Word List'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Item 10 (Dysarthria · 7 Words):'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Close stimuli viewer'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },

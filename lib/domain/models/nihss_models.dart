@@ -17,6 +17,16 @@ class NihssScoreOption {
   }
 }
 
+class NihssSpanishPrompt {
+  const NihssSpanishPrompt({
+    required this.spanish,
+    required this.englishGloss,
+  });
+
+  final String spanish;
+  final String englishGloss;
+}
+
 class NihssItemDefinition {
   const NihssItemDefinition({
     required this.code,
@@ -25,6 +35,7 @@ class NihssItemDefinition {
     this.pediatricCue,
     required this.options,
     this.allowUntestable = false,
+    this.spanishPrompts = const [],
   });
 
   final String code;
@@ -33,6 +44,7 @@ class NihssItemDefinition {
   final String? pediatricCue;
   final List<NihssScoreOption> options;
   final bool allowUntestable;
+  final List<NihssSpanishPrompt> spanishPrompts;
 
   int get maxScore => options.last.score;
 
@@ -42,8 +54,12 @@ class NihssItemDefinition {
   }
 }
 
-/// Official March 2025 NINDS Know Stroke NIHSS public-domain visual & verbal stimulus assets
-/// (NIH/NINDS U.S. Government Public Domain; third-party copyrighted scene/naming plates omitted).
+/// Original, non-validated STWOKE bedside line-art stimulus assets (created with AI assistance).
+const String kNihssStwokeSceneAsset = 'assets/nihss/scene_stwoke.png';
+const String kNihssStwokeNamingAsset = 'assets/nihss/naming_stwoke.png';
+
+/// Official March 2025 NINDS Know Stroke NIHSS public-domain reading & dysarthria stimulus assets
+/// (NIH/NINDS U.S. Government Public Domain).
 const String kNihss2025SentencesAsset = 'assets/nihss/sentences_2025.png';
 const String kNihss2025WordsAsset = 'assets/nihss/words_2025.png';
 
@@ -67,6 +83,27 @@ const List<String> kNihss2025DysarthriaWords = [
   'CATERPILLAR',
 ];
 
+/// Validated Spanish NIHSS Item 9 reading sentences
+/// (Domínguez et al., Stroke 2006; Montaner & Álvarez-Sabín, Med Clin 2006).
+const List<String> kNihssSpanishSentences = [
+  'Usted sabe cómo.',
+  'Con los pies sobre la tierra.',
+  'Llegué del trabajo a mi casa.',
+  'Cerca de la mesa en el comedor.',
+  'Anoche lo escucharon hablar en la radio.',
+];
+
+/// Validated Spanish NIHSS Item 10 dysarthria words
+/// (Domínguez et al., Stroke 2006; Montaner & Álvarez-Sabín, Med Clin 2006).
+const List<String> kNihssSpanishWords = [
+  'MAMÁ',
+  'TA-TE-TI',
+  'MITAD Y MITAD',
+  'GRACIAS',
+  'ÁRBOL',
+  'FUTBOLISTA',
+];
+
 /// Standard 15-item NIHSS (NINDS Know Stroke, March 2025 edition) with PedNIHSS bedside cue adaptations.
 const List<NihssItemDefinition> kNihssItems = [
   NihssItemDefinition(
@@ -86,6 +123,16 @@ const List<NihssItemDefinition> kNihssItems = [
     title: 'LOC Questions',
     bedsideCue: 'Ask current month and age. Score initial answer only (no partial credit).',
     pediatricCue: 'PedNIHSS: Ask child\'s age and name of parent/sibling (or age-appropriate 2 questions).',
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: '¿En qué mes estamos?',
+        englishGloss: 'What month is it?',
+      ),
+      NihssSpanishPrompt(
+        spanish: '¿Cuántos años tiene usted?',
+        englishGloss: 'How old are you?',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Both right', detail: 'Answers both questions correctly'),
       NihssScoreOption(score: 1, shortLabel: 'One right', detail: 'Answers one correctly (or intubated/severe dysarthria)'),
@@ -97,6 +144,20 @@ const List<NihssItemDefinition> kNihssItems = [
     title: 'LOC Commands',
     bedsideCue: 'Open/close eyes, then grip/release nonparetic hand (pantomime if needed).',
     pediatricCue: 'PedNIHSS: Age-adapted 2-step commands (e.g., show tongue/close eyes, squeeze hand/raise arm); mimic allowed.',
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Abra y cierre los ojos.',
+        englishGloss: 'Open and close your eyes.',
+      ),
+      NihssSpanishPrompt(
+        spanish: 'Apriete y suelte la mano.',
+        englishGloss: 'Squeeze and release your hand.',
+      ),
+      NihssSpanishPrompt(
+        spanish: 'Levante el pulgar.',
+        englishGloss: 'Raise your thumb.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Both right', detail: 'Performs both tasks correctly'),
       NihssScoreOption(score: 1, shortLabel: 'One right', detail: 'Performs one task correctly'),
@@ -108,6 +169,12 @@ const List<NihssItemDefinition> kNihssItems = [
     title: 'Best Gaze',
     bedsideCue: 'Horizontal eye movements only (voluntary or oculocephalic; CN III, IV, or VI).',
     pediatricCue: 'PedNIHSS: Use bright toy/face tracking horizontally.',
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Sin mover la cabeza, siga mi dedo con los ojos.',
+        englishGloss: 'Without moving your head, follow my finger with your eyes.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Normal', detail: 'Normal horizontal gaze'),
       NihssScoreOption(score: 1, shortLabel: 'Partial', detail: 'Partial gaze palsy (overcome by oculocephalic or isolated CN palsy)'),
@@ -119,6 +186,12 @@ const List<NihssItemDefinition> kNihssItems = [
     title: 'Visual Fields',
     bedsideCue: 'Test upper/lower quadrants by confrontation, finger counting, or visual threat.',
     pediatricCue: 'PedNIHSS: Visual threat / peripheral toy presentation in quadrants.',
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Míreme a la nariz. ¿De qué lado muevo los dedos?',
+        englishGloss: 'Look at my nose. Which side are my fingers moving?',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'No loss', detail: 'No visual field loss'),
       NihssScoreOption(score: 1, shortLabel: 'Partial', detail: 'Partial hemianopia / quadrantanopia / visual extinction'),
@@ -131,6 +204,16 @@ const List<NihssItemDefinition> kNihssItems = [
     title: 'Facial Palsy',
     bedsideCue: 'Show teeth, raise eyebrows, close eyes tightly (or grimace to noxious stimulus).',
     pediatricCue: 'PedNIHSS: Observe spontaneous smile, cry symmetry, or mimic face.',
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Muéstreme los dientes o sonría.',
+        englishGloss: 'Show me your teeth or smile.',
+      ),
+      NihssSpanishPrompt(
+        spanish: 'Levante las cejas y cierre los ojos con fuerza.',
+        englishGloss: 'Raise your eyebrows and close your eyes tightly.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Normal', detail: 'Normal symmetric movements'),
       NihssScoreOption(score: 1, shortLabel: 'Minor', detail: 'Flattened nasolabial fold, asymmetry on smiling'),
@@ -144,6 +227,12 @@ const List<NihssItemDefinition> kNihssItems = [
     bedsideCue: 'Extend 90° (sitting) or 45° (supine), palms down, hold 10 sec.',
     pediatricCue: 'PedNIHSS: Hold 10 sec or observe reaching/antigravity play in young children.',
     allowUntestable: true,
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Levante el brazo izquierdo con las palmas hacia abajo y sosténgalo.',
+        englishGloss: 'Raise your left arm with palms down and hold it.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'No drift', detail: 'Holds 90°/45° for full 10 sec'),
       NihssScoreOption(score: 1, shortLabel: 'Drift', detail: 'Drifts before 10 sec; does not hit the bed'),
@@ -158,6 +247,12 @@ const List<NihssItemDefinition> kNihssItems = [
     bedsideCue: 'Extend 90° (sitting) or 45° (supine), palms down, hold 10 sec.',
     pediatricCue: 'PedNIHSS: Hold 10 sec or observe reaching/antigravity play in young children.',
     allowUntestable: true,
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Levante el brazo derecho con las palmas hacia abajo y sosténgalo.',
+        englishGloss: 'Raise your right arm with palms down and hold it.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'No drift', detail: 'Holds 90°/45° for full 10 sec'),
       NihssScoreOption(score: 1, shortLabel: 'Drift', detail: 'Drifts before 10 sec; does not hit the bed'),
@@ -172,6 +267,12 @@ const List<NihssItemDefinition> kNihssItems = [
     bedsideCue: 'Supine, elevate leg 30° and hold for 5 sec.',
     pediatricCue: 'PedNIHSS: Hold leg 30° for 5 sec or observe kicking/antigravity movement.',
     allowUntestable: true,
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Levante la pierna izquierda y sosténgala.',
+        englishGloss: 'Lift your left leg and hold it.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'No drift', detail: 'Holds 30° for full 5 sec'),
       NihssScoreOption(score: 1, shortLabel: 'Drift', detail: 'Drifts before 5 sec; does not hit the bed'),
@@ -186,6 +287,12 @@ const List<NihssItemDefinition> kNihssItems = [
     bedsideCue: 'Supine, elevate leg 30° and hold for 5 sec.',
     pediatricCue: 'PedNIHSS: Hold leg 30° for 5 sec or observe kicking/antigravity movement.',
     allowUntestable: true,
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Levante la pierna derecha y sosténgala.',
+        englishGloss: 'Lift your right leg and hold it.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'No drift', detail: 'Holds 30° for full 5 sec'),
       NihssScoreOption(score: 1, shortLabel: 'Drift', detail: 'Drifts before 5 sec; does not hit the bed'),
@@ -200,6 +307,16 @@ const List<NihssItemDefinition> kNihssItems = [
     bedsideCue: 'Finger-nose-finger & heel-knee-shin; score only if out of proportion to weakness.',
     pediatricCue: 'PedNIHSS: Reach for toy / finger-to-nose if developmentally able.',
     allowUntestable: true,
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Con su dedo, toque mi dedo y luego su nariz.',
+        englishGloss: 'With your finger, touch my finger and then your nose.',
+      ),
+      NihssSpanishPrompt(
+        spanish: 'Deslice el talón por la espinilla.',
+        englishGloss: 'Slide your heel down your shin.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Absent', detail: 'Absent (or paralyzed / cannot understand)'),
       NihssScoreOption(score: 1, shortLabel: '1 limb', detail: 'Present in one limb'),
@@ -211,6 +328,12 @@ const List<NihssItemDefinition> kNihssItems = [
     title: 'Sensory',
     bedsideCue: 'Pinprick asymmetry across face, arms, trunk, legs (or withdrawal in stupor).',
     pediatricCue: 'PedNIHSS: Light touch/pinprick asymmetry or withdrawal response.',
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Cierre los ojos. ¿Siente igual en ambos lados?',
+        englishGloss: 'Close your eyes. Does it feel the same on both sides?',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Normal', detail: 'No sensory loss'),
       NihssScoreOption(score: 1, shortLabel: 'Mild-Mod', detail: 'Less sharp/dull on affected side, aware of being touched'),
@@ -220,9 +343,14 @@ const List<NihssItemDefinition> kNihssItems = [
   NihssItemDefinition(
     code: '9',
     title: 'Best Language',
-    bedsideCue:
-        'Describe picture scene & name objects using official NINDS plates or bedside objects; read standard sentences.',
+    bedsideCue: 'Describe action scene, name objects, and read standard sentences.',
     pediatricCue: 'PedNIHSS: Use age-appropriate picture naming & simple verbal comprehension.',
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Por favor, lea estas frases en voz alta.',
+        englishGloss: 'Please read these sentences aloud.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Normal', detail: 'No aphasia'),
       NihssScoreOption(score: 1, shortLabel: 'Mild-Mod', detail: 'Mild-moderate loss of fluency/comprehension; ideas identifiable'),
@@ -237,6 +365,12 @@ const List<NihssItemDefinition> kNihssItems = [
         'Read or repeat all 7 March 2025 NINDS words: MAMA, TIP-TOP, FIFTY-FIFTY, THANKS, HUCKLEBERRY, BASEBALL PLAYER, CATERPILLAR.',
     pediatricCue: 'PedNIHSS: Repeat simple age-appropriate words (e.g., Mama, Dada, Cookie, Baseball).',
     allowUntestable: true,
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Repita estas palabras después de mí.',
+        englishGloss: 'Repeat these words after me.',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Normal', detail: 'Normal articulation'),
       NihssScoreOption(score: 1, shortLabel: 'Mild-Mod', detail: 'Slurs at least some words, still understandable'),
@@ -248,6 +382,12 @@ const List<NihssItemDefinition> kNihssItems = [
     title: 'Extinction & Inattention',
     bedsideCue: 'Double simultaneous visual and tactile stimulation; neglect signs.',
     pediatricCue: 'PedNIHSS: Double simultaneous touch/visual tracking; score 0 if too young to test reliably.',
+    spanishPrompts: [
+      NihssSpanishPrompt(
+        spanish: 'Cierre los ojos. ¿De qué lado lo toco: izquierdo, derecho o ambos?',
+        englishGloss: 'Close your eyes. Which side am I touching: left, right, or both?',
+      ),
+    ],
     options: [
       NihssScoreOption(score: 0, shortLabel: 'Normal', detail: 'No abnormality'),
       NihssScoreOption(score: 1, shortLabel: '1 modality', detail: 'Visual, tactile, auditory, spatial, or personal inattention (1 modality)'),

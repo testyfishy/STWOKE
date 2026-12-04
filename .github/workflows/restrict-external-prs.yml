@@ -4,31 +4,48 @@ on:
   pull_request_target:
     types: [opened, reopened]
 
-permissions:
-  pull-requests: write
+permissions: {}
 
 jobs:
   close-external-pr:
     name: Enforce Owner-Only PR Policy
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
     if: github.event.pull_request.user.login != 'testyfishy'
     steps:
-      - name: Comment and close external pull request
+      - name: Close and comment on external pull request
         uses: actions/github-script@v7
         with:
           script: |
             const pr = context.payload.pull_request;
-            const author = pr.user.login;
+            if (!pr || !pr.user || !pr.user.login) {
+              core.setFailed('Missing pull_request payload metadata.');
+              return;
+            }
 
-            if (author.toLowerCase() === 'testyfishy') {
+            const owner = 'testyfishy';
+            const author = String(pr.user.login);
+
+            if (author.toLowerCase() === owner) {
               core.info('Pull request opened by repository owner; leaving open.');
               return;
             }
 
+            await github.rest.pulls.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              state: 'closed',
+            });
+
             const body = [
-              `Hi @${author} — pull requests in this repository are restricted to \`@testyfishy\`, so this PR has been closed automatically.`,
+              'This is `@testyfishy`\'s personal open-source (GNU GPLv3) repository. Unsolicited pull requests are not permitted and have been automatically closed (repeat spam or bot accounts will be blocked).',
               '',
-              'Please open a [GitHub Issue](https://github.com/testyfishy/STWOKE/issues/new/choose) instead, or report security/clinical-safety issues privately via [`SECURITY.md`](https://github.com/testyfishy/STWOKE/blob/main/SECURITY.md).',
+              '- **Forks & GPLv3 reuse:** Welcome under the [GNU GPLv3 License](https://github.com/testyfishy/STWOKE/blob/main/LICENSE).',
+              '- **Bugs & feedback:** Open a [GitHub Issue](https://github.com/testyfishy/STWOKE/issues/new/choose).',
+              '- **Security, privacy, or clinical-safety issues:** Report privately to `testyfishy@outlook.com` or see [`SECURITY.md`](https://github.com/testyfishy/STWOKE/blob/main/SECURITY.md).',
             ].join('\n');
 
             await github.rest.issues.createComment({
@@ -36,11 +53,4 @@ jobs:
               repo: context.repo.repo,
               issue_number: pr.number,
               body,
-            });
-
-            await github.rest.pulls.update({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: pr.number,
-              state: 'closed',
             });

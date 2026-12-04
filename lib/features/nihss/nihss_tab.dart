@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../core/speech/bedside_tts_service.dart';
 import '../../domain/models/case_package.dart';
 import '../../domain/models/clinical_enums.dart';
 import '../../domain/models/nihss_models.dart';
@@ -19,6 +20,21 @@ class NihssTab extends ConsumerStatefulWidget {
 
 class _NihssTabState extends ConsumerState<NihssTab> {
   int _selectedExamIndex = 0;
+  bool _spanishMode = false;
+  String? _activeSpokenPhrase;
+  BedsideTtsService? _ttsService;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ttsService = ref.read(bedsideTtsProvider);
+  }
+
+  @override
+  void dispose() {
+    _ttsService?.stop();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant NihssTab oldWidget) {
@@ -27,6 +43,29 @@ class _NihssTabState extends ConsumerState<NihssTab> {
     if (len > 0 && _selectedExamIndex >= len) {
       _selectedExamIndex = len - 1;
     }
+  }
+
+  Future<void> _setSpanishMode(bool enabled) async {
+    if (_spanishMode == enabled) return;
+    if (!enabled) {
+      await ref.read(bedsideTtsProvider).stop();
+    }
+    if (!mounted) return;
+    setState(() {
+      _spanishMode = enabled;
+      if (!enabled) _activeSpokenPhrase = null;
+    });
+  }
+
+  Future<void> _speakSpanishPrompt(String text) async {
+    setState(() => _activeSpokenPhrase = text);
+    await ref.read(bedsideTtsProvider).speakSpanish(text);
+  }
+
+  Future<void> _stopSpeech() async {
+    await ref.read(bedsideTtsProvider).stop();
+    if (!mounted) return;
+    setState(() => _activeSpokenPhrase = null);
   }
 
   Future<void> _setItemScore(
@@ -157,7 +196,18 @@ class _NihssTabState extends ConsumerState<NihssTab> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => _BedsideStimuliSheet(initialTabIndex: initialTabIndex),
+      builder: (ctx) => _BedsideStimuliSheet(
+        initialTabIndex: initialTabIndex,
+        initialSpanishMode: _spanishMode,
+        onSpanishModeChanged: (enabled) {
+          if (mounted) {
+            setState(() {
+              _spanishMode = enabled;
+              if (!enabled) _activeSpokenPhrase = null;
+            });
+          }
+        },
+      ),
     );
   }
 
@@ -189,7 +239,7 @@ class _NihssTabState extends ConsumerState<NihssTab> {
 
     return Column(
       children: [
-        // Compact Serial NIHSS Strip + Score Summary
+        // Compact Serial NIHSS Strip + Score Summary + EN | ES Toggle
         Container(
           width: double.infinity,
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -205,31 +255,43 @@ class _NihssTabState extends ConsumerState<NihssTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Serial exams horizontal bar
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < history.length; i++) ...[
-                      ChoiceChip(
-                        selected: i == safeIdx,
-                        label: Text(
-                          '${history[i].stageLabel}: ${history[i].totalScore}',
-                          style: TextStyle(
-                            fontWeight: i == safeIdx ? FontWeight.w700 : FontWeight.w500,
+              // Serial exams horizontal bar + pinned compact EN | ES toggle
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < history.length; i++) ...[
+                            ChoiceChip(
+                              selected: i == safeIdx,
+                              label: Text(
+                                '${history[i].stageLabel}: ${history[i].totalScore}',
+                                style: TextStyle(
+                                  fontWeight: i == safeIdx ? FontWeight.w700 : FontWeight.w500,
+                                ),
+                              ),
+                              onSelected: (_) => setState(() => _selectedExamIndex = i),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          ActionChip(
+                            avatar: const Icon(Icons.add, size: 16),
+                            label: const Text('Serial'),
+                            onPressed: _promptAddSerialExam,
                           ),
-                        ),
-                        onSelected: (_) => setState(() => _selectedExamIndex = i),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                    ],
-                    ActionChip(
-                      avatar: const Icon(Icons.add, size: 16),
-                      label: const Text('Serial'),
-                      onPressed: _promptAddSerialExam,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  _LanguageToggle(
+                    spanishMode: _spanishMode,
+                    onChanged: _setSpanishMode,
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               // Live Score + Completion + Actions (overflow-safe at 1.3x text scale)
@@ -333,6 +395,62 @@ class _NihssTabState extends ConsumerState<NihssTab> {
                   ),
                 ],
               ),
+              if (_spanishMode) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: palette.accentSurface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: palette.isHighContrast
+                          ? palette.strongBorder
+                          : palette.accent.withValues(alpha: 0.45),
+                      width: palette.borderWidth,
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.record_voice_over_outlined,
+                        size: 16,
+                        color: palette.accent,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Español bedside command aid (offline on-device voice) — does not replace a qualified medical interpreter.',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                color: palette.onSurface,
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                              ),
+                        ),
+                      ),
+                      if (_activeSpokenPhrase != null) ...[
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: _stopSpeech,
+                          borderRadius: BorderRadius.circular(6),
+                          child: Tooltip(
+                            message: 'Stop voice',
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                Icons.stop_circle_outlined,
+                                size: 18,
+                                color: palette.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               if (diff != null && diff.itemDeltas.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -363,15 +481,18 @@ class _NihssTabState extends ConsumerState<NihssTab> {
               String? stimuliButtonLabel;
               if (item.code == '9') {
                 onOpenStimuli = () => _showBedsideStimuliSheet(initialTabIndex: 0);
-                stimuliButtonLabel = 'Reading Card';
+                stimuliButtonLabel = _spanishMode ? 'Language Plates (ES)' : 'Language Plates';
               } else if (item.code == '10') {
-                onOpenStimuli = () => _showBedsideStimuliSheet(initialTabIndex: 1);
-                stimuliButtonLabel = 'Word List';
+                onOpenStimuli = () => _showBedsideStimuliSheet(initialTabIndex: 3);
+                stimuliButtonLabel = _spanishMode ? 'Word List (ES)' : 'Word List';
               }
 
               return _NihssItemCard(
                 item: item,
                 isPediatric: isPediatric,
+                spanishMode: _spanishMode,
+                activeSpokenPhrase: _activeSpokenPhrase,
+                onSpeakSpanish: _speakSpanishPrompt,
                 selectedScore: selectedScore,
                 isUntestable: isUntestable,
                 deltaFromBaseline: itemDelta,
@@ -394,6 +515,96 @@ class _NihssTabState extends ConsumerState<NihssTab> {
           : DateFormat('h:mm a').format(exam.recordedAt!);
     }
     return 'T+${exam.relativeMinutesFromStart}m';
+  }
+}
+
+class _LanguageToggle extends StatelessWidget {
+  const _LanguageToggle({
+    required this.spanishMode,
+    required this.onChanged,
+    this.keyPrefix = 'nihss_lang',
+  });
+
+  final bool spanishMode;
+  final ValueChanged<bool> onChanged;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: palette.isHighContrast ? palette.strongBorder : palette.border,
+          width: palette.borderWidth,
+        ),
+      ),
+      padding: const EdgeInsets.all(2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _LangPill(
+            key: Key('${keyPrefix}_en'),
+            label: 'EN',
+            selected: !spanishMode,
+            tooltip: 'English bedside cues only',
+            onTap: () => onChanged(false),
+          ),
+          _LangPill(
+            key: Key('${keyPrefix}_es'),
+            label: 'ES',
+            selected: spanishMode,
+            tooltip: 'Show Español bedside prompts & offline voice',
+            onTap: () => onChanged(true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LangPill extends StatelessWidget {
+  const _LangPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(7),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: selected ? palette.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: selected ? Theme.of(context).colorScheme.onPrimary : palette.mutedText,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -440,6 +651,9 @@ class _NihssItemCard extends StatelessWidget {
   const _NihssItemCard({
     required this.item,
     required this.isPediatric,
+    required this.spanishMode,
+    required this.activeSpokenPhrase,
+    required this.onSpeakSpanish,
     required this.selectedScore,
     required this.isUntestable,
     required this.deltaFromBaseline,
@@ -451,6 +665,9 @@ class _NihssItemCard extends StatelessWidget {
 
   final NihssItemDefinition item;
   final bool isPediatric;
+  final bool spanishMode;
+  final String? activeSpokenPhrase;
+  final ValueChanged<String> onSpeakSpanish;
   final int? selectedScore;
   final bool isUntestable;
   final int? deltaFromBaseline;
@@ -552,6 +769,22 @@ class _NihssItemCard extends StatelessWidget {
                 height: 1.3,
               ),
             ),
+            if (spanishMode && item.spanishPrompts.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < item.spanishPrompts.length; i++) ...[
+                    _SpanishPromptChip(
+                      prompt: item.spanishPrompts[i],
+                      isActive: activeSpokenPhrase == item.spanishPrompts[i].spanish,
+                      onSpeak: () => onSpeakSpanish(item.spanishPrompts[i].spanish),
+                    ),
+                    if (i < item.spanishPrompts.length - 1) const SizedBox(height: 6),
+                  ],
+                ],
+              ),
+            ],
             if (onOpenStimuli != null && stimuliButtonLabel != null) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -715,21 +948,152 @@ class _ScorePillButton extends StatelessWidget {
   }
 }
 
-class _BedsideStimuliSheet extends StatelessWidget {
-  const _BedsideStimuliSheet({this.initialTabIndex = 0});
+class _SpanishPromptChip extends StatelessWidget {
+  const _SpanishPromptChip({
+    required this.prompt,
+    required this.isActive,
+    required this.onSpeak,
+  });
 
-  final int initialTabIndex;
+  final NihssSpanishPrompt prompt;
+  final bool isActive;
+  final VoidCallback onSpeak;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = ClinicalPalette.of(context);
-    final safeInitial = initialTabIndex.clamp(0, 2);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onSpeak,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: isActive ? palette.accentSurface : palette.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isActive
+                  ? palette.accent
+                  : (palette.isHighContrast
+                      ? palette.strongBorder
+                      : palette.accent.withValues(alpha: 0.35)),
+              width: isActive ? (palette.isHighContrast ? 2.2 : 1.6) : palette.borderWidth,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  prompt.spanish,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontStyle: FontStyle.italic,
+                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
+                    color: palette.onSurface,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Semantics(
+                button: true,
+                label: 'Speak Spanish: ${prompt.spanish}',
+                child: Tooltip(
+                  message: 'Speak: ${prompt.spanish}',
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: isActive ? palette.accent : palette.accentSurface,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      isActive ? Icons.graphic_eq_rounded : Icons.volume_up_rounded,
+                      size: 16,
+                      color: isActive
+                          ? theme.colorScheme.onPrimary
+                          : palette.accent,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BedsideStimuliSheet extends ConsumerStatefulWidget {
+  const _BedsideStimuliSheet({
+    this.initialTabIndex = 0,
+    this.initialSpanishMode = false,
+    this.onSpanishModeChanged,
+  });
+
+  final int initialTabIndex;
+  final bool initialSpanishMode;
+  final ValueChanged<bool>? onSpanishModeChanged;
+
+  @override
+  ConsumerState<_BedsideStimuliSheet> createState() => _BedsideStimuliSheetState();
+}
+
+class _BedsideStimuliSheetState extends ConsumerState<_BedsideStimuliSheet> {
+  late bool _spanishMode;
+  String? _activeSpokenText;
+  BedsideTtsService? _ttsService;
+
+  @override
+  void initState() {
+    super.initState();
+    _spanishMode = widget.initialSpanishMode;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ttsService = ref.read(bedsideTtsProvider);
+  }
+
+  @override
+  void dispose() {
+    _ttsService?.stop();
+    super.dispose();
+  }
+
+  Future<void> _setSpanishMode(bool enabled) async {
+    if (_spanishMode == enabled) return;
+    if (!enabled) {
+      await ref.read(bedsideTtsProvider).stop();
+    }
+    if (!mounted) return;
+    setState(() {
+      _spanishMode = enabled;
+      if (!enabled) _activeSpokenText = null;
+    });
+    widget.onSpanishModeChanged?.call(enabled);
+  }
+
+  Future<void> _speak(String text) async {
+    setState(() => _activeSpokenText = text);
+    await ref.read(bedsideTtsProvider).speakSpanish(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = ClinicalPalette.of(context);
+    final safeInitial = widget.initialTabIndex.clamp(0, 3);
 
     return FractionallySizedBox(
       heightFactor: 0.90,
       child: DefaultTabController(
-        length: 3,
+        length: 4,
         initialIndex: safeInitial,
         child: SafeArea(
           top: false,
@@ -750,6 +1114,7 @@ class _BedsideStimuliSheet extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Icon(Icons.photo_library_outlined, color: palette.accent, size: 22),
                     const SizedBox(width: 10),
@@ -765,7 +1130,9 @@ class _BedsideStimuliSheet extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'NINDS Know Stroke · March 2025 (Public Domain)',
+                            _spanishMode
+                                ? 'Español NIHSS · Domínguez et al. (Stroke 2006)'
+                                : 'STWOKE Plates · NINDS March 2025',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: palette.mutedText,
                             ),
@@ -773,8 +1140,15 @@ class _BedsideStimuliSheet extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 6),
+                    _LanguageToggle(
+                      spanishMode: _spanishMode,
+                      onChanged: _setSpanishMode,
+                      keyPrefix: 'stimuli_lang',
+                    ),
                     IconButton(
                       tooltip: 'Close stimuli viewer',
+                      visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -790,35 +1164,79 @@ class _BedsideStimuliSheet extends StatelessWidget {
                 dividerColor: palette.isHighContrast ? palette.strongBorder : palette.border,
                 labelStyle: const TextStyle(fontWeight: FontWeight.w700),
                 tabs: const [
+                  Tab(text: 'Scene'),
+                  Tab(text: 'Naming'),
                   Tab(text: 'Sentences'),
                   Tab(text: 'Words'),
-                  Tab(text: 'Scene & Naming'),
                 ],
               ),
-              const Expanded(
+              Expanded(
                 child: TabBarView(
                   // Prevent horizontal tab swipes from fighting InteractiveViewer pan when zoomed
-                  physics: NeverScrollableScrollPhysics(),
+                  physics: const NeverScrollableScrollPhysics(),
                   children: [
                     _StimulusPlateTab(
-                      assetPath: kNihss2025SentencesAsset,
+                      assetPath: kNihssStwokeSceneAsset,
                       semanticLabel:
-                          'March 2025 NIHSS Item 9 Standard Reading Sentences card',
-                      examinerHint:
-                          'Item 9 (Reading): Ask patient to read all 5 standard sentences aloud.',
+                          'Original STWOKE bedside action scene illustration for language description',
+                      examinerHint: _spanishMode
+                          ? 'Item 9 (Escena · Español): Pida al paciente que describa lo que sucede en la imagen.'
+                          : 'Item 9 (Action Scene): Ask patient to describe what is happening in the picture.',
                       attribution:
-                          'NINDS Know Stroke NIHSS (March 2025, p. 12) · NIH/NINDS Public Domain',
+                          'Original, non-validated line art created with AI assistance for STWOKE.',
                     ),
                     _StimulusPlateTab(
-                      assetPath: kNihss2025WordsAsset,
+                      assetPath: kNihssStwokeNamingAsset,
                       semanticLabel:
-                          'March 2025 NIHSS Item 10 Dysarthria 7-word list including CATERPILLAR',
-                      examinerHint:
-                          'Item 10 (Dysarthria · 7 Words): MAMA · TIP-TOP · FIFTY-FIFTY · THANKS · HUCKLEBERRY · BASEBALL PLAYER · CATERPILLAR',
+                          'Original STWOKE bedside object-naming illustration sheet',
+                      examinerHint: _spanishMode
+                          ? 'Item 9 (Objetos · Español): Pida al paciente que nombre cada objeto.'
+                          : 'Item 9 (Object Naming): Ask patient to name each object shown.',
                       attribution:
-                          'NINDS Know Stroke NIHSS (March 2025, p. 13) · NIH/NINDS Public Domain',
+                          'Original, non-validated line art created with AI assistance for STWOKE.',
                     ),
-                    _SceneNamingNoticeTab(),
+                    if (_spanishMode)
+                      _SpanishStimulusListTab(
+                        examinerHint:
+                            'Item 9 (Reading · Español): Ask patient to read all 5 validated Spanish sentences aloud.',
+                        items: kNihssSpanishSentences,
+                        isWordList: false,
+                        activeSpokenText: _activeSpokenText,
+                        onSpeak: _speak,
+                        attribution:
+                            'Domínguez et al. (Stroke 2006) · Montaner & Álvarez-Sabín (Med Clin 2006)',
+                      )
+                    else
+                      const _StimulusPlateTab(
+                        assetPath: kNihss2025SentencesAsset,
+                        semanticLabel:
+                            'March 2025 NIHSS Item 9 Standard Reading Sentences card',
+                        examinerHint:
+                            'Item 9 (Reading): Ask patient to read all 5 standard sentences aloud.',
+                        attribution:
+                            'NINDS Know Stroke NIHSS (March 2025, p. 12) · NIH/NINDS Public Domain',
+                      ),
+                    if (_spanishMode)
+                      _SpanishStimulusListTab(
+                        examinerHint:
+                            'Item 10 (Dysarthria · Español): Tap any word to play aloud so the patient can repeat it.',
+                        items: kNihssSpanishWords,
+                        isWordList: true,
+                        activeSpokenText: _activeSpokenText,
+                        onSpeak: _speak,
+                        attribution:
+                            'Domínguez et al. (Stroke 2006) · Montaner & Álvarez-Sabín (Med Clin 2006)',
+                      )
+                    else
+                      const _StimulusPlateTab(
+                        assetPath: kNihss2025WordsAsset,
+                        semanticLabel:
+                            'March 2025 NIHSS Item 10 Dysarthria 7-word list including CATERPILLAR',
+                        examinerHint:
+                            'Item 10 (Dysarthria · 7 Words): MAMA · TIP-TOP · FIFTY-FIFTY · THANKS · HUCKLEBERRY · BASEBALL PLAYER · CATERPILLAR',
+                        attribution:
+                            'NINDS Know Stroke NIHSS (March 2025, p. 13) · NIH/NINDS Public Domain',
+                      ),
                   ],
                 ),
               ),
@@ -830,113 +1248,126 @@ class _BedsideStimuliSheet extends StatelessWidget {
   }
 }
 
-class _SceneNamingNoticeTab extends StatelessWidget {
-  const _SceneNamingNoticeTab();
+class _SpanishStimulusListTab extends StatelessWidget {
+  const _SpanishStimulusListTab({
+    required this.examinerHint,
+    required this.items,
+    required this.isWordList,
+    required this.activeSpokenText,
+    required this.onSpeak,
+    required this.attribution,
+  });
+
+  final String examinerHint;
+  final List<String> items;
+  final bool isWordList;
+  final String? activeSpokenText;
+  final ValueChanged<String> onSpeak;
+  final String attribution;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = ClinicalPalette.of(context);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: palette.cautionSurface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: palette.caution,
-                width: palette.borderWidth,
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline_rounded, color: palette.caution, size: 22),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Certified Scene & Naming Plates Omitted',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: palette.caution,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'The visual scene and object-naming illustration plates from the March 2025 NINDS booklet are subject to third-party copyright and are intentionally not bundled in STWOKE.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: palette.onSurface,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: palette.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: palette.isHighContrast ? palette.strongBorder : palette.border,
-                width: palette.borderWidth,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bedside Item 9 (Best Language) Workflow',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: palette.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  '1. Official NINDS Booklet: Use your institution\'s certified printed NINDS Know Stroke booklet (available from stroke.nih.gov) for standardized picture-scene description and object naming.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: palette.onSurface,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '2. Bedside Objects: If the printed booklet is not immediately at hand, ask the patient to name everyday bedside objects (e.g., watch, pen, stethoscope, eyeglasses, cup) and describe what is happening in the room.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: palette.onSurface,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '3. Standard Reading & Dysarthria Cards: Use the bundled NIH/NINDS U.S. Government public-domain Sentences and Words tabs in this viewer.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: palette.onSurface,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
           Text(
-            'Only NIH/NINDS U.S. Government public-domain scale text, reading sentences, and dysarthria words are bundled.',
+            examinerHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.onSurface,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 8),
+          // High-contrast white bedside reading/repeat card so dark mode never obscures patient stimuli
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: palette.isHighContrast ? palette.strongBorder : palette.border,
+                  width: palette.isHighContrast ? 2.0 : 1.2,
+                ),
+              ),
+              child: ListView.separated(
+                padding: const EdgeInsets.all(14),
+                itemCount: items.length,
+                separatorBuilder: (_, _) => const Divider(
+                  height: 14,
+                  color: Color(0xFFD6DCE5),
+                ),
+                itemBuilder: (context, index) {
+                  final text = items[index];
+                  final isActive = activeSpokenText == text;
+                  return InkWell(
+                    onTap: () => onSpeak(text),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isActive ? const Color(0xFFE8F1FD) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              text,
+                              style: TextStyle(
+                                color: Colors.black,
+                                fontSize: isWordList ? 24 : 21,
+                                fontWeight: isWordList ? FontWeight.w900 : FontWeight.w700,
+                                letterSpacing: isWordList ? 0.8 : 0.1,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Semantics(
+                            button: true,
+                            label: 'Speak Spanish stimulus: $text',
+                            child: Tooltip(
+                              message: 'Speak: $text',
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: isActive
+                                      ? const Color(0xFF0B57D0)
+                                      : const Color(0xFFE8F1FD),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  isActive
+                                      ? Icons.graphic_eq_rounded
+                                      : Icons.volume_up_rounded,
+                                  size: 20,
+                                  color: isActive
+                                      ? Colors.white
+                                      : const Color(0xFF0B57D0),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            attribution,
             style: theme.textTheme.labelSmall?.copyWith(
               color: palette.mutedText,
-              height: 1.35,
             ),
           ),
         ],

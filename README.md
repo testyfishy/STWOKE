@@ -4,6 +4,7 @@ Offline-first, zero-PHI acute stroke & NIHSS clinical decision support app (Flut
 
 - **Zero-PHI:** No patient identifiers; local SQLite storage with timestamp scrubbing.
 - **Clinical Reference:** Serial NIHSS/PedNIHSS, rapid stroke-code timers, and 2026 AHA/ASA AIS & FDA TNKase clinical reference pathways. For qualified healthcare professionals only — verify against institutional protocols.
+- **Development:** Built with AI assistance (app and original, non-validated NIHSS bedside line art).
 
 ## Run Locally
 
