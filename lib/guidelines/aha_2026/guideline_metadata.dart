@@ -75,3 +75,43 @@ const kIch2022Metadata = GuidelineMetadata(
   ruleSetVersion: '2022.1-verified',
   auditStatus: AuditStatus.clinicallyVerified,
 );
+
+const kSecPrev2021Metadata = GuidelineMetadata(
+  title: '2021 Guideline for the Prevention of Stroke in Patients With Stroke and Transient Ischemic Attack',
+  citation: 'Kleindorfer et al., Stroke 2021;52:e364-e467',
+  journal: 'Stroke (AHA/ASA)',
+  publishedDate: 'July 2021',
+  doi: '10.1161/STR.0000000000000375',
+  ruleSetVersion: '2021.2-verified',
+  auditStatus: AuditStatus.clinicallyVerified,
+);
+
+const kPriPrev2024Metadata = GuidelineMetadata(
+  title: '2024 Guideline for the Primary Prevention of Stroke',
+  citation: 'Bushnell et al., Stroke 2024;55:e344-e424',
+  journal: 'Stroke (AHA/ASA)',
+  publishedDate: 'December 2024',
+  doi: '10.1161/STR.0000000000000475',
+  ruleSetVersion: '2024.2-verified',
+  auditStatus: AuditStatus.clinicallyVerified,
+);
+
+const kHtn2025Metadata = GuidelineMetadata(
+  title: '2025 AHA/ACC/Multisociety Guideline for the Prevention, Detection, Evaluation, and Management of High Blood Pressure in Adults',
+  citation: 'AHA/ACC High Blood Pressure Guideline, Circulation 2025;152(11):e114-e218',
+  journal: 'Circulation (AHA/ACC)',
+  publishedDate: 'Late 2025',
+  doi: '10.1161/CIR.0000000000001356',
+  ruleSetVersion: '2025.1-verified',
+  auditStatus: AuditStatus.clinicallyVerified,
+);
+
+const kDyslipidemia2026Metadata = GuidelineMetadata(
+  title: '2026 ACC/AHA/Multisociety Guideline on the Management of Dyslipidemia',
+  citation: 'ACC/AHA/Multisociety Dyslipidemia Guideline, Circulation / JACC (Mar 2026)',
+  journal: 'Circulation / JACC (ACC/AHA)',
+  publishedDate: 'March 2026',
+  doi: '10.1161/CIR.0000000000001423 / 10.1016/j.jacc.2025.11.016',
+  ruleSetVersion: '2026.1-verified',
+  auditStatus: AuditStatus.clinicallyVerified,
+);

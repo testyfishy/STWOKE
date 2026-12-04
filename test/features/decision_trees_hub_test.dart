@@ -3,7 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stwoke/app/theme/app_theme.dart';
 import 'package:stwoke/core/legal/legal_documents.dart';
 import 'package:stwoke/core/widgets/stwoke_brain_mark.dart';
+import 'package:stwoke/domain/models/case_package.dart';
+import 'package:stwoke/domain/models/clinical_enums.dart';
 import 'package:stwoke/features/decision_trees/decision_trees_hub_screen.dart';
+import 'package:stwoke/guidelines/aha_2026/guideline_metadata.dart';
+import 'package:stwoke/guidelines/engine/stroke_decision_engine.dart';
 
 Widget _wrapWithMediaQuery({
   required Widget child,
@@ -50,7 +54,7 @@ Future<void> _pumpHub(
 
 void main() {
   testWidgets(
-    'Decision Trees Hub navigates cleanly to all 4 trees and renders verbatim COR/LOE & thresholds',
+    'Decision Trees Hub navigates cleanly to all 5 Flowsheets and renders verified G1-G12 COR/LOE & thresholds',
     (tester) async {
       await _pumpHub(tester);
 
@@ -62,18 +66,62 @@ void main() {
       expect(find.byKey(const Key('hub_tree_antiplatelet')), findsOneWidget);
       expect(find.byKey(const Key('hub_tree_anticoagulation')), findsOneWidget);
 
+      final hubScroll = find.descendant(
+        of: find.byKey(const Key('decision_trees_hub_list')),
+        matching: find.byType(Scrollable),
+      );
+
       // ---------------------------------------------------------------------
-      // 1. Antiplatelet Decision Tree (existing interactive Figure 4 tree)
+      // 1. Antiplatelet Flowsheet (2026 Figure 4 + Secondary & Structural G6)
       // ---------------------------------------------------------------------
       await tester.tap(find.byKey(const Key('hub_tree_antiplatelet')));
       await tester.pumpAndSettle();
       expect(find.text('Antiplatelet Decision Tree'), findsOneWidget);
       expect(find.byKey(const Key('standalone_antiplatelet_scroll')), findsOneWidget);
+
+      final apScroll = find.descendant(
+        of: find.byKey(const Key('standalone_antiplatelet_scroll')),
+        matching: find.byType(Scrollable),
+      );
+      // Verify AF+OAC Harm (§4.8.11), ICAS 90-day DAPT + PTAS Harm, Carotid CEA, PFO, IV agents
+      await tester.scrollUntilVisible(
+        find.textContaining('2026 AIS §4.8.11'),
+        300,
+        scrollable: apScroll,
+      );
+      expect(find.text('SPORTIF III/IV'), findsOneWidget);
+      expect(find.text('GARFIELD-AF'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Severe ICAS (70%–99%, ≤30 d) → 90-Day DAPT'),
+        300,
+        scrollable: apScroll,
+      );
+      expect(find.text('SAMMPRIS'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.textContaining('HARM: Do NOT Perform Initial PTAS'),
+        300,
+        scrollable: apScroll,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('NO emergent CEA <48 h'),
+        300,
+        scrollable: apScroll,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('PFO Closure (Age 18–60 y'),
+        300,
+        scrollable: apScroll,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('Primary Prev: NO Routine Aspirin in Adults ≥70 y'),
+        300,
+        scrollable: apScroll,
+      );
       await tester.pageBack();
       await tester.pumpAndSettle();
 
       // ---------------------------------------------------------------------
-      // 2. Anticoagulation Reinitiation Decision Tree
+      // 2. Anticoagulation Reinitiation Flowsheet (G4, G5, G9, G12)
       // ---------------------------------------------------------------------
       await tester.tap(find.byKey(const Key('hub_tree_anticoagulation')));
       await tester.pumpAndSettle();
@@ -83,7 +131,11 @@ void main() {
         of: find.byKey(const Key('anticoag_tree_list')),
         matching: find.byType(Scrollable),
       );
-      expect(find.textContaining('COR 3: No Benefit · LOE A'), findsWidgets);
+      // G4: 2026 AIS §4.8.11 AF + antiplatelet Harm at top of Branch 1
+      expect(find.textContaining('2026 AIS §4.8.11'), findsWidgets);
+      expect(find.textContaining('COR 3: Harm · LOE B-NR'), findsWidgets);
+      expect(find.text('SPORTIF III/IV'), findsOneWidget);
+
       await tester.scrollUntilVisible(
         find.text('ELAN'),
         300,
@@ -93,7 +145,16 @@ void main() {
       expect(find.text('OPTIMAS'), findsOneWidget);
       expect(find.text('TIMING'), findsOneWidget);
 
-      // Filter to Specific Etiologies -> verify mechanical valve dabigatran & APS rivaroxaban harms
+      // G5: Cryptogenic AFib Screening (MCOT / ILR)
+      await tester.scrollUntilVisible(
+        find.text('CRYSTAL-AF'),
+        300,
+        scrollable: acScroll,
+      );
+      expect(find.text('EMBRACE'), findsOneWidget);
+      expect(find.text('Find-AF'), findsOneWidget);
+
+      // Filter to Specific Etiologies -> verify mechanical valve/LVAD dabigatran, Fontan, Cancer+AF, Dissection, Thrombophilia, APS, ESUS
       await tester.scrollUntilVisible(
         find.byKey(const Key('anticoag_filter_specificIndications')),
         -400,
@@ -103,19 +164,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('anticoag_branch_post_ais')), findsNothing);
       expect(find.byKey(const Key('anticoag_branch_specific')), findsOneWidget);
+      expect(find.textContaining('bioprosthetic heart valve OR mild mitral stenosis'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.textContaining('Avoid Dabigatran in Mechanical Valves'),
+        find.textContaining('Avoid Dabigatran in Mechanical Valves AND in LVADs'),
         300,
         scrollable: acScroll,
       );
       expect(find.textContaining('COR 3: Harm · LOE B-R'), findsWidgets);
       expect(find.text('RE-ALIGN'), findsOneWidget);
       await tester.scrollUntilVisible(
+        find.textContaining('Fontan → Warfarin'),
+        300,
+        scrollable: acScroll,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('Cancer + AF → DOAC > Warfarin'),
+        300,
+        scrollable: acScroll,
+      );
+      expect(find.text('CADISS'), findsOneWidget);
+      expect(find.textContaining('Inherited thrombophilias'), findsOneWidget);
+      await tester.scrollUntilVisible(
         find.textContaining('Avoid Rivaroxaban in Triple-Positive'),
         300,
         scrollable: acScroll,
       );
-      expect(find.textContaining('NAVIGATE ESUS'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('NAVIGATE ESUS'),
+        300,
+        scrollable: acScroll,
+      );
 
       // Filter to Post-ICH -> verify CAA 7.4%/y vs 1.1%/y, ~7-8 wk, LAAO
       await tester.scrollUntilVisible(
@@ -153,12 +231,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // ---------------------------------------------------------------------
-      // 3. Blood Pressure Goals Decision Tree
+      // 3. Blood Pressure Goals Flowsheet (G3: 2025 HTN Upgrade)
       // ---------------------------------------------------------------------
-      final hubScroll = find.descendant(
-        of: find.byKey(const Key('decision_trees_hub_list')),
-        matching: find.byType(Scrollable),
-      );
       await tester.scrollUntilVisible(
         find.byKey(const Key('hub_tree_blood_pressure')),
         200,
@@ -187,7 +261,7 @@ void main() {
       expect(find.text('OPTIMAL-BP'), findsOneWidget);
       expect(find.text('ENCHANTED2/MT'), findsOneWidget);
 
-      // Filter to Acute ICH -> verify 140 (130-150), COR 3 Harm <130, >60 mmHg, nitroglycerin, CPP
+      // Filter to Acute ICH -> verify 2025 HTN 130 to <140 COR 2a A, >60 mmHg, nitroglycerin, COR 3 Harm <130, CPP
       await tester.scrollUntilVisible(
         find.byKey(const Key('bp_filter_acuteIch')),
         -400,
@@ -195,26 +269,27 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('bp_filter_acuteIch')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('>60 mm Hg'), findsWidgets);
-      expect(find.textContaining('nitroglycerin'), findsOneWidget);
+      expect(find.textContaining('130 to <140 mm Hg × ≥7 Days'), findsOneWidget);
+      expect(find.text('COR 2a · LOE A'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.textContaining('Target SBP 140 mm Hg (Maintain 130–150 mm Hg)'),
+        find.textContaining('Avoid >60 mm Hg Drop'),
         300,
         scrollable: bpScroll,
       );
+      expect(find.textContaining('nitroglycerin'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.textContaining('HARM: Do NOT Lower SBP <130 mm Hg'),
         300,
         scrollable: bpScroll,
       );
-      expect(find.textContaining('COR 3: Harm · LOE B-R'), findsOneWidget);
+      expect(find.text('COR 3: Harm · LOE B-R'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Large / Severe ICH: Maintain CPP 60 to ≥70 mm Hg'),
         300,
         scrollable: bpScroll,
       );
 
-      // Filter to Secondary Prev -> verify <130/80 & ICAS <140
+      // Filter to Secondary Prev -> verify <130/80, <120 nuance, & ICAS <140 carve-out
       await tester.scrollUntilVisible(
         find.byKey(const Key('bp_filter_secondaryPrev')),
         -400,
@@ -223,13 +298,14 @@ void main() {
       await tester.tap(find.byKey(const Key('bp_filter_secondaryPrev')));
       await tester.pumpAndSettle();
       expect(find.textContaining('<130/80 mm Hg'), findsWidgets);
+      expect(find.textContaining('Encourage SBP <120'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.textContaining('ICAS Exception (50%–99% Stenosis): SBP <140 mm Hg'),
         300,
         scrollable: bpScroll,
       );
 
-      // Filter to Primary Prev -> verify <130/80 & >=2 agents
+      // Filter to Primary Prev -> verify PREVENT, Single-Pill Dual Combo & >=2 agents
       await tester.scrollUntilVisible(
         find.byKey(const Key('bp_filter_primaryPrev')),
         -400,
@@ -237,13 +313,15 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('bp_filter_primaryPrev')));
       await tester.pumpAndSettle();
+      expect(find.textContaining('PREVENT ≥7.5%'), findsOneWidget);
+      expect(find.textContaining('Single-Pill Dual Combo'), findsOneWidget);
       expect(find.textContaining('≥2 Antihypertensive Agents'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
 
       // ---------------------------------------------------------------------
-      // 4. Hyperlipidemia / Lipids Decision Tree
+      // 4. Hyperlipidemia / Dyslipidemia Flowsheet (G1, G10, G11)
       // ---------------------------------------------------------------------
       await tester.scrollUntilVisible(
         find.byKey(const Key('hub_tree_hyperlipidemia')),
@@ -260,36 +338,54 @@ void main() {
         of: find.byKey(const Key('lipid_tree_list')),
         matching: find.byType(Scrollable),
       );
-      expect(find.textContaining('Atorvastatin 80 mg Daily'), findsOneWidget);
+      expect(
+        find.textContaining('Very High-Risk ASCVD → LDL-C <55 mg/dL'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Non-HDL-C <85 mg/dL'), findsOneWidget);
       expect(find.text('SPARCL'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.textContaining('Target LDL-C <70 mg/dL'),
+        find.textContaining('Non–Very High-Risk ASCVD → LDL-C <70 mg/dL'),
         300,
         scrollable: lipidScroll,
       );
-      expect(find.text('TST'), findsOneWidget);
+      expect(find.text('TST'), findsWidgets);
       await tester.scrollUntilVisible(
-        find.textContaining('Add PCSK9 Inhibitor'),
+        find.textContaining('Bempedoic Acid (COR 1 Statin Intolerance)'),
         300,
         scrollable: lipidScroll,
       );
-      expect(find.text('FOURIER'), findsOneWidget);
-      expect(find.text('ODYSSEY OUTCOMES'), findsOneWidget);
+      expect(find.text('CLEAR Outcomes'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.textContaining('Inclisiran (PCSK9 siRNA'),
+        300,
+        scrollable: lipidScroll,
+      );
       await tester.scrollUntilVisible(
         find.textContaining('4–12 Weeks'),
         300,
         scrollable: lipidScroll,
       );
 
-      // Filter to High TG -> verify IPE 2g BID & TG >=500
+      // Filter to Lp(a) & ApoB -> verify Universal Lp(a)
       await tester.scrollUntilVisible(
-        find.byKey(const Key('lipid_filter_triglycerides')),
+        find.byKey(const Key('lipid_filter_biomarkers')),
         -400,
         scrollable: lipidScroll,
       );
+      await tester.tap(find.byKey(const Key('lipid_filter_biomarkers')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Universal Once-in-Lifetime Adult Lp(a) Screening'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('≥125 nmol/L'), findsWidgets);
+
+      // Filter to High TG -> verify IPE 2g BID, 150-499 reconciliation, & TG >=500
       await tester.tap(find.byKey(const Key('lipid_filter_triglycerides')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Icosapent Ethyl (IPE) 2 g BID'), findsOneWidget);
+      expect(find.textContaining('150–499 mg/dL'), findsWidgets);
       expect(find.text('REDUCE-IT'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text(
@@ -309,32 +405,119 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('COR 2b · LOE B-NR'), findsOneWidget);
 
-      // Filter to Primary Prev -> verify Statin COR 1 A, Bempedoic Acid, Omega-3 COR 3 No Benefit A
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('lipid_filter_primaryPrev')),
-        -400,
-        scrollable: lipidScroll,
-      );
+      // Filter to Primary Prev -> verify PREVENT-ASCVD, CLEAR Outcomes, Omega-3 COR 3 No Benefit A
       await tester.tap(find.byKey(const Key('lipid_filter_primaryPrev')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('COR 1 · LOE A'), findsWidgets);
+      expect(find.textContaining('PREVENT-ASCVD'), findsWidgets);
       await tester.scrollUntilVisible(
-        find.textContaining('CLEAR Outcomes'),
+        find.text('CLEAR Outcomes'),
         300,
         scrollable: lipidScroll,
       );
       await tester.scrollUntilVisible(
-        find.textContaining('COR 3: No Benefit · LOE A'),
+        find.text('COR 3: No Benefit · LOE A'),
         300,
         scrollable: lipidScroll,
       );
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // ---------------------------------------------------------------------
+      // 5. NEW 5th Flowsheet: Diabetes & Glycemic Targets (G2)
+      // ---------------------------------------------------------------------
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('hub_tree_glycemic')),
+        200,
+        scrollable: hubScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('hub_tree_glycemic')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hub_tree_glycemic')));
+      await tester.pumpAndSettle();
+      expect(find.text('Diabetes & Glycemic Targets'), findsOneWidget);
+
+      final glycemicScroll = find.descendant(
+        of: find.byKey(const Key('glycemic_tree_list')),
+        matching: find.byType(Scrollable),
+      );
+      // Acute AIS: pre-IVT <50/>400, <60 rescue, 140-180, SHINE 80-130 COR 3 No Benefit A
+      expect(find.textContaining('<50 or >400 mg/dL'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Treat In-Hospital Hypoglycemia (<60 mg/dL)'),
+        300,
+        scrollable: glycemicScroll,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('Target 140–180 mg/dL'),
+        300,
+        scrollable: glycemicScroll,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('SHINE: Intensive IV Insulin (80–130 mg/dL)'),
+        300,
+        scrollable: glycemicScroll,
+      );
+      expect(find.text('COR 3: No Benefit · LOE A'), findsOneWidget);
+
+      // Acute ICH filter -> QASC & NICE-SUGAR
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('glycemic_filter_acuteIch')),
+        -400,
+        scrollable: glycemicScroll,
+      );
+      await tester.tap(find.byKey(const Key('glycemic_filter_acuteIch')));
+      await tester.pumpAndSettle();
+      expect(find.text('QASC'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('NICE-SUGAR'),
+        300,
+        scrollable: glycemicScroll,
+      );
+
+      // Secondary Prev filter -> HbA1c <=7%, GLP-1 RA / SGLT2i, IRIS pioglitazone
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('glycemic_filter_secondaryPrev')),
+        -400,
+        scrollable: glycemicScroll,
+      );
+      await tester.tap(find.byKey(const Key('glycemic_filter_secondaryPrev')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('HbA1c ≤7%'), findsWidgets);
+      await tester.scrollUntilVisible(
+        find.textContaining('GLP-1 RA or SGLT2i'),
+        300,
+        scrollable: glycemicScroll,
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('IRIS: Pioglitazone'),
+        300,
+        scrollable: glycemicScroll,
+      );
+
+      // Primary Prev filter -> 2024 PriPrev §4.5, GLP-1 RA COR 1 A, HbA1c <=6.5% COR 3 No Benefit B-R
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('glycemic_filter_primaryPrev')),
+        -400,
+        scrollable: glycemicScroll,
+      );
+      await tester.tap(find.byKey(const Key('glycemic_filter_primaryPrev')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2024 PriPrev §4.5'), findsWidgets);
+      expect(find.textContaining('GLP-1 RA (COR 1 · LOE A)'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.textContaining('Intensive HbA1c ≤6.5% Target: NOT Beneficial'),
+        300,
+        scrollable: glycemicScroll,
+      );
+      expect(find.text('COR 3: No Benefit · LOE B-R'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'Zero RenderFlex overflow at portrait 390x844 @ 1.3x text scale (High Contrast) across Hub and all 4 Decision Trees',
+    'Zero RenderFlex overflow at portrait 390x844 @ 1.3x text scale (High Contrast) across Hub and all 5 Flowsheets',
     (tester) async {
       final errors = <FlutterErrorDetails>[];
       final oldHandler = FlutterError.onError;
@@ -355,8 +538,9 @@ void main() {
 
       Future<void> visitAndScrollToBottom(
         Key hubCardKey,
-        Key listKey,
-      ) async {
+        Key listKey, {
+        int drags = 16,
+      }) async {
         await tester.scrollUntilVisible(
           find.byKey(hubCardKey),
           200,
@@ -372,7 +556,7 @@ void main() {
           matching: find.byType(Scrollable),
         );
         // Drag down across the entire screen length to force all children to lay out
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < drags; i++) {
           await tester.drag(treeScroll, const Offset(0, -450));
           await tester.pump();
         }
@@ -384,18 +568,27 @@ void main() {
       await visitAndScrollToBottom(
         const Key('hub_tree_antiplatelet'),
         const Key('standalone_antiplatelet_scroll'),
+        drags: 22,
       );
       await visitAndScrollToBottom(
         const Key('hub_tree_anticoagulation'),
         const Key('anticoag_tree_list'),
+        drags: 22,
       );
       await visitAndScrollToBottom(
         const Key('hub_tree_blood_pressure'),
         const Key('bp_tree_list'),
+        drags: 18,
       );
       await visitAndScrollToBottom(
         const Key('hub_tree_hyperlipidemia'),
         const Key('lipid_tree_list'),
+        drags: 18,
+      );
+      await visitAndScrollToBottom(
+        const Key('hub_tree_glycemic'),
+        const Key('glycemic_tree_list'),
+        drags: 18,
       );
 
       expect(
@@ -407,6 +600,31 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('Guideline metadata constants and engine glucose rationale include all v1.2.0 DOIs and §4.5.1', () {
+    expect(kAha2026Metadata.doi, '10.1161/STR.0000000000000513');
+    expect(kIch2022Metadata.doi, '10.1161/STR.0000000000000407');
+    expect(kSecPrev2021Metadata.doi, '10.1161/STR.0000000000000375');
+    expect(kPriPrev2024Metadata.doi, '10.1161/STR.0000000000000475');
+    expect(kHtn2025Metadata.doi, '10.1161/CIR.0000000000001356');
+    expect(kDyslipidemia2026Metadata.doi, contains('10.1161/CIR.0000000000001423'));
+    expect(kDyslipidemia2026Metadata.doi, contains('10.1016/j.jacc.2025.11.016'));
+
+    const engine = StrokeDecisionEngine();
+    final eval = engine.evaluate(
+      pathwayMode: PathwayMode.adult,
+      latestNihss: 8,
+      window: LkwWindowCategory.under4_5h,
+      state: const CaseDecisionState(glucoseChecked: false),
+    );
+    final glucoseCard = eval.nextSteps.firstWhere(
+      (c) => c.title.contains('Blood Glucose'),
+    );
+    expect(glucoseCard.evidence.rationaleSummary, contains('<60 mg/dL'));
+    expect(glucoseCard.evidence.rationaleSummary, contains('§4.5.1'));
+    expect(glucoseCard.evidence.rationaleSummary, contains('140–180 mg/dL'));
+    expect(glucoseCard.evidence.rationaleSummary, contains('SHINE'));
+  });
 
   test('Offline legal documents include consistent plain-fact framing and all 4 AHA/ASA DOIs', () {
     final termsText = kTermsOfServiceDocument.sections

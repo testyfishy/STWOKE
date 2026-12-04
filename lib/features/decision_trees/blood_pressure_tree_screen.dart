@@ -14,10 +14,12 @@ enum _BpScenario {
   final String label;
 }
 
-/// Verbatim-verified AHA/ASA Blood Pressure Goals Decision Tree across
-/// Acute AIS (2026 AIS §4.3 & Table 7), Acute Spontaneous ICH (2022 ICH §5.1),
-/// Chronic Secondary Prevention (2021 SecPrev §4.2 & §5.1.1.6; 2022 ICH §9.1.2),
-/// and Primary Prevention (2024 PriPrev §4.6).
+/// Clinically verified Blood Pressure Goals Decision Tree across:
+/// - Acute AIS (2026 AIS §4.3 & Table 7)
+/// - Acute Spontaneous ICH (2025 AHA/ACC HTN §5.3.9.1 upgrade + 2022 ICH §5.1)
+/// - Chronic Secondary Prevention (2025 AHA/ACC HTN §5.3.9.3 + 2021 SecPrev
+///   §4.2 & §5.1.1.6 ICAS carve-out + 2022 ICH §9.1.2)
+/// - Primary Prevention (2024 PriPrev §4.6 + 2025 AHA/ACC HTN PREVENT/dual combo)
 class BloodPressureTreeScreen extends StatefulWidget {
   const BloodPressureTreeScreen({super.key});
 
@@ -55,8 +57,10 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                   icon: Icons.speed_outlined,
                   title: 'Blood Pressure Goals Across Stroke Phases',
                   subtitle:
-                      'Select clinical phase for immediate thresholds, monitoring '
-                      'cadence, and COR 3: Harm blood pressure floors.',
+                      'Integrates 2026 AIS §4.3, 2025 AHA/ACC High Blood Pressure '
+                      '(Acute ICH 130 to <140 COR 2a A; chronic <130/80 & <120 '
+                      'when tolerated with acute/ICAS carve-outs), 2022 ICH, '
+                      '2021 SecPrev, and 2024 PriPrev.',
                   accentColor: palette.caution,
                   surfaceColor: palette.cautionSurface,
                 ),
@@ -180,20 +184,38 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                 ],
 
                 // =============================================================
-                // BRANCH 2: ACUTE SPONTANEOUS ICH (2022 ICH §5.1)
+                // BRANCH 2: ACUTE SPONTANEOUS ICH (2025 HTN §5.3.9.1 + 2022 ICH §5.1)
                 // =============================================================
                 if (_show(_BpScenario.acuteIch)) ...[
                   DecisionBranchSection(
                     key: const Key('bp_branch_acute_ich'),
                     icon: Icons.emergency_outlined,
                     title: 'Acute Spontaneous Intracerebral Hemorrhage (ICH)',
-                    sourceLabel: '2022 ICH §5.1',
+                    sourceLabel: '2025 AHA/ACC HTN §5.3.9.1 · 2022 ICH §5.1',
                     accentColor: palette.critical,
                     surfaceColor: palette.criticalSurface,
                     subtitle:
-                        'Rapid, smooth, titratable SBP lowering to prevent hematoma '
-                        'expansion while strictly protecting against hypotension (<130 mm Hg).',
+                        '2025 AHA/ACC HTN upgraded mild–moderate ICH target to '
+                        'COR 2a · LOE A (130 to <140 mm Hg × ≥7 d) with strict '
+                        '<130 mm Hg safety floor.',
                     children: [
+                      const RecommendationNodeCard(
+                        cor: GuidelineCor.cor2a,
+                        loe: 'A',
+                        sectionTag: '2025 HTN §5.3.9.1 (Upgraded from 2022 ICH §5.1.3)',
+                        targetHighlight:
+                            'SBP 150–220 mm Hg → Target 130 to <140 mm Hg × ≥7 Days (Stop if <130)',
+                        headline:
+                            '2025 AHA/ACC Upgrade: Immediate SBP 130 to <140 mm Hg (COR 2a · LOE A)',
+                        summary:
+                            'In acute spontaneous ICH presenting with SBP 150–220 mm Hg, '
+                            'immediate lowering of SBP to 130 to <140 mm Hg for at least '
+                            '7 days can be beneficial to improve functional outcomes '
+                            '(upgraded from 2022 ICH COR 2b B-R target 140 [130–150]). '
+                            'Withhold/stop antihypertensives if SBP drops <130 mm Hg.',
+                        trialTags: ['INTERACT2', 'ATACH-2', 'INTERACT3'],
+                      ),
+                      const SizedBox(height: 8),
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor2a,
                         loe: 'C-LD',
@@ -212,33 +234,20 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                           'Use rapid-onset titratable IV agents (e.g., IV nicardipine); AVOID venous vasodilators / nitroglycerin (RIGHT-2: worse outcomes & larger hematoma/edema).',
                         ],
                       ),
-                      TreeBranchConnector(
-                        label: 'Mild–Moderate ICH Presenting With SBP 150–220 mm Hg',
-                        color: palette.caution,
-                      ),
-                      const RecommendationNodeCard(
-                        cor: GuidelineCor.cor2b,
-                        loe: 'B-R',
-                        sectionTag: '2022 ICH §5.1.3',
-                        targetHighlight: 'Target SBP 140 mm Hg (Maintain 130–150 mm Hg)',
-                        headline: 'Mild-to-Moderate ICH Target Range',
-                        summary:
-                            'Acute lowering of SBP to a target of 140 mm Hg with a goal '
-                            'of maintaining 130 to 150 mm Hg is safe and may be reasonable '
-                            'for improving functional outcomes.',
-                        trialTags: ['INTERACT2', 'ATACH-2'],
-                      ),
                       const SizedBox(height: 8),
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor3Harm,
                         loe: 'B-R',
-                        sectionTag: '2022 ICH §5.1.5',
-                        targetHighlight: 'HARM: Do NOT Lower SBP <130 mm Hg',
+                        sectionTag: '2022 ICH §5.1.5 · 2025 HTN §5.3.9.1',
+                        targetHighlight:
+                            'HARM: Do NOT Lower SBP <130 mm Hg (Incl. Presenting SBP >220)',
                         headline: 'Acute Lowering to SBP <130 mm Hg Is Potentially Harmful',
                         summary:
-                            'In mild-to-moderate ICH presenting with SBP >150 mm Hg, '
-                            'acute lowering of SBP to <130 mm Hg is potentially harmful '
-                            '(ATACH-2: increased renal and serious adverse events without functional benefit).',
+                            'In acute ICH presenting with SBP >150 mm Hg, acute lowering '
+                            'to <130 mm Hg is potentially harmful (2022 ICH §5.1.5, '
+                            'COR 3: Harm · LOE B-R; ATACH-2 excess AKI/SAEs). In acute ICH '
+                            'presenting with SBP >220 mm Hg, aggressively lowering SBP '
+                            '<130 mm Hg should be avoided (2025 HTN §5.3.9.1, COR 3: Harm · LOE B-NR).',
                         trialTags: ['ATACH-2'],
                       ),
                       TreeBranchConnector(
@@ -263,34 +272,46 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                 ],
 
                 // =============================================================
-                // BRANCH 3: SECONDARY PREVENTION LONG-TERM BP
+                // BRANCH 3: SECONDARY PREVENTION LONG-TERM BP (2025 HTN + 2021 SECPREV)
                 // =============================================================
                 if (_show(_BpScenario.secondaryPrev)) ...[
                   DecisionBranchSection(
                     key: const Key('bp_branch_secondary_prev'),
                     icon: Icons.favorite_border_rounded,
                     title: 'Secondary Prevention Long-Term BP (Stable Outpatient)',
-                    sourceLabel: '2021 SecPrev §4.2 & §5.1.1.6 · 2022 ICH §9.1.2',
+                    sourceLabel: '2025 HTN §5.3.9.3 · 2021 SecPrev §4.2 & §5.1.1.6 · 2022 ICH §9.1.2',
                     accentColor: palette.clear,
                     surfaceColor: palette.clearSurface,
                     subtitle:
-                        'Applies after acute 48–72 h stabilization once neurologically stable.',
+                        'Applies ONLY after acute 48–72 h stabilization once neurologically stable.',
                     children: [
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor1,
                         loe: 'B-R',
-                        sectionTag: '2021 SecPrev §4.2.1–4.2.4',
+                        sectionTag: '2025 HTN §5.3.9.3 · 2021 SecPrev §4.2.1–4.2.4',
                         targetHighlight:
-                            'Goal <130/80 mm Hg · Preferred: Thiazide / ACEi / ARB',
-                        headline: 'Standard Post-AIS / TIA Long-Term Blood Pressure Goal',
+                            'Goal <130/80 mm Hg (Encourage SBP <120 When Tolerated) · Thiazide / ACEi / ARB',
+                        headline:
+                            'Post-AIS / TIA Long-Term BP Goal With 2025 <120 mm Hg Nuance',
                         summary:
                             'Office BP goal <130/80 mm Hg is recommended for most patients '
-                            'with stroke or TIA (§4.2.2, COR 1 · LOE B-R; initiate if avg '
-                            '≥130/80 even without prior HTN, §4.2.4, COR 2a · LOE B-R).',
-                        trialTags: ['RESPECT', 'PAST-BP', 'SPS3', 'PODCAST', 'PRoFESS'],
+                            'after stroke or TIA (COR 1 · LOE B-R; treat even without prior '
+                            'HTN if avg ≥130/80, COR 2a · LOE B-R). The 2025 AHA/ACC HTN '
+                            'guideline additionally encourages achieving SBP <120 mm Hg '
+                            'when well-tolerated in chronic stable high-risk CVD to further '
+                            'reduce stroke, MACE, cognitive decline, and dementia.',
+                        trialTags: [
+                          'RESPECT',
+                          'PAST-BP',
+                          'SPS3',
+                          'PODCAST',
+                          'PRoFESS',
+                          'SPRINT',
+                        ],
                         bullets: [
-                          'First-line classes: thiazide diuretic, ACE inhibitor, or ARB (§4.2.1, COR 1 · LOE A); CCB is a reasonable additional option.',
-                          'Individualize regimen for comorbidities (T2D, CKD, AF) and patient preference (§4.2.3, COR 1 · LOE B-NR).',
+                          'First-line classes (race-neutral): thiazide/thiazide-like diuretic, ACE inhibitor, or ARB (COR 1 · LOE A); CCB is a reasonable add-on. Single-pill fixed-dose dual combinations favored for Stage 2 HTN (≥140/90 mm Hg).',
+                          'CRITICAL CARVE-OUT #1 (Acute Phase): NEVER apply <120 or <130/80 in acute 48–72 h AIS or post-EVT (where SBP <140 / <120 is COR 3: Harm A; OPTIMAL-BP, ENCHANTED2/MT).',
+                          'CRITICAL CARVE-OUT #2 (Symptomatic ICAS): Respect the <140 mm Hg ceiling for symptomatic 50%–99% ICAS below — avoid aggressive <120 mm Hg in hemodynamically impaired beds.',
                         ],
                       ),
                       TreeBranchConnector(
@@ -306,7 +327,10 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                         summary:
                             'In stroke or TIA attributable to 50%–99% stenosis of a major '
                             'intracranial artery, maintain SBP <140 mm Hg alongside '
-                            'high-intensity statin therapy and at least moderate physical activity.',
+                            'high-intensity statin therapy and at least moderate physical '
+                            'activity (caution against <120 mm Hg early post-stroke or with '
+                            'hemodynamic/watershed impairment).',
+                        trialTags: ['WASID', 'SAMMPRIS', 'CICAS'],
                       ),
                       TreeBranchConnector(
                         label: 'Post-Spontaneous ICH Long-Term Prevention',
@@ -315,13 +339,14 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor1,
                         loe: 'B-R',
-                        sectionTag: '2022 ICH §9.1.2.1 & §9.1.2.2',
+                        sectionTag: '2022 ICH §9.1.2.1–9.1.2.2 · 2025 HTN §5.3.9.3',
                         targetHighlight: 'Post-ICH Long-Term Goal: ≤130/80 mm Hg',
                         headline: 'Blood Pressure Control Prevents ICH Recurrence',
                         summary:
                             'BP control is recommended after spontaneous ICH (§9.1.2.1, '
-                            'COR 1 · LOE B-R); lowering BP to 130/80 mm Hg long-term is '
-                            'reasonable (§9.1.2.2, COR 2a · LOE B-NR).',
+                            'COR 1 · LOE B-R; 2025 HTN §5.3.9.3 reaffirms <130/80 mm Hg '
+                            'with thiazide/ACEi/ARB); long-term ≤130/80 mm Hg is reasonable '
+                            '(§9.1.2.2, COR 2a · LOE B-NR).',
                         trialTags: ['PROGRESS', 'PRoFESS'],
                       ),
                     ],
@@ -330,34 +355,36 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                 ],
 
                 // =============================================================
-                // BRANCH 4: PRIMARY PREVENTION CALLOUT (2024 PriPrev §4.6)
+                // BRANCH 4: PRIMARY PREVENTION (2024 PriPrev §4.6 + 2025 HTN)
                 // =============================================================
                 if (_show(_BpScenario.primaryPrev)) ...[
                   DecisionBranchSection(
                     key: const Key('bp_branch_primary_prev'),
                     icon: Icons.shield_outlined,
                     title: 'Primary Prevention BP Callout',
-                    sourceLabel: '2024 PriPrev §4.6',
+                    sourceLabel: '2024 PriPrev §4.6 · 2025 AHA/ACC HTN',
                     accentColor: palette.pediatric,
                     surfaceColor: palette.pediatricSurface,
                     subtitle:
-                        'Screen all adults ≥18 y (§4.6.1, COR 1 · LOE C-LD).',
+                        'Screen all adults ≥18 y (§4.6.1, COR 1 · LOE C-LD); '
+                        'PREVENT replaces PCE with race-neutral classes and single-pill dual combos.',
                     children: [
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor1,
                         loe: 'A',
-                        sectionTag: '2024 PriPrev §4.6.2–4.6.4',
+                        sectionTag: '2024 PriPrev §4.6.2–4.6.4 · 2025 HTN',
                         targetHighlight:
-                            'Target <130/80 mm Hg · ≥2 Antihypertensive Agents for Most Adults',
+                            'Target <130/80 mm Hg · PREVENT ≥7.5% · Single-Pill Dual Combo for Stage 2',
                         headline: 'Primary Stroke Prevention Blood Pressure Therapy',
                         summary:
-                            'For Stage 2 HTN (≥140/≥90) or Stage 1 HTN (130–139/80–89) '
-                            'with higher ASCVD risk, treat with lifestyle + medications to '
-                            '<130/80 mm Hg (§4.6.2). Most adults require ≥2 agents (§4.6.4).',
-                        trialTags: ['ALLHAT', 'SPRINT', 'ACCORD BP'],
+                            'Treat Stage 2 HTN (≥140/≥90) or Stage 1 HTN (130–139/80–89) '
+                            'with 10-year PREVENT CVD risk ≥7.5% to <130/80 mm Hg '
+                            '(encouraging <120 mm Hg when tolerated). Most adults require '
+                            '≥2 Antihypertensive Agents (§4.6.4).',
+                        trialTags: ['ALLHAT', 'SPRINT', 'ACCORD BP', 'PREVENT'],
                         bullets: [
-                          'Initial drug classes: thiazide / thiazide-like diuretic, CCB, ACEi, or ARB (§4.6.3, COR 1 · LOE A).',
-                          'First-step β-blockers were inferior to diuretics, CCBs, ACEi, or ARBs for primary stroke prevention.',
+                          '2025 HTN Paradigm Shifts: race-free PREVENT™ equations replace Pooled Cohort Equations; race-neutral initial drug selection removes 2017 race-based restrictions; single-pill fixed-dose dual combinations favored for Stage 2 HTN (≥140/90).',
+                          'Initial drug classes: thiazide / thiazide-like diuretic, CCB, ACEi, or ARB (§4.6.3, COR 1 · LOE A); avoid first-step β-blockers without compelling indication.',
                         ],
                       ),
                     ],
@@ -368,6 +395,7 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                 const GuidelineCitationsFooter(
                   citations: [
                     '2026 AHA/ASA AIS Guideline: Prabhakaran S, et al. Stroke. 2026;57:e316–e436. DOI: 10.1161/STR.0000000000000513 (§4.3, Table 7).',
+                    '2025 AHA/ACC High Blood Pressure Guideline: Circulation. 2025;152(11):e114–e218. DOI: 10.1161/CIR.0000000000001356 (§5.3.9.1 Acute ICH Upgrade, §5.3.9.3 Secondary Prev, PREVENT, Single-Pill Dual Combos).',
                     '2022 AHA/ASA Spontaneous ICH Guideline: Greenberg SM, et al. Stroke. 2022;53:e282–e361. DOI: 10.1161/STR.0000000000000407 (§5.1, §9.1.2).',
                     '2021 AHA/ASA Secondary Prevention Guideline: Kleindorfer DO, et al. Stroke. 2021;52:e364–e467. DOI: 10.1161/STR.0000000000000375 (§4.2, §5.1.1).',
                     '2024 AHA/ASA Primary Prevention Guideline: Bushnell C, et al. Stroke. 2024;55:e344–e424. DOI: 10.1161/STR.0000000000000475 (§4.6).',
@@ -375,7 +403,7 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Offline & Zero-PHI · AHA/ASA Verbatim Reference',
+                  'Offline & Zero-PHI · AHA/ASA & AHA/ACC Verified Reference',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: palette.mutedText,

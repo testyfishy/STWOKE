@@ -784,14 +784,25 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                         ),
                         const Divider(height: 24),
                         _ReferenceItem(
-                          component: 'Secondary & Primary Stroke Prevention Trees',
+                          component: 'Secondary & Primary Stroke Prevention Flowsheets',
                           citation:
                               'Kleindorfer et al., 2021 AHA/ASA Secondary Prevention & Bushnell et al., 2024 AHA/ASA Primary Prevention Guidelines.',
                           details:
-                              '2021 Secondary Prevention: Stroke 2021;52:e364–e467 · DOI: 10.1161/STR.0000000000000375 (BP §4.2, Lipids §4.3/Table 5, ICAS §5.1.1, Anticoagulation §5.4/§5.8.2/§5.18–5.19).\n'
-                              '2024 Primary Prevention: Stroke 2024;55:e344–e424 · DOI: 10.1161/STR.0000000000000475 (AFib §3, BP §4.6, Lipids §4.7, APS §6.3.2, HFrEF §7.1).',
+                              '2021 Secondary Prevention: Stroke 2021;52:e364–e467 · DOI: 10.1161/STR.0000000000000375 (AF Screening §3, BP §4.2, Lipids §4.3/Table 5, Diabetes §4.4, ICAS/Carotid/Arch §5.1, Anticoagulation §5.4–§5.19).\n'
+                              '2024 Primary Prevention: Stroke 2024;55:e344–e424 · DOI: 10.1161/STR.0000000000000475 (AFib §3, Blood Sugar §4.5, BP §4.6, Lipids §4.7, APS §6.3.2, HFrEF §7.1, Antiplatelets §8).',
                           badgeIcon: Icons.account_tree_rounded,
                           badgeColor: palette.clear,
+                        ),
+                        const Divider(height: 24),
+                        _ReferenceItem(
+                          component: '2025 High Blood Pressure & 2026 Dyslipidemia Updates',
+                          citation:
+                              '2025 AHA/ACC/Multisociety High Blood Pressure & 2026 ACC/AHA/Multisociety Dyslipidemia Guidelines.',
+                          details:
+                              '2025 High Blood Pressure: Circulation 2025;152(11):e114–e218 · DOI: 10.1161/CIR.0000000000001356 (Acute ICH §5.3.9.1 COR 2a A 130 to <140 × ≥7 d, Secondary Prev §5.3.9.3 <130/80 & <120 nuance, PREVENT, race-neutral initial therapy, single-pill dual combos).\n'
+                              '2026 Dyslipidemia: Circulation / JACC (Mar 2026) · DOI: 10.1161/CIR.0000000000001423 / 10.1016/j.jacc.2025.11.016 (Very High-Risk ASCVD LDL-C <55 mg/dL & non-HDL-C <85, flexible ezetimibe/PCSK9 mAb/bempedoic acid/inclisiran, universal Lp(a), ApoB, PREVENT-ASCVD).',
+                          badgeIcon: Icons.science_outlined,
+                          badgeColor: palette.accent,
                         ),
                         const Divider(height: 24),
                         _ReferenceItem(

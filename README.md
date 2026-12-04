@@ -4,13 +4,14 @@ Offline AHA/ASA stroke guideline reference and NIHSS educational companion (Flut
 
 STWOKE is **not a medical device, clinical service, diagnostic tool, or drug dosing calculator**. Zero PHI is collected; provided **AS-IS** under GNU GPLv3. Independent clinical judgment and institutional protocols always supersede.
 
-## What's in v1.1
+## What's in v1.2
 
-- **Stroke Decision Trees Hub (4 Verbatim-Verified AHA/ASA Pathways):**
-  - **Antiplatelet Therapy (DAPT vs SAPT)** — interactive 2026 AHA/ASA AIS §4.8 Figure 4 flowchart.
-  - **Anticoagulation Reinitiation** — 2026 AIS §4.9 (ELAN/OPTIMAS/TIMING), 2021 SecPrev, 2022 ICH §9.1.1 & §9.1.3, and 2024 PriPrev.
-  - **Blood Pressure Goals** — 2026 AIS §4.3 & Table 7 (IVT/EVT/Permissive HTN), 2022 ICH §5.1, 2021 SecPrev §4.2 & ICAS §5.1.1, and 2024 PriPrev §4.6.
-  - **Hyperlipidemia & Statin Therapy** — 2021 SecPrev §4.3 (SPARCL/TST/REDUCE-IT), 2022 ICH §9.1.4, and 2024 PriPrev §4.7.
+- **Stroke Flowsheets Hub (5 Clinically Verified AHA/ASA & ACC/AHA Pathways):**
+  - **Antiplatelet Therapy (DAPT vs SAPT)** — interactive 2026 AHA/ASA AIS §4.8 Figure 4 acute flowchart plus secondary prevention & structural pathways (AF+OAC harm §4.8.11, severe ICAS 90-d DAPT & PTAS harm, Carotid CEA ≤2 wk / no <48 h CEA, PFO closure, Dissection, IV agents, and 2024 PriPrev §8).
+  - **Anticoagulation Reinitiation** — 2026 AIS §4.8.11 & §4.9 (ELAN/OPTIMAS/TIMING), cryptogenic AFib screening (CRYSTAL-AF/EMBRACE), valvular/LVT/LVAD/cancer/APS/dissection/thrombophilia (2021 SecPrev), 2022 ICH §9.1.1 & §9.1.3, and 2024 PriPrev.
+  - **Blood Pressure Goals** — 2026 AIS §4.3 & Table 7 (IVT/EVT/Permissive HTN), 2025 AHA/ACC High Blood Pressure (Acute ICH §5.3.9.1 COR 2a A 130 to <140 × ≥7 d; chronic <130/80 & <120 nuance with acute/ICAS carve-outs; PREVENT), 2022 ICH §5.1, 2021 SecPrev §4.2 & ICAS §5.1.1, and 2024 PriPrev §4.6.
+  - **Hyperlipidemia & Dyslipidemia Therapy** — 2026 ACC/AHA/Multisociety Dyslipidemia (Very High-Risk ASCVD LDL-C <55 mg/dL & non-HDL-C <85 vs <70; flexible ezetimibe/PCSK9 mAb/bempedoic acid/inclisiran; universal Lp(a); ApoB; PREVENT-ASCVD), 2021 SecPrev §4.3 & §5.1.1–§5.1.3, 2022 ICH §9.1.4, and 2024 PriPrev §4.7.
+  - **Diabetes & Glycemic Targets** — 2026 AIS §4.5 & §4.6.1 (<60 rescue, 140–180, SHINE 80–130 COR 3: No Benefit), 2022 ICH §5.3.5 (QASC/NICE-SUGAR), 2021 SecPrev §4.4 (HbA1c ≤7%, GLP-1 RA/SGLT2i, IRIS pioglitazone), and 2024 PriPrev §4.5 (GLP-1 RA COR 1 A, HbA1c ≤6.5% COR 3: No Benefit).
 - **Acute Stroke Reference & Bedside NIHSS Companion:** Serial NIHSS/PedNIHSS scoring & delta display, rapid stroke-code timers, ASPECTS 10-region map, and 2026 AHA/ASA AIS + FDA TNKase (Rev. 02/2025) reference pathways.
 - **Zero-PHI & 100% Offline:** No patient identifiers, no network permissions in release builds, local SQLite storage with automatic timestamp scrubbing and optional auto-purge.
 - **Development:** Built with AI assistance (app code, UI, and original, non-validated NIHSS bedside line art).

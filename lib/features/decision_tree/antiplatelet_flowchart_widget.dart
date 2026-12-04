@@ -616,6 +616,28 @@ class _AntiplateletFlowchartWidgetState
                 ],
               ),
               const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.dangerous_outlined,
+                    size: 15,
+                    color: palette.critical,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'COR 3: Harm (Rec 4.8.11 · LOE B-NR · SPORTIF / GARFIELD-AF) — In AIS + AF without active CAD or recent stent, avoid routinely adding antiplatelet therapy to OAC.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: palette.critical,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
               Text(
                 'Source: 2026 AHA/ASA Figure 4 — DAPT for minor noncardioembolic AIS and TIA (p. e379). '
                 'Prabhakaran et al., Stroke 2026;57:e316–e436 · DOI: 10.1161/STR.0000000000000513',

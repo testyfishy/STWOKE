@@ -779,11 +779,11 @@ class StrokeDecisionEngine {
               'Mandatory before IVT: urgently treat severe hypoglycemia (<50 mg/dL) or severe hyperglycemia (>400 mg/dL) and reassess; administer IVT if disabling deficits persist. Do NOT delay IVT for CBC/coags if no suspicion of abnormality (COR 2a B-NR), and do NOT delay CTA/CTP for creatinine (COR 1 B-NR).',
           urgency: ActionUrgency.critical,
           evidence: EvidenceTag(
-            section: 'Sec 4.6.1 Recs 5–6, 10 · Sec 3.2 Rec 3',
+            section: 'Sec 4.6.1 Recs 5–6, 10 · Sec 4.5 Recs 1–3 · Sec 3.2 Rec 3',
             cor: 'COR 1',
             loe: 'LOE B-NR',
             rationaleSummary:
-                'Glucose is the only mandatory pre-IVT lab; in-hospital hyperglycemia target 140–180 mg/dL (COR 2a), intensive IV insulin 80–130 mg/dL is COR 3: No Benefit A (SHINE).',
+                'Glucose is the only mandatory pre-IVT lab; in-hospital hypoglycemia (<60 mg/dL) must be treated (§4.5.1, COR 1 C-LD), persistent hyperglycemia target 140–180 mg/dL (§4.5.2, COR 2a C-LD), and intensive IV insulin 80–130 mg/dL is COR 3: No Benefit A (§4.5.3, SHINE).',
           ),
         ),
       );

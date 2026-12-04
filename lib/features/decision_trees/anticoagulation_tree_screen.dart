@@ -6,7 +6,7 @@ import 'decision_tree_widgets.dart';
 enum _AnticoagScenario {
   all('All Pathways'),
   postAisAfib('Post-AIS & AFib'),
-  specificIndications('Valvular / LVT / APS / ESUS'),
+  specificIndications('Cardiac / Structural / Thrombophilia'),
   postIch('Post-ICH Restart'),
   primaryPrev('Primary Prev');
 
@@ -15,8 +15,8 @@ enum _AnticoagScenario {
 }
 
 /// Verbatim-verified AHA/ASA Anticoagulation Initiation & Reinitiation
-/// Decision Tree (2026 AIS §4.9, 2022 ICH §9.1.1 & §9.1.3, 2021 SecPrev
-/// §5.4/§5.8.2/§5.18/§5.19, 2024 PriPrev).
+/// Decision Tree (2026 AIS §3.3, §4.8.7, §4.8.11, §4.9; 2022 ICH §9.1.1 &
+/// §9.1.3; 2021 SecPrev §3.1–3.13, §5.4–5.8, §5.11, §5.17–5.19; 2024 PriPrev).
 class AnticoagulationTreeScreen extends StatefulWidget {
   const AnticoagulationTreeScreen({super.key});
 
@@ -55,9 +55,10 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                   icon: Icons.bloodtype_outlined,
                   title: 'Anticoagulation Initiation & Reinitiation',
                   subtitle:
-                      'Filter by clinical phase: Post-AIS AFib (ELAN/OPTIMAS/TIMING), '
-                      'specific cardiac/thrombotic etiologies, Post-ICH resumption, '
-                      'and Primary Prevention.',
+                      'Post-AIS AFib early DOAC timing (ELAN/OPTIMAS/TIMING), '
+                      'AF+antiplatelet harm (§4.8.11), cryptogenic AF screening, '
+                      'valvular/LVT/LVAD/cancer/APS/dissection/thrombophilia, '
+                      'Post-ICH resumption, and Primary Prevention.',
                 ),
                 const SizedBox(height: 10),
                 const DecisionCorLegendBar(),
@@ -78,20 +79,41 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                 const SizedBox(height: 14),
 
                 // =============================================================
-                // BRANCH 1: POST-AIS WITH AFIB & ACUTE <48H GUARDRAILS
+                // BRANCH 1: POST-AIS WITH AFIB, AF+AP HARM & SCREENING
                 // =============================================================
                 if (_show(_AnticoagScenario.postAisAfib)) ...[
                   DecisionBranchSection(
                     key: const Key('anticoag_branch_post_ais'),
                     icon: Icons.schedule_rounded,
-                    title: 'Post-AIS With AFib & Acute <48 h Rules',
-                    sourceLabel: '2026 AIS §4.9 & Table 7 · 2021 SecPrev §5.4.1',
+                    title: 'Post-AIS With AFib, Acute <48 h Rules & AF Screening',
+                    sourceLabel: '2026 AIS §4.8.11 & §4.9 · 2021 SecPrev §3 & §5.4.1',
                     accentColor: palette.accent,
                     surfaceColor: palette.accentSurface,
                     subtitle:
-                        'Avoid routine urgent anticoagulation within 48 h; use '
-                        'infarct-size-stratified early DOAC initiation for selected AFib.',
+                        'Avoid routine urgent AC <48 h and routine antiplatelet + OAC '
+                        'in AF; use infarct-size-stratified early DOAC initiation and '
+                        'prolonged rhythm monitoring for cryptogenic stroke.',
                     children: [
+                      const RecommendationNodeCard(
+                        cor: GuidelineCor.cor3Harm,
+                        loe: 'B-NR',
+                        sectionTag: '2026 AIS §4.8.11',
+                        targetHighlight:
+                            'HARM: Do NOT Routinely Add Antiplatelet to OAC in AFib (Without Active CAD / Recent Stent)',
+                        headline:
+                            'Routine Antiplatelet + OAC Combination in AFib Increases Bleeding Without Benefit',
+                        summary:
+                            'In patients with ischemic stroke and AF without active '
+                            'coronary artery disease or a recent intravascular stent, '
+                            'the routine addition of antiplatelet therapy to oral '
+                            'anticoagulation is potentially harmful.',
+                        trialTags: ['SPORTIF III/IV', 'GARFIELD-AF'],
+                        bullets: [
+                          'SPORTIF III/IV: major bleeding 4.95%/y with OAC + antiplatelet vs 1.5%/y with OAC alone.',
+                          'GARFIELD-AF: OAC + antiplatelet associated with higher major bleeding (HR 1.41) and stroke (HR 1.49).',
+                        ],
+                      ),
+                      const SizedBox(height: 8),
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor3NoBenefit,
                         loe: 'A',
@@ -118,7 +140,7 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor2a,
                         loe: 'A',
-                        sectionTag: '2026 AIS §4.9.1',
+                        sectionTag: '2026 AIS §4.9.1 & Table 7 · 2021 §3.12',
                         targetHighlight:
                             'Early DOAC: Minor/Mod ≤48 h (or ≤4 d) · Major Day 6–7',
                         headline:
@@ -133,7 +155,7 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                           'ELAN infarct-size arm: within 48 h for minor or moderate AIS; day 6–7 for major AIS (vs delayed: d 3–4 minor, d 6–7 moderate, d 12–14 major).',
                           'OPTIMAS (n=3648) & TIMING: early DOAC ≤4 days was noninferior to delayed initiation (5–14 days).',
                           'High hemorrhagic conversion risk (large infarct, NIHSS >15, early hemorrhage): delaying >14 days remains reasonable (2021 SecPrev §5.4.1.6, COR 2a · LOE B-NR).',
-                          'Post-IVT prerequisite (2026 AIS Table 7): obtain 24-hour follow-up CT or MRI before starting anticoagulants.',
+                          'Pre-OAC imaging: obtain 24-hour CT/MRI post-IVT (2026 Table 7); repeat CT/MRI before starting planned OAC post-AIS to assess HT and final infarct size (2021 SecPrev §3.12, COR 2b · LOE B-NR).',
                         ],
                       ),
                       TreeBranchConnector(
@@ -160,6 +182,30 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                         ],
                       ),
                       TreeBranchConnector(
+                        label: 'Cryptogenic Stroke — AFib Screening & Cardiac Workup',
+                        color: palette.accent,
+                      ),
+                      const RecommendationNodeCard(
+                        cor: GuidelineCor.cor2a,
+                        loe: 'B-R',
+                        sectionTag: '2021 SecPrev §3.1, §3.6, §3.7, §3.13 · 2026 §3.3',
+                        targetHighlight:
+                            'ECG (COR 1) → Prolonged Rhythm Monitoring: MCOT or ILR (COR 2a B-R)',
+                        headline: 'Cryptogenic Stroke AFib Detection & Echocardiography',
+                        summary:
+                            'Obtain baseline ECG & troponin without delaying IVT/EVT '
+                            '(2026 §3.3.1–2; 2021 §3.1 COR 1 B-R, ~7.7% ED AF detection). '
+                            'In cryptogenic stroke without OAC contraindication, long-term '
+                            'rhythm monitoring (MCOT, implantable loop recorder [ILR], or '
+                            'equivalent) is reasonable to detect intermittent AF (§3.7).',
+                        trialTags: ['CRYSTAL-AF', 'EMBRACE', 'Find-AF'],
+                        bullets: [
+                          'CRYSTAL-AF (ILR 8.9% vs 1.4% at 6 mo), EMBRACE (30-d monitor 16.1% vs 3.2%), Find-AF (repeated Holter 14% vs 5%).',
+                          'Cryptogenic stroke echocardiography (± contrast): reasonable (§3.6, COR 2a B-R; TTE preferred for LV thrombus, TEE superior for LA thrombus, aortic atheroma, valves, PFO, tumors).',
+                          'ESUS: TEE, cardiac CT, or cardiac MRI might be reasonable (§3.13, COR 2b C-LD; TEE alters management in ~1 in 7 ESUS cases).',
+                        ],
+                      ),
+                      TreeBranchConnector(
                         label: 'If Hemorrhagic Transformation (HT) Occurs',
                         color: palette.caution,
                       ),
@@ -180,19 +226,20 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                 ],
 
                 // =============================================================
-                // BRANCH 2: SPECIFIC ETIOLOGIES (VALVULAR, LVT, APS, ESUS)
+                // BRANCH 2: SPECIFIC ETIOLOGIES (VALVULAR, LVT, LVAD, CANCER, APS, DISSECTION, THROMBOPHILIA, ESUS)
                 // =============================================================
                 if (_show(_AnticoagScenario.specificIndications)) ...[
                   DecisionBranchSection(
                     key: const Key('anticoag_branch_specific'),
                     icon: Icons.fact_check_outlined,
-                    title: 'Specific Indications & No-OAC Pathways',
-                    sourceLabel: '2021 SecPrev §5.4.2, §5.4.3, §5.8.2, §5.18–5.19',
+                    title: 'Cardiac, Structural, Cancer & Thrombophilia Pathways',
+                    sourceLabel: '2021 SecPrev §5.4–5.8, §5.11, §5.17–5.19 · 2026 §4.8.7',
                     accentColor: palette.critical,
                     surfaceColor: palette.criticalSurface,
                     subtitle:
                         'Mandatory warfarin scenarios (valvular AF, mechanical valves, '
-                        'LV thrombus, APS) and explicit DOAC/OAC harms or no-benefit rules.',
+                        'LVT, LVAD, LVNC, Fontan, APS), cancer+AF, dissection, '
+                        'thrombophilias, and explicit DOAC harms / ESUS exclusions.',
                     children: [
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor1,
@@ -208,6 +255,7 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                             'no other OAC need) or native nonrheumatic valve disease without '
                             'AF → antiplatelet therapy (§5.4.2.3–5.4.2.4, COR 1 · LOE C-EO).',
                         bullets: [
+                          'Nonvalvular AF clarification (§5.4.2): AF with a bioprosthetic heart valve OR mild mitral stenosis is NONVALVULAR AF — DOACs are preferred over warfarin.',
                           'Mechanical mitral valve + prior stroke/TIA: warfarin INR 3.0 (2.5–3.5) + aspirin 75–100 mg/d (§5.4.2.2, COR 1 · LOE C-LD).',
                           'Mechanical aortic valve + prior stroke/TIA: warfarin INR 3.0 (2.5–3.5) or add aspirin 75–100 mg/d (§5.4.2.6, COR 2a · LOE C-EO).',
                         ],
@@ -216,31 +264,64 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor3Harm,
                         loe: 'B-R',
-                        sectionTag: '2021 SecPrev §5.4.2.10',
-                        targetHighlight: 'HARM: Avoid Dabigatran in Mechanical Valves',
+                        sectionTag: '2021 SecPrev §5.4.2.10 & §5.4.4.5',
+                        targetHighlight:
+                            'HARM: Avoid Dabigatran in Mechanical Valves AND in LVADs',
                         headline:
-                            'Dabigatran Causes Harm in Mechanical Heart Valves',
+                            'Dabigatran Causes Excess Thrombosis & Bleeding in Mechanical Valves / LVAD',
                         summary:
-                            'Stopped early in RE-ALIGN due to excess thromboembolic and '
-                            'bleeding events; warfarin remains the only recommended OAC.',
+                            'Stopped early in RE-ALIGN (mechanical valves, §5.4.2.10) '
+                            'and harmful in LVAD patients (§5.4.4.5); warfarin remains '
+                            'the recommended OAC for both.',
                         trialTags: ['RE-ALIGN'],
                       ),
                       TreeBranchConnector(
-                        label: 'LV Thrombus or Antiphospholipid Syndrome (APS)',
+                        label: 'LV/LA Thrombus, Cardiomyopathy, LVAD, LVNC & Fontan/CHD',
                         color: palette.accent,
                       ),
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor1,
                         loe: 'B-NR',
-                        sectionTag: '2021 SecPrev §5.4.3.1 & §5.4.3.3',
-                        targetHighlight: 'LV Thrombus → Warfarin (INR 2.0–3.0) ≥3 Months',
-                        headline: 'Therapeutic Warfarin for Left Ventricular Thrombus',
+                        sectionTag: '2021 SecPrev §5.4.3, §5.4.4 & §5.5',
+                        targetHighlight:
+                            'LV or LA/LAA Thrombus → Warfarin ≥3 mo · Fontan → Warfarin',
+                        headline:
+                            'Warfarin Pathways for Intracardiac Thrombus, LVAD, LVNC & Congenital Heart Disease',
                         summary:
-                            'Anticoagulation with therapeutic warfarin (goal INR 2.0–3.0) '
-                            'for at least 3 months is recommended to reduce recurrent stroke.',
+                            'LV thrombus → therapeutic warfarin (INR 2.0–3.0) ≥3 months '
+                            '(§5.4.3.1, COR 1 B-NR). LA/LAA thrombus in cardiomyopathy → '
+                            'warfarin ≥3 months (§5.4.4.1, COR 1 C-EO). Fontan palliation '
+                            '→ warfarin (§5.5.1, COR 1 C-LD).',
+                        trialTags: ['WARCEF', 'COMMANDER HF'],
                         bullets: [
-                          'New LV thrombus (<3 mo): safety of DOACs is uncertain (§5.4.3.3, COR 2b · LOE C-LD).',
-                          'Acute anterior MI with LVEF <50% without LV thrombus: empirical OAC ≥3 mo might be considered (§5.4.3.4, COR 2b · LOE C-EO).',
+                          'New LV thrombus (<3 mo): DOAC safety uncertain (§5.4.3.3, COR 2b C-LD). Acute anterior MI + LVEF <50% without LVT: empirical OAC ≥3 mo might be considered (§5.4.3.4, COR 2b C-EO).',
+                          'LVAD: warfarin + aspirin (§5.4.4.2, COR 2a C-LD; NO dabigatran §5.4.4.5 COR 3: Harm B-R).',
+                          'LV noncompaction (LVNC): warfarin (§5.4.4.3, COR 2a C-EO). Cyanotic/complex CHD cardioembolic stroke: warfarin (§5.5.2, COR 2a C-EO).',
+                          'Sinus rhythm + cardiomyopathy + reduced EF without LA/LV thrombus: OAC vs antiplatelet uncertain — individualize (§5.4.4.4, COR 2b B-R).',
+                        ],
+                      ),
+                      TreeBranchConnector(
+                        label: 'Cancer + AFib, Dissection, Inherited Thrombophilias & APS',
+                        color: palette.accent,
+                      ),
+                      const RecommendationNodeCard(
+                        cor: GuidelineCor.cor2a,
+                        loe: 'B-NR',
+                        sectionTag: '2021 SecPrev §5.11.1, §5.7, §5.8.1 & §5.17 · 2026 §4.8.7',
+                        targetHighlight:
+                            'Cancer + AF → DOAC > Warfarin · Dissection → Antiplatelet OR OAC ≥3 mo',
+                        headline:
+                            'Cancer-Associated AF, Cervical Dissection & Inherited Thrombophilia Rules',
+                        summary:
+                            'In active cancer + AF + ischemic stroke/TIA, a DOAC is '
+                            'reasonable over warfarin (§5.11.1, COR 2a · LOE B-NR; '
+                            'ROCKET AF/ARISTOTLE cancer subgroups & 5-trial 31,660-pt review).',
+                        trialTags: ['CADISS', 'TREAT-CAD'],
+                        bullets: [
+                          'Cancer-associated stroke WITHOUT AF: hypercoagulable LMWH/OAC benefit uncertain with high bleeding risk (knowledge gap).',
+                          'Extracranial carotid/vertebral dissection: antithrombotic ≥3 mo (§5.7.1, COR 1 C-EO) — either aspirin/antiplatelet OR warfarin/OAC (2026 AIS §4.8.7 / 2021 §5.7.2, COR 2a B-R; CADISS/TREAT-CAD).',
+                          'Inherited thrombophilias (§5.8.1.1, COR 2a C-LD): cryptogenic stroke without VTE history + prothrombin G20210A, APC resistance (FVL), elevated FVIII, or PC/PS/AT deficiency → antiplatelet is reasonable (OAC only if unprovoked DVT/VTE; defer acute PC/PS/AT testing 4–6 wk, FVIII up to 6 mo).',
+                          'Vertebrobasilar dolichoectasia (§5.17.1, COR 2a C-LD): antiplatelet OR anticoagulant therapy reasonable.',
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -267,7 +348,7 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                         summary:
                             'Associated with excess thrombotic events compared with warfarin '
                             'in APS with thrombosis and triple-positive aPL (lupus anticoagulant, '
-                            'anticardiolipin, anti-β2 glycoprotein-I).',
+                            'anticardiolipin, anti-β2 glycoprotein-I; avoid DOACs in general for APS).',
                       ),
                       TreeBranchConnector(
                         label: 'ESUS or Noncardioembolic AIS / TIA',
@@ -443,9 +524,9 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
 
                 const GuidelineCitationsFooter(
                   citations: [
-                    '2026 AHA/ASA AIS Guideline: Prabhakaran S, et al. Stroke. 2026;57:e316–e436. DOI: 10.1161/STR.0000000000000513 (§4.9, Table 7).',
+                    '2026 AHA/ASA AIS Guideline: Prabhakaran S, et al. Stroke. 2026;57:e316–e436. DOI: 10.1161/STR.0000000000000513 (§3.3, §4.8.7, §4.8.11, §4.9, Table 7).',
                     '2022 AHA/ASA Spontaneous ICH Guideline: Greenberg SM, et al. Stroke. 2022;53:e282–e361. DOI: 10.1161/STR.0000000000000407 (§9.1.1, §9.1.3).',
-                    '2021 AHA/ASA Secondary Prevention Guideline: Kleindorfer DO, et al. Stroke. 2021;52:e364–e467. DOI: 10.1161/STR.0000000000000375 (§5.4, §5.8.2, §5.18–5.19).',
+                    '2021 AHA/ASA Secondary Prevention Guideline: Kleindorfer DO, et al. Stroke. 2021;52:e364–e467. DOI: 10.1161/STR.0000000000000375 (§3.1–3.13, §5.4–5.8, §5.11, §5.17–5.19).',
                     '2024 AHA/ASA Primary Prevention Guideline: Bushnell C, et al. Stroke. 2024;55:e344–e424. DOI: 10.1161/STR.0000000000000475 (§3, §6.3.2, §7.1).',
                   ],
                 ),
