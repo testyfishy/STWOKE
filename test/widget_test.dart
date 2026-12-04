@@ -361,7 +361,32 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('PedNIHSS'), findsWidgets);
-      expect(find.textContaining('Domínguez et al. (Stroke 2006)'), findsOneWidget);
+      expect(
+        find.textContaining('Domínguez et al., Mayo Clin Proc. 2006;81(4):476–480'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PMID: 16610567'), findsOneWidget);
+      expect(
+        find.textContaining('Prasad et al., Neurol India. 2012;60(1):40–44'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PMID: 22406778'), findsOneWidget);
+      expect(
+        find.textContaining('Wiśniewski et al., PLoS ONE. 2021;16(4):e0249211'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PMID: 33798218'), findsOneWidget);
+      expect(
+        find.textContaining('Kristensen et al., Sykepleien Forskning. 2020;15(82736):e-82736'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Hussein et al., J Neurol Sci. 2015;357:152–156'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PMID: 26210056'), findsOneWidget);
+      expect(find.textContaining('Domínguez et al. (Stroke 2006)'), findsNothing);
+      expect(find.textContaining('Montaner'), findsNothing);
       expect(find.textContaining('GNU General Public License v3.0'), findsOneWidget);
 
       // Scroll to Legal & Store Compliance section & verify offline viewers
@@ -568,7 +593,7 @@ void main() {
   );
 
   testWidgets(
-    'Spanish NIHSS & Offline TTS: EN default hides prompts, ES toggle reveals italicized prompts & speaks via bedsideTtsProvider, Spanish Bedside Stimuli renders cleanly with zero overflow at 1.3x text scale on 390x844',
+    'Multilingual NIHSS & Offline TTS (EN, ES, HI, PL, NO, AR): EN default hides prompts, language menu switches locales, RTL Arabic renders cleanly, and zero overflow at 1.3x text scale on 390x844',
     (tester) async {
       final tts = NoopBedsideTtsService();
       await _pumpApp(
@@ -587,114 +612,206 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // 1. Default mode is EN: no Spanish prompts or ES notice banner shown
-      expect(find.byKey(const Key('nihss_lang_en')), findsOneWidget);
-      expect(find.byKey(const Key('nihss_lang_es')), findsOneWidget);
-      expect(
-        find.textContaining('Español bedside command aid'),
-        findsNothing,
-      );
+      Future<void> selectNihssLang(String code) async {
+        await tester.tap(find.byKey(const Key('nihss_lang_selector')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('nihss_lang_$code')));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> selectStimuliLang(String code) async {
+        await tester.tap(find.byKey(const Key('stimuli_lang_selector')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(Key('stimuli_lang_$code')));
+        await tester.pumpAndSettle();
+      }
+
+      // 1. Default mode is EN: no non-English prompts or notice banner shown
+      expect(find.byKey(const Key('nihss_lang_selector')), findsOneWidget);
+      expect(find.textContaining('bedside command aid'), findsNothing);
       expect(find.text('¿En qué mes estamos?'), findsNothing);
       expect(find.text('Abra y cierre los ojos.'), findsNothing);
 
-      // 2. Toggle ES mode on
-      await tester.tap(find.byKey(const Key('nihss_lang_es')));
-      await tester.pumpAndSettle();
+      // 2. Switch to ES and verify banner + italicized prompt + ES TTS locale candidates
+      await selectNihssLang('es');
       expect(tester.takeException(), isNull);
       expect(
         find.textContaining(
-          'Español bedside command aid (offline on-device voice) — does not replace a qualified medical interpreter.',
+          'Español bedside command aid (offline on-device voice) — speaks commands only; does not replace a qualified medical interpreter.',
         ),
         findsOneWidget,
       );
 
-      // 3. Scroll to item 1c and verify italicized Spanish prompt + 1-tap speaker call
       final nihssScroll = find.byType(ListView).first;
+      final nihssScrollable = find.descendant(
+        of: nihssScroll,
+        matching: find.byType(Scrollable),
+      );
       await tester.scrollUntilVisible(
         find.text('Abra y cierre los ojos.'),
         200,
-        scrollable: find.descendant(
-          of: nihssScroll,
-          matching: find.byType(Scrollable),
-        ),
+        scrollable: nihssScrollable,
       );
       await tester.ensureVisible(find.text('Abra y cierre los ojos.'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      final promptText = tester.widget<Text>(find.text('Abra y cierre los ojos.'));
-      expect(promptText.style?.fontStyle, FontStyle.italic);
+      final esPromptText = tester.widget<Text>(find.text('Abra y cierre los ojos.'));
+      expect(esPromptText.style?.fontStyle, FontStyle.italic);
 
       await tester.tap(find.byTooltip('Speak: Abra y cierre los ojos.'));
       await tester.pumpAndSettle();
       expect(tts.spokenPhrases, contains('Abra y cierre los ojos.'));
+      expect(tts.spokenCalls.last.locales, const ['es-US', 'es-MX', 'es-ES', 'es']);
       expect(tester.takeException(), isNull);
 
-      // 4. Open Bedside Stimuli modal while ES is active -> Scene & Naming plates + Spanish Sentences & Words
+      // 3. Switch to HI (Hindi) and verify Devanagari prompt + hi-IN TTS locale candidates
+      await selectNihssLang('hi');
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('हिन्दी (Hindi) bedside command aid'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('अपनी आँखें खोलिए और बंद कीजिए।'),
+        -200,
+        scrollable: nihssScrollable,
+      );
+      await tester.ensureVisible(find.text('अपनी आँखें खोलिए और बंद कीजिए।'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Speak: अपनी आँखें खोलिए और बंद कीजिए।'));
+      await tester.pumpAndSettle();
+      expect(tts.spokenCalls.last.text, 'अपनी आँखें खोलिए और बंद कीजिए।');
+      expect(tts.spokenCalls.last.locales, const ['hi-IN', 'hi']);
+      expect(tester.takeException(), isNull);
+
+      // 4. Switch to AR (Arabic) and verify RTL rendering + ar-SA TTS locale + Stop button
+      await selectNihssLang('ar');
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('العربية (Arabic) bedside command aid'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('افتح عينيك وأغلقهما.'),
+        -200,
+        scrollable: nihssScrollable,
+      );
+      await tester.ensureVisible(find.text('افتح عينيك وأغلقهما.'));
+      await tester.pumpAndSettle();
+
+      final arPromptText = tester.widget<Text>(find.text('افتح عينيك وأغلقهما.'));
+      expect(arPromptText.textDirection, TextDirection.rtl);
+      expect(arPromptText.style?.fontStyle, FontStyle.italic);
+
+      await tester.tap(find.byTooltip('Speak: افتح عينيك وأغلقهما.'));
+      await tester.pumpAndSettle();
+      expect(tts.spokenCalls.last.text, 'افتح عينيك وأغلقهما.');
+      expect(tts.spokenCalls.last.locales, const ['ar-SA', 'ar-EG', 'ar-001', 'ar']);
+
+      final stopsBefore = tts.stopCount;
+      await tester.tap(find.byKey(const Key('nihss_tts_stop_button')));
+      await tester.pumpAndSettle();
+      expect(tts.stopCount, stopsBefore + 1);
+      expect(tester.takeException(), isNull);
+
+      // 5. Open Bedside Stimuli modal while AR is active -> Scene/Naming usable, Sentences/Words show factual Hussein 2015 note
       await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-
-      // Tab 0 (Scene) renders language-independent STWOKE plate in ES mode
       expect(
         find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
         findsOneWidget,
       );
-      expect(
-        find.textContaining('Domínguez et al. (Stroke 2006)'),
-        findsWidgets,
-      );
 
-      // Switch to Naming tab in ES mode
-      await tester.ensureVisible(find.text('Naming'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Naming'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-
-      // Switch to Sentences tab in ES mode
-      await tester.ensureVisible(find.text('Sentences'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Sentences'));
       await tester.pumpAndSettle();
-      expect(find.text('Usted sabe cómo.'), findsOneWidget);
+      expect(find.textContaining('Supplementary Material'), findsOneWidget);
+      expect(find.textContaining('Hussein et al.'), findsWidgets);
       expect(tester.takeException(), isNull);
 
-      // Switch to Words tab in ES mode and tap a dysarthria word speaker button
-      await tester.ensureVisible(find.text('Words'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Words'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('Supplementary Material'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      expect(find.text('MAMÁ'), findsOneWidget);
-      expect(find.text('TA-TE-TI'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Speak: MAMÁ'));
+      // 6. Switch inside modal to ES -> Spanish Words (verbatim Fig 1) & 1-tap TTS replay
+      await selectStimuliLang('es');
+      expect(find.text('Mamá'), findsOneWidget);
+      expect(find.text('Ta te ti'), findsOneWidget);
+      expect(find.text('TA-TE-TI'), findsNothing);
+      await tester.tap(find.byTooltip('Speak: Mamá'));
       await tester.pumpAndSettle();
-      expect(tts.spokenPhrases, contains('MAMÁ'));
+      expect(tts.spokenCalls.last.text, 'Mamá');
+      expect(tts.spokenCalls.last.locales, const ['es-US', 'es-MX', 'es-ES', 'es']);
+      expect(tester.takeException(), isNull);
 
-      // Toggle back to EN inside the modal and confirm March 2025 NINDS English Words returns
-      await tester.tap(find.byKey(const Key('stimuli_lang_en')));
+      await tester.tap(find.text('Sentences'));
       await tester.pumpAndSettle();
+      expect(find.text('Usted sabe cómo'), findsOneWidget);
+      expect(
+        find.textContaining('Domínguez et al., Mayo Clin Proc. 2006;81(4):476–480'),
+        findsOneWidget,
+      );
+
+      // 7. Switch inside modal to HI -> Verbatim Prasad 2012 Devanagari Sentences & Words
+      await selectStimuliLang('hi');
+      expect(find.text('तुम्हारा नाम क्या है ?'), findsOneWidget);
+      expect(find.textContaining('Prasad et al., Neurol India. 2012;60(1):40–44'), findsOneWidget);
+      await tester.tap(find.text('Words'));
+      await tester.pumpAndSettle();
+      expect(find.text('मामा'), findsOneWidget);
+      expect(find.text('पच्चिस – छब्बिस'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 8. Switch inside modal to PL -> Verbatim Wiśniewski 2021 Polish Words & Sentences
+      await selectStimuliLang('pl');
+      expect(find.text('MAMA'), findsOneWidget);
+      final plWordsScrollable = find.descendant(
+        of: find.byType(ListView).last,
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('PRZECIWDESZCZOWY'),
+        150,
+        scrollable: plWordsScrollable,
+      );
+      expect(find.text('PRZECIWDESZCZOWY'), findsOneWidget);
+      await tester.tap(find.text('Sentences'));
+      await tester.pumpAndSettle();
+      expect(find.text('WIESZ O TYM'), findsOneWidget);
+      expect(find.textContaining('Wiśniewski et al., PLoS ONE. 2021'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 9. Switch inside modal to NO -> Verbatim Kristensen 2020 Norwegian Sentences & Words
+      await selectStimuliLang('no');
+      expect(find.text('DU VET HVORDAN'), findsOneWidget);
+      expect(find.textContaining('Kristensen et al., Sykepleien Forskning. 2020'), findsOneWidget);
+      await tester.tap(find.text('Words'));
+      await tester.pumpAndSettle();
+      expect(find.text('MAMMA'), findsOneWidget);
+      final noWordsScrollable = find.descendant(
+        of: find.byType(ListView).last,
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('BASKETBALLSPILLER'),
+        150,
+        scrollable: noWordsScrollable,
+      );
+      expect(find.text('STIKKELSBÆR'), findsOneWidget);
+      expect(find.text('BASKETBALLSPILLER'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 10. Switch back to EN inside modal and confirm March 2025 NINDS English Words returns
+      await selectStimuliLang('en');
       expect(find.textContaining('CATERPILLAR'), findsOneWidget);
-      expect(find.text('MAMÁ'), findsNothing);
+      expect(find.text('STIKKELSBÆR'), findsNothing);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byTooltip('Close stimuli viewer'));
       await tester.pumpAndSettle();
 
-      // Confirm NIHSS tab synced back to EN (Spanish prompts hidden again)
-      expect(find.textContaining('Español bedside command aid'), findsNothing);
+      // Confirm NIHSS tab synced back to EN (non-English notice banner hidden)
+      expect(find.textContaining('bedside command aid'), findsNothing);
 
       // Verify Item 9 quick button opens Scene (tab 0) and Item 10 quick button opens Words (tab 3)
-      final nihssScrollable = find.descendant(
-        of: nihssScroll,
-        matching: find.byType(Scrollable),
-      );
       await tester.scrollUntilVisible(
         find.text('Open Language Plates'),
         250,

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stwoke/core/speech/bedside_tts_service.dart';
 import 'package:stwoke/domain/models/case_package.dart';
 import 'package:stwoke/domain/models/clinical_enums.dart';
 import 'package:stwoke/domain/models/nihss_models.dart';
@@ -790,6 +791,148 @@ void main() {
       expect(kNihssStwokeNamingAsset, 'assets/nihss/naming_stwoke.png');
       expect(kNihss2025SentencesAsset, 'assets/nihss/sentences_2025.png');
       expect(kNihss2025WordsAsset, 'assets/nihss/words_2025.png');
+    });
+
+    test('Encodes all 6 bedside languages with verbatim PDF-verified stimuli, RTL metadata, and items 1b-11 bedside prompts', () {
+      expect(
+        NihssBedsideLanguage.values,
+        const [
+          NihssBedsideLanguage.en,
+          NihssBedsideLanguage.es,
+          NihssBedsideLanguage.hi,
+          NihssBedsideLanguage.pl,
+          NihssBedsideLanguage.no,
+          NihssBedsideLanguage.ar,
+        ],
+      );
+
+      // Locale candidates & RTL flag
+      expect(NihssBedsideLanguage.en.ttsLocaleCandidates, ['en-US']);
+      expect(NihssBedsideLanguage.es.ttsLocaleCandidates, ['es-US', 'es-MX', 'es-ES', 'es']);
+      expect(NihssBedsideLanguage.hi.ttsLocaleCandidates, ['hi-IN', 'hi']);
+      expect(NihssBedsideLanguage.pl.ttsLocaleCandidates, ['pl-PL', 'pl']);
+      expect(NihssBedsideLanguage.no.ttsLocaleCandidates, ['nb-NO', 'no-NO', 'nb', 'no']);
+      expect(NihssBedsideLanguage.ar.ttsLocaleCandidates, ['ar-SA', 'ar-EG', 'ar-001', 'ar']);
+      expect(NihssBedsideLanguage.ar.isRtl, isTrue);
+      for (final lang in NihssBedsideLanguage.values.where((l) => l != NihssBedsideLanguage.ar)) {
+        expect(lang.isRtl, isFalse, reason: '${lang.code} should be LTR');
+      }
+
+      // Spanish verbatim Domínguez et al. (Mayo Clin Proc 2006)
+      expect(kNihssSpanishSentences, const [
+        'Usted sabe cómo',
+        'Con los pies sobre la tierra',
+        'Llegué del trabajo a mi casa',
+        'Cerca de la mesa en el comedor',
+        'Anoche lo escucharon hablar en la radio',
+      ]);
+      expect(kNihssSpanishWords, const [
+        'Mamá',
+        'Ta te ti',
+        'Mitad y mitad',
+        'Gracias',
+        'Árbol',
+        'Futbolista',
+      ]);
+      expect(NihssBedsideLanguage.es.readingSentences, kNihssSpanishSentences);
+      expect(NihssBedsideLanguage.es.dysarthriaWords, kNihssSpanishWords);
+
+      // Hindi verbatim Prasad et al. (Neurol India 2012)
+      expect(NihssBedsideLanguage.hi.readingSentences, const [
+        'तुम्हारा नाम क्या है ?',
+        'मुझे घर जाना है ।',
+        'उसने मुझे रात को देखा था ।',
+        'मेज पर किताब है ।',
+        'जमीन पर क्या रखा है ?',
+      ]);
+      expect(NihssBedsideLanguage.hi.dysarthriaWords, const [
+        'मामा',
+        'टमटम',
+        'पच्चिस – छब्बिस',
+        'नमस्कार',
+        'कब्बडी – कब्बडी',
+        'अस्पताल',
+      ]);
+
+      // Polish verbatim Wiśniewski et al. (PLoS ONE 2021)
+      expect(NihssBedsideLanguage.pl.readingSentences, const [
+        'WIESZ O TYM',
+        'ZIARNKO DO ZIARNKA',
+        'WRÓCIŁEM Z PRACY DO DOMU',
+        'OBOK STOŁU W JADALNI',
+        'SŁYSZELI JAK PRZEMAWIAŁ W RADIU ZESZŁEJ NOCY',
+      ]);
+      expect(NihssBedsideLanguage.pl.dysarthriaWords, const [
+        'MAMA',
+        'TIP-TOP',
+        'PÓŁ NA PÓŁ',
+        'DZIĘKUJĘ',
+        'KOPCIUSZEK',
+        'PRZECIWDESZCZOWY',
+      ]);
+
+      // Norwegian verbatim Kristensen et al. (Sykepleien Forskning 2020)
+      expect(NihssBedsideLanguage.no.readingSentences, const [
+        'DU VET HVORDAN',
+        'JORDNÆR',
+        'JEG KOM HJEM FRA JOBB',
+        'I NÆRHETEN AV BORDET I SPISESTUEN',
+        'DE HØRTE AT HAN SNAKKET PÅ RADIOEN I GÅR KVELD',
+      ]);
+      expect(NihssBedsideLanguage.no.dysarthriaWords, const [
+        'MAMMA',
+        'TIPP-TOPP',
+        'FEMTI-FEMTI',
+        'TUSEN TAKK',
+        'STIKKELSBÆR',
+        'BASKETBALLSPILLER',
+      ]);
+
+      // Arabic (Hussein et al. 2015): empty bundled lists + factual online-only supplementary note
+      expect(NihssBedsideLanguage.ar.readingSentences, isEmpty);
+      expect(NihssBedsideLanguage.ar.dysarthriaWords, isEmpty);
+      expect(NihssBedsideLanguage.ar.unavailableStimuliNote, contains('Hussein et al.'));
+      expect(NihssBedsideLanguage.ar.unavailableStimuliNote, contains('Supplementary Material'));
+
+      // Item 1a has no bedside prompts; items 1b-11 have prompts for all 5 non-English languages
+      final nonEnglish = NihssBedsideLanguage.values.where((l) => l != NihssBedsideLanguage.en);
+      final item1a = kNihssItems.firstWhere((e) => e.code == '1a');
+      for (final lang in nonEnglish) {
+        expect(item1a.promptsFor(lang), isEmpty, reason: '1a should have no prompts for ${lang.code}');
+      }
+      for (final item in kNihssItems.where((e) => e.code != '1a')) {
+        for (final lang in nonEnglish) {
+          expect(
+            item.promptsFor(lang),
+            isNotEmpty,
+            reason: 'Item ${item.code} missing bedside prompt for ${lang.code}',
+          );
+        }
+        // Backwards-compatible spanishPrompts getter matches ES prompts
+        expect(item.spanishPrompts, item.promptsFor(NihssBedsideLanguage.es));
+      }
+    });
+
+    test('NoopBedsideTtsService records both spokenPhrases and spokenCalls for speak and speakSpanish', () async {
+      final tts = NoopBedsideTtsService();
+      await tts.speakSpanish('Abra y cierre los ojos.');
+      await tts.speak('अपनी आँखें खोलिए और बंद कीजिए।', localeCandidates: NihssBedsideLanguage.hi.ttsLocaleCandidates);
+      await tts.speak('افتح عينيك وأغلقهما.', localeCandidates: NihssBedsideLanguage.ar.ttsLocaleCandidates);
+
+      expect(tts.spokenPhrases, const [
+        'Abra y cierre los ojos.',
+        'अपनी आँखें खोलिए और बंद कीजिए।',
+        'افتح عينيك وأغلقهما.',
+      ]);
+      expect(tts.spokenCalls.length, 3);
+      expect(tts.spokenCalls[0].locales, const ['es-US', 'es-MX', 'es-ES', 'es']);
+      expect(tts.spokenCalls[1].locales, const ['hi-IN', 'hi']);
+      expect(tts.spokenCalls[2].locales, const ['ar-SA', 'ar-EG', 'ar-001', 'ar']);
+
+      await tts.stop();
+      expect(tts.stopCount, 1);
+      await tts.dispose();
+      expect(tts.isDisposed, isTrue);
     });
   });
 }

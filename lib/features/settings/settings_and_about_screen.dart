@@ -574,7 +574,13 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                           citation:
                               'NINDS Know Stroke (March 2025, public domain) & PedNIHSS (Ichord et al. / TIPS).',
                           details:
-                              'Scale text, reading sentences, and dysarthria words: NINDS Know Stroke (March 2025, public domain) & PedNIHSS (Ichord et al. / TIPS); Spanish prompts/stimuli: Domínguez et al. (Stroke 2006) / Montaner & Álvarez-Sabín (2006). Scene and object-naming plates are original, non-validated line art created with AI assistance for STWOKE.',
+                              'English scale text, reading sentences, and dysarthria words: NINDS Know Stroke (March 2025, public domain) & PedNIHSS (Ichord et al. / TIPS).\n'
+                              '• Spanish (Item 9 sentences & Item 10 words): Domínguez et al., Mayo Clin Proc. 2006;81(4):476–480 (DOI: 10.4065/81.4.476 · PMID: 16610567).\n'
+                              '• Hindi (Item 9 sentences & Item 10 words): Prasad et al., Neurol India. 2012;60(1):40–44 (DOI: 10.4103/0028-3886.93587 · PMID: 22406778).\n'
+                              '• Polish (Item 9 sentences & Item 10 words): Wiśniewski et al., PLoS ONE. 2021;16(4):e0249211 (DOI: 10.1371/journal.pone.0249211 · PMID: 33798218 · CC BY).\n'
+                              '• Norwegian (Item 9 sentences, Item 10 words & item cues): Kristensen et al., Sykepleien Forskning. 2020;15(82736):e-82736 (DOI: 10.4220/Sykepleienf.2020.82736en).\n'
+                              '• Arabic (reference only; supplementary stimuli online-only, not bundled): Hussein et al., J Neurol Sci. 2015;357:152–156 (DOI: 10.1016/j.jns.2015.07.022 · PMID: 26210056).\n'
+                              'Non-English item command cues and offline on-device TTS are practical bedside aids and do not replace a qualified medical interpreter. Scene and object-naming plates are original, non-validated line art created with AI assistance for STWOKE.',
                           badgeIcon: Icons.checklist_rtl_outlined,
                           badgeColor: palette.pediatric,
                         ),
