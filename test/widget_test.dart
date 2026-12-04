@@ -9,6 +9,7 @@ import 'package:stwoke/core/legal/legal_documents.dart';
 import 'package:stwoke/core/media/local_plate_service.dart';
 import 'package:stwoke/core/privacy/privacy_settings.dart';
 import 'package:stwoke/core/speech/bedside_tts_service.dart';
+import 'package:stwoke/core/widgets/rapid_time_picker_sheet.dart';
 import 'package:stwoke/data/repositories/case_repository.dart';
 import 'package:stwoke/domain/models/nihss_models.dart';
 import 'package:stwoke/main.dart';
@@ -157,8 +158,33 @@ void main() {
       await tester.tap(find.text('New Stroke Code'));
       await tester.pumpAndSettle();
 
-      // 3. Opens directly onto NIHSS tab inside Case #1; verify 4-tab Bedside Stimuli viewer
+      // 3. Opens directly onto Clock tab (Tab 0) inside Case #1; verify zero-keyboard scrollable wheel picker
       expect(find.text('Case #1'), findsOneWidget);
+      expect(find.text('Last Known Well (LKW)'), findsOneWidget);
+      expect(find.text('First Known Sick'), findsOneWidget);
+      expect(find.text('Paged Time'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('clock_lkw_tap_area')));
+      await tester.pumpAndSettle();
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Custom'), findsOneWidget);
+      expect(find.text('2 Days Ago'), findsNothing);
+      await tester.tap(find.byKey(const Key('rapid_time_day_yesterday')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rapid_time_day_today')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rapid_time_save_button')));
+      await tester.pumpAndSettle();
+
+      // 4. Jump via 1-tap CTA to NIHSS & BATHE (Tab 1) and verify 4-tab Bedside Stimuli viewer
+      final continueToNihssBtn = find.byKey(
+        const Key('clock_continue_to_nihss_button'),
+      );
+      await tester.ensureVisible(continueToNihssBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(continueToNihssBtn);
+      await tester.pumpAndSettle();
       expect(find.text('Level of Consciousness (LOC)'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
@@ -228,24 +254,6 @@ void main() {
       expect(find.textContaining('NIH/NINDS Public Domain'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Close stimuli viewer'));
-      await tester.pumpAndSettle();
-
-      // 4. Switch to Clock & Metrics tab and verify zero-keyboard scrollable wheel picker
-      await tester.tap(find.text('Clock & Metrics'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Last Known Well (LKW)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Last Known Well (LKW)'), findsOneWidget);
-
-      await tester.tap(find.text('Last Known Well (LKW)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.text('Yesterday'), findsOneWidget);
-      await tester.tap(find.text('Yesterday'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Today'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Save '));
       await tester.pumpAndSettle();
 
       // 5. Switch to 2026 Decision Tree & verify Table 8 Tier 3 10-item short-circuit wall
@@ -608,7 +616,26 @@ void main() {
             .setMockMethodCallHandler(SystemChannels.platform, null);
       });
 
-      // NIHSS tab (PedNIHSS) + Bedside Stimuli sheet (all 4 tabs) at 1.3x
+      // Clock tab (Tab 0 default) at 1.3x — including Optional Code Milestones expanded
+      expect(find.text('Last Known Well (LKW)'), findsOneWidget);
+      final clockScroll = find.descendant(
+        of: find.byKey(const Key('clock_tab_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('clock_optional_milestones_tile')),
+        200,
+        scrollable: clockScroll,
+      );
+      await tester.tap(find.byKey(const Key('clock_optional_milestones_tile')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Switch to NIHSS tab (Tab 1) + Bedside Stimuli sheet (all 4 tabs) at 1.3x
+      await tester.tap(find.text('NIHSS'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
       await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
       await tester.pumpAndSettle();
       final sceneImg13x = tester.widget<Image>(
@@ -671,9 +698,17 @@ void main() {
       await tester.tap(find.byTooltip('Close stimuli viewer'));
       await tester.pumpAndSettle();
 
-      // Clock & Metrics tab at 1.3x
-      await tester.tap(find.text('Clock & Metrics'));
-      await tester.pumpAndSettle();
+      // Scroll to bottom BATHE card inside NIHSS at 1.3x scale
+      final pedsNihssScroll = find.descendant(
+        of: find.byKey(const Key('nihss_items_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('nihss_bathe_card')),
+        350,
+        scrollable: pedsNihssScroll,
+      );
+      expect(find.byKey(const Key('nihss_bathe_card')), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // 2026 Tree tab (Pediatric) at 1.3x
@@ -717,6 +752,8 @@ void main() {
 
       await tester.tap(find.text('New Stroke Code'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('NIHSS'));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
       Future<void> selectNihssLang(String code) async {
@@ -749,7 +786,7 @@ void main() {
         findsOneWidget,
       );
 
-      final nihssScroll = find.byType(ListView).first;
+      final nihssScroll = find.byKey(const Key('nihss_items_list'));
       final nihssScrollable = find.descendant(
         of: nihssScroll,
         matching: find.byType(Scrollable),
@@ -1201,10 +1238,12 @@ void main() {
       expect(fakePlates.openedUrls.last, kNihssOfficialNinds2025Url);
       expect(tester.takeException(), isNull);
 
-      // Navigate back to Home -> open Stroke Code -> open Bedside Stimuli sheet
+      // Navigate back to Home -> open Stroke Code -> switch to NIHSS -> open Bedside Stimuli sheet
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('NIHSS'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
       await tester.pumpAndSettle();
@@ -1303,6 +1342,351 @@ void main() {
         containsAll([customSceneFile.path, customNamingFile.path]),
       );
       expect(find.text('Default unvalidated placeholder'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Bedside UX Redesign: Clock-first tab order, uncluttered Clock layout, NIHSS + Table 4 BATHE 2-way sync, Home card timestamp & scrub, zero TextFields, and zero overflow at 1.3x on 390x844',
+    (tester) async {
+      await _pumpApp(
+        tester,
+        size: const Size(390, 844),
+        initialSettings: const PrivacySettings(
+          hcpAttested: true,
+          acceptedTosVersion: kCurrentTosVersion,
+          highContrastMode: true,
+          textScaleFactor: 1.3,
+          use24HourClock: false,
+        ),
+      );
+
+      // Zero free-text inputs anywhere on Home
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+
+      // 1. Start New Stroke Code -> lands directly on Tab 0: Clock
+      await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Verify clean navigation bar labels in exact Clock -> NIHSS -> 2026 Tree order
+      final navBar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+      expect(navBar.selectedIndex, 0);
+      expect(
+        navBar.destinations
+            .map((d) => (d as NavigationDestination).label)
+            .toList(),
+        ['Clock', 'NIHSS', '2026 Tree'],
+      );
+
+      // Verify clean Clock tab hierarchy with zero developer jargon
+      expect(find.text('Last Known Well (LKW)'), findsOneWidget);
+      expect(find.text('Tap to set LKW time'), findsOneWidget);
+      expect(find.text('Wake-Up / Unknown Onset'), findsOneWidget);
+      expect(find.text('First Known Sick'), findsOneWidget);
+      expect(find.text('Paged Time'), findsOneWidget);
+      expect(find.textContaining('Scrollable Wheel'), findsNothing);
+      expect(find.textContaining('Categorical Window Override'), findsNothing);
+
+      // Optional Code Milestones is collapsed by default (Bedside Arrival hidden until expanded)
+      final clockScroll = find.descendant(
+        of: find.byKey(const Key('clock_tab_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Optional Code Milestones'),
+        220,
+        scrollable: clockScroll,
+      );
+      expect(find.text('Manual Time Window'), findsOneWidget);
+      expect(find.text('Optional Code Milestones'), findsOneWidget);
+      expect(find.text('Bedside Arrival'), findsNothing);
+
+      // Expand Optional Code Milestones -> shows milestone rows & elapsed pills cleanly
+      final milestonesTile = find.byKey(
+        const Key('clock_optional_milestones_tile'),
+      );
+      await tester.ensureVisible(milestonesTile);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Optional Code Milestones'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Bedside Arrival'),
+        180,
+        scrollable: clockScroll,
+      );
+      expect(find.text('Bedside Arrival'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Set LKW to Now -> jumps to < 4.5 h window, then use 1-tap CTA to jump to Tab 1 (NIHSS)
+      final lkwNowBtn = find.byKey(const Key('clock_lkw_now_button'));
+      await tester.scrollUntilVisible(
+        lkwNowBtn,
+        -250,
+        scrollable: clockScroll,
+      );
+      await tester.ensureVisible(lkwNowBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(lkwNowBtn);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('< 4.5 h'), findsWidgets);
+
+      final toNihssBtn = find.byKey(
+        const Key('clock_continue_to_nihss_button'),
+      );
+      await tester.scrollUntilVisible(
+        toNihssBtn,
+        200,
+        scrollable: clockScroll,
+      );
+      await tester.ensureVisible(toNihssBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(toNihssBtn);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
+      expect(tester.takeException(), isNull);
+
+      // 2. Scroll to bottom of NIHSS -> verify 2026 AHA Table 4 BATHE card & 2-way sync
+      final nihssScroll = find.descendant(
+        of: find.byKey(const Key('nihss_items_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('nihss_bathe_card')),
+        350,
+        scrollable: nihssScroll,
+      );
+      expect(
+        find.text('Disabling Symptom Assessment (2026 AHA Table 4 BATHE)'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Bathing/dressing · Ambulating · Toileting · Hygiene · Eating'),
+        findsOneWidget,
+      );
+
+      // Tap YES — Disabling & select Aphasia landmark, then jump via bottom CTA to Tab 2 (2026 Tree)
+      final batheYesBtn = find.byKey(const Key('nihss_bathe_yes_button'));
+      await tester.scrollUntilVisible(
+        batheYesBtn,
+        200,
+        scrollable: nihssScroll,
+      );
+      await tester.ensureVisible(batheYesBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(batheYesBtn);
+      await tester.pumpAndSettle();
+
+      final nihssAphasiaChip = find.descendant(
+        of: find.byKey(const Key('nihss_bathe_card')),
+        matching: find.text('Aphasia'),
+      );
+      await tester.scrollUntilVisible(
+        nihssAphasiaChip,
+        200,
+        scrollable: nihssScroll,
+      );
+      await tester.ensureVisible(nihssAphasiaChip);
+      await tester.pumpAndSettle();
+      await tester.tap(nihssAphasiaChip);
+      await tester.pumpAndSettle();
+
+      final toTreeBtn = find.byKey(const Key('nihss_continue_to_tree_button'));
+      await tester.scrollUntilVisible(
+        toTreeBtn,
+        220,
+        scrollable: nihssScroll,
+      );
+      await tester.ensureVisible(toTreeBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(toTreeBtn);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        2,
+      );
+      expect(tester.takeException(), isNull);
+
+      // Verify 2-way sync: DecisionTreeTab reflects Disabling = YES and Aphasia selected
+      final treeScroll = find.descendant(
+        of: find.byKey(const Key('decision_tree_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('Is the Deficit Clearly Disabling?'),
+        220,
+        scrollable: treeScroll,
+      );
+      await tester.scrollUntilVisible(
+        find.descendant(
+          of: find.byKey(const Key('decision_tree_list')),
+          matching: find.text('Aphasia'),
+        ),
+        200,
+        scrollable: treeScroll,
+      );
+      final aphasiaChip = tester.widget<FilterChip>(
+        find.ancestor(
+          of: find.descendant(
+            of: find.byKey(const Key('decision_tree_list')),
+            matching: find.text('Aphasia'),
+          ),
+          matching: find.byType(FilterChip),
+        ),
+      );
+      expect(aphasiaChip.selected, isTrue);
+
+      // Zero free-text TextFields anywhere inside Case Workspace
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+
+      // 3. Return to Home -> verify memory-friendly Case #1 · Today <time> header & NO < 4.5 h tag clutter
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Case #1 · Today '), findsOneWidget);
+      expect(find.text('< 4.5 h'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // Re-open Case #1 -> De-Identify Now (Scrub Exact Clock Times) -> Home shows Case #1 · Times Scrubbed
+      await tester.tap(find.textContaining('Case #1 · Today '));
+      await tester.pumpAndSettle();
+      final clockScroll2 = find.descendant(
+        of: find.byKey(const Key('clock_tab_list')),
+        matching: find.byType(Scrollable),
+      );
+      final deidentifyBtn = find.byKey(const Key('clock_deidentify_button'));
+      await tester.scrollUntilVisible(
+        deidentifyBtn,
+        250,
+        scrollable: clockScroll2,
+      );
+      await tester.ensureVisible(deidentifyBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(deidentifyBtn);
+      await tester.pumpAndSettle();
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Case #1 · Times Scrubbed'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'RapidTimePickerSheet: blocks saving future timestamps with inline warning + Set to Now recovery, and supports Custom calendar date at 1.3x scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fixedNow = DateTime(2026, 12, 4, 14, 30);
+      DateTime? savedResult;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.3),
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: FilledButton(
+                  onPressed: () async {
+                    savedResult = await RapidTimePickerSheet.show(
+                      ctx,
+                      title: 'Last Known Well (LKW)',
+                      initialDateTime: DateTime(2026, 12, 4, 16, 45),
+                      use24HourClock: false,
+                      nowProvider: () => fixedNow,
+                    );
+                  },
+                  child: const Text('Open Picker'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Picker'));
+      await tester.pumpAndSettle();
+
+      // Header, Today/Yesterday/Custom segments (no 2 Days Ago), and future-time block
+      expect(find.text('Set Time'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Yesterday'), findsOneWidget);
+      expect(find.text('Custom'), findsOneWidget);
+      expect(find.text('2 Days Ago'), findsNothing);
+
+      expect(find.byKey(const Key('rapid_time_future_warning')), findsOneWidget);
+      expect(find.text('Time cannot be in the future'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('rapid_time_save_button')))
+            .onPressed,
+        isNull,
+      );
+      expect(tester.takeException(), isNull);
+
+      // Tapping Yesterday makes 4:45 PM valid (in the past) and enables Save
+      await tester.tap(find.byKey(const Key('rapid_time_day_yesterday')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rapid_time_future_warning')), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('rapid_time_save_button')))
+            .onPressed,
+        isNotNull,
+      );
+
+      // Back to Today -> future warning reappears; 1-tap Set to Now resolves it & enables Save
+      await tester.tap(find.byKey(const Key('rapid_time_day_today')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rapid_time_future_warning')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('rapid_time_set_to_now_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rapid_time_future_warning')), findsNothing);
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const Key('rapid_time_save_button')))
+            .onPressed,
+        isNotNull,
+      );
+
+      // Tapping Custom opens Flutter's date picker; selecting Dec 1 updates the chip to "Dec 1"
+      await tester.tap(find.byKey(const Key('rapid_time_day_custom')));
+      await tester.pumpAndSettle();
+      expect(find.text('Select date (up to 30 days ago)'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.text('1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.text('OK'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Dec 1'), findsOneWidget);
+
+      // Save custom date + time
+      await tester.tap(find.byKey(const Key('rapid_time_save_button')));
+      await tester.pumpAndSettle();
+      expect(savedResult, DateTime(2026, 12, 1, 14, 30));
       expect(tester.takeException(), isNull);
     },
   );

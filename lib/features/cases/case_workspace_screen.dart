@@ -9,7 +9,7 @@ import '../metrics/metrics_tab.dart';
 import '../nihss/nihss_tab.dart';
 
 /// Focused 3-tab bedside workspace inside a single zero-PHI Case Package:
-/// Tab 0: NIHSS (default entry) | Tab 1: Clock & Metrics | Tab 2: 2026 AHA Decision Tree
+/// Tab 0: Clock (default entry) | Tab 1: NIHSS & BATHE | Tab 2: 2026 AHA Decision Tree
 class CaseWorkspaceScreen extends ConsumerStatefulWidget {
   const CaseWorkspaceScreen({super.key, required this.caseId});
 
@@ -156,8 +156,14 @@ class _CaseWorkspaceScreenState extends ConsumerState<CaseWorkspaceScreen> {
       body: IndexedStack(
         index: _tabIndex,
         children: [
-          NihssTab(casePackage: pkg),
-          MetricsTab(casePackage: pkg),
+          MetricsTab(
+            casePackage: pkg,
+            onContinueToNihss: () => setState(() => _tabIndex = 1),
+          ),
+          NihssTab(
+            casePackage: pkg,
+            onContinueToTree: () => setState(() => _tabIndex = 2),
+          ),
           DecisionTreeTab(casePackage: pkg),
         ],
       ),
@@ -166,14 +172,14 @@ class _CaseWorkspaceScreenState extends ConsumerState<CaseWorkspaceScreen> {
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
         destinations: const [
           NavigationDestination(
+            icon: Icon(Icons.schedule_outlined),
+            selectedIcon: Icon(Icons.schedule),
+            label: 'Clock',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.fact_check_outlined),
             selectedIcon: Icon(Icons.fact_check),
             label: 'NIHSS',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.schedule_outlined),
-            selectedIcon: Icon(Icons.schedule),
-            label: 'Clock & Metrics',
           ),
           NavigationDestination(
             icon: Icon(Icons.account_tree_outlined),

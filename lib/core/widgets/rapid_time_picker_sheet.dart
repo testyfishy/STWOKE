@@ -3,25 +3,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
 
+enum _DayChoice { today, yesterday, custom }
+
 /// Zero-keyboard, to-the-minute scrollable hour & minute wheel picker with
-/// 1-tap Today / Yesterday / 2 Days Ago toggle (year auto-populated implicitly).
+/// Today / Yesterday / Custom date selection and a hard no-future guardrail.
 class RapidTimePickerSheet extends StatefulWidget {
   const RapidTimePickerSheet({
     super.key,
     required this.title,
     this.initialDateTime,
     required this.use24HourClock,
+    this.nowProvider,
   });
 
   final String title;
   final DateTime? initialDateTime;
   final bool use24HourClock;
 
+  /// Optional clock source for deterministic testing of future-time blocking.
+  final DateTime Function()? nowProvider;
+
   static Future<DateTime?> show(
     BuildContext context, {
     required String title,
     DateTime? initialDateTime,
     required bool use24HourClock,
+    DateTime Function()? nowProvider,
   }) {
     final palette = ClinicalPalette.of(context);
     return showModalBottomSheet<DateTime>(
@@ -39,6 +46,7 @@ class RapidTimePickerSheet extends StatefulWidget {
         title: title,
         initialDateTime: initialDateTime,
         use24HourClock: use24HourClock,
+        nowProvider: nowProvider,
       ),
     );
   }
@@ -48,8 +56,7 @@ class RapidTimePickerSheet extends StatefulWidget {
 }
 
 class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
-  /// 0 = Today, 1 = Yesterday, 2 = 2 Days Ago
-  late int _dayOffset;
+  late DateTime _selectedDate;
   late int _hour24;
   late int _minute;
   late bool _isPm;
@@ -58,16 +65,28 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
   late FixedExtentScrollController _minuteController;
   FixedExtentScrollController? _amPmController;
 
+  DateTime _now() => (widget.nowProvider ?? DateTime.now)();
+
+  DateTime _dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+
+  DateTime _minuteFloor(DateTime dt) =>
+      DateTime(dt.year, dt.month, dt.day, dt.hour, dt.minute);
+
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = _now();
+    final today = _dateOnly(now);
+    final earliest = today.subtract(const Duration(days: 30));
     final initial = widget.initialDateTime ?? now;
 
-    final todayDate = DateTime(now.year, now.month, now.day);
-    final initDate = DateTime(initial.year, initial.month, initial.day);
-    final diffDays = todayDate.difference(initDate).inDays;
-    _dayOffset = diffDays.clamp(0, 2);
+    var initDate = _dateOnly(initial);
+    if (initDate.isBefore(earliest)) {
+      initDate = earliest;
+    } else if (initDate.isAfter(today)) {
+      initDate = today;
+    }
+    _selectedDate = initDate;
 
     _hour24 = initial.hour;
     _minute = initial.minute;
@@ -92,15 +111,63 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
   }
 
   DateTime _buildSelectedDateTime() {
-    final now = DateTime.now();
-    final baseDay = DateTime(now.year, now.month, now.day).subtract(Duration(days: _dayOffset));
-    return DateTime(baseDay.year, baseDay.month, baseDay.day, _hour24, _minute);
+    return DateTime(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _hour24,
+      _minute,
+    );
+  }
+
+  bool _isInFuture(DateTime candidate, DateTime now) {
+    return candidate.isAfter(_minuteFloor(now));
+  }
+
+  _DayChoice _currentDayChoice(DateTime now) {
+    final today = _dateOnly(now);
+    final diffDays = today.difference(_selectedDate).inDays;
+    if (diffDays == 0) return _DayChoice.today;
+    if (diffDays == 1) return _DayChoice.yesterday;
+    return _DayChoice.custom;
+  }
+
+  void _selectToday() {
+    final today = _dateOnly(_now());
+    setState(() => _selectedDate = today);
+  }
+
+  void _selectYesterday() {
+    final yesterday = _dateOnly(_now()).subtract(const Duration(days: 1));
+    setState(() => _selectedDate = yesterday);
+  }
+
+  Future<void> _pickCustomDate() async {
+    final now = _now();
+    final today = _dateOnly(now);
+    final firstDate = today.subtract(const Duration(days: 30));
+    final initialDate = _selectedDate.isBefore(firstDate)
+        ? firstDate
+        : (_selectedDate.isAfter(today) ? today : _selectedDate);
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: today,
+      helpText: 'Select date (up to 30 days ago)',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDate = _dateOnly(picked);
+      });
+    }
   }
 
   void _jumpToNow() {
-    final now = DateTime.now();
+    final now = _now();
     setState(() {
-      _dayOffset = 0;
+      _selectedDate = _dateOnly(now);
       _hour24 = now.hour;
       _minute = now.minute;
       _isPm = _hour24 >= 12;
@@ -114,6 +181,16 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
     _minuteController.jumpToItem(_minute);
   }
 
+  void _handleSave() {
+    final now = _now();
+    final candidate = _buildSelectedDateTime();
+    if (_isInFuture(candidate, now)) {
+      setState(() {});
+      return;
+    }
+    Navigator.pop(context, candidate);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -123,17 +200,28 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
     final wheelHeight = (itemExtent * 4.3).clamp(188.0, 240.0);
     final amPmWidth = (80.0 * textScale.clamp(1.0, 1.25)).roundToDouble();
 
+    final now = _now();
     final preview = _buildSelectedDateTime();
-    final dayLabel = switch (_dayOffset) {
-      0 => 'Today',
-      1 => 'Yesterday',
-      _ => DateFormat('EEE, MMM d').format(preview),
+    final isFuture = _isInFuture(preview, now);
+    final dayChoice = _currentDayChoice(now);
+
+    final dayLabel = switch (dayChoice) {
+      _DayChoice.today => 'Today',
+      _DayChoice.yesterday => 'Yesterday',
+      _DayChoice.custom => DateFormat('EEE, MMM d').format(preview),
     };
+    final customChipLabel = dayChoice == _DayChoice.custom
+        ? DateFormat('MMM d').format(_selectedDate)
+        : 'Custom';
+
     final timeStr = widget.use24HourClock
         ? DateFormat('HH:mm').format(preview)
         : DateFormat('h:mm a').format(preview);
 
     final hourCount = widget.use24HourClock ? 24 : 12;
+    final activeAccent = isFuture ? palette.critical : palette.accent;
+    final activeSurface =
+        isFuture ? palette.criticalSurface : palette.accentSurface;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -161,9 +249,17 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
+                        'Set Time',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: palette.mutedText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
                         widget.title,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           color: palette.onSurface,
                         ),
                       ),
@@ -171,7 +267,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                       Text(
                         '$dayLabel · $timeStr',
                         style: theme.textTheme.titleLarge?.copyWith(
-                          color: palette.accent,
+                          color: activeAccent,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -180,6 +276,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
+                  key: const Key('rapid_time_now_button'),
                   onPressed: _jumpToNow,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: palette.accent,
@@ -191,39 +288,102 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                padding: WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            // Clean 3-segment date selector: Today | Yesterday | Custom (calendar)
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: palette.cardSurface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: palette.isHighContrast
+                      ? palette.strongBorder
+                      : palette.border,
+                  width: palette.borderWidth,
                 ),
               ),
-              segments: const [
-                ButtonSegment(
-                  value: 0,
-                  label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Today', maxLines: 1),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _DaySegmentButton(
+                      key: const Key('rapid_time_day_today'),
+                      label: 'Today',
+                      selected: dayChoice == _DayChoice.today,
+                      onTap: _selectToday,
+                    ),
                   ),
-                ),
-                ButtonSegment(
-                  value: 1,
-                  label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('Yesterday', maxLines: 1),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: _DaySegmentButton(
+                      key: const Key('rapid_time_day_yesterday'),
+                      label: 'Yesterday',
+                      selected: dayChoice == _DayChoice.yesterday,
+                      onTap: _selectYesterday,
+                    ),
                   ),
-                ),
-                ButtonSegment(
-                  value: 2,
-                  label: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text('2 Days Ago', maxLines: 1),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: _DaySegmentButton(
+                      key: const Key('rapid_time_day_custom'),
+                      label: customChipLabel,
+                      icon: Icons.calendar_today_outlined,
+                      selected: dayChoice == _DayChoice.custom,
+                      onTap: _pickCustomDate,
+                    ),
                   ),
-                ),
-              ],
-              selected: {_dayOffset},
-              onSelectionChanged: (s) => setState(() => _dayOffset = s.first),
+                ],
+              ),
             ),
+            if (isFuture) ...[
+              const SizedBox(height: 10),
+              Container(
+                key: const Key('rapid_time_future_warning'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.criticalSurface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: palette.critical,
+                    width: palette.borderWidth,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: palette.critical,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Time cannot be in the future',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.critical,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton(
+                      key: const Key('rapid_time_set_to_now_button'),
+                      onPressed: _jumpToNow,
+                      style: TextButton.styleFrom(
+                        foregroundColor: palette.critical,
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text(
+                        'Set to Now',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             // Tactile Scrollable Hour & Minute Wheel with center highlight band
             SizedBox(
@@ -235,12 +395,14 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                     child: Container(
                       height: itemExtent + 4,
                       decoration: BoxDecoration(
-                        color: palette.accentSurface,
+                        color: activeSurface,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: palette.isHighContrast
-                              ? palette.strongBorder
-                              : palette.accent.withValues(alpha: 0.45),
+                              ? (isFuture
+                                  ? palette.critical
+                                  : palette.strongBorder)
+                              : activeAccent.withValues(alpha: 0.45),
                           width: palette.borderWidth,
                         ),
                       ),
@@ -250,13 +412,15 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                     children: [
                       Expanded(
                         child: ListWheelScrollView.useDelegate(
+                          key: const Key('rapid_time_hour_wheel'),
                           controller: _hourController,
                           itemExtent: itemExtent,
                           perspective: 0.003,
                           diameterRatio: 1.5,
                           physics: const FixedExtentScrollPhysics(),
                           onSelectedItemChanged: (rawIndex) {
-                            final idx = ((rawIndex % hourCount) + hourCount) % hourCount;
+                            final idx =
+                                ((rawIndex % hourCount) + hourCount) % hourCount;
                             setState(() {
                               if (widget.use24HourClock) {
                                 _hour24 = idx;
@@ -278,11 +442,14 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                                   fit: BoxFit.scaleDown,
                                   child: Text(
                                     display,
-                                    style: theme.textTheme.headlineSmall?.copyWith(
+                                    style:
+                                        theme.textTheme.headlineSmall?.copyWith(
                                       height: 1.1,
-                                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w500,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w900
+                                          : FontWeight.w500,
                                       color: isSelected
-                                          ? palette.accent
+                                          ? activeAccent
                                           : palette.mutedText,
                                     ),
                                   ),
@@ -296,11 +463,12 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                         ':',
                         style: theme.textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: palette.accent,
+                          color: activeAccent,
                         ),
                       ),
                       Expanded(
                         child: ListWheelScrollView.useDelegate(
+                          key: const Key('rapid_time_minute_wheel'),
                           controller: _minuteController,
                           itemExtent: itemExtent,
                           perspective: 0.003,
@@ -318,11 +486,14 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                                   fit: BoxFit.scaleDown,
                                   child: Text(
                                     m.toString().padLeft(2, '0'),
-                                    style: theme.textTheme.headlineSmall?.copyWith(
+                                    style:
+                                        theme.textTheme.headlineSmall?.copyWith(
                                       height: 1.1,
-                                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w500,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w900
+                                          : FontWeight.w500,
                                       color: isSelected
-                                          ? palette.accent
+                                          ? activeAccent
                                           : palette.mutedText,
                                     ),
                                   ),
@@ -336,6 +507,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                         SizedBox(
                           width: amPmWidth,
                           child: ListWheelScrollView(
+                            key: const Key('rapid_time_ampm_wheel'),
                             controller: _amPmController,
                             itemExtent: itemExtent,
                             perspective: 0.003,
@@ -356,9 +528,11 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                                     'AM',
                                     style: theme.textTheme.titleLarge?.copyWith(
                                       height: 1.1,
-                                      fontWeight: !_isPm ? FontWeight.w900 : FontWeight.w500,
+                                      fontWeight: !_isPm
+                                          ? FontWeight.w900
+                                          : FontWeight.w500,
                                       color: !_isPm
-                                          ? palette.accent
+                                          ? activeAccent
                                           : palette.mutedText,
                                     ),
                                   ),
@@ -371,9 +545,11 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                                     'PM',
                                     style: theme.textTheme.titleLarge?.copyWith(
                                       height: 1.1,
-                                      fontWeight: _isPm ? FontWeight.w900 : FontWeight.w500,
+                                      fontWeight: _isPm
+                                          ? FontWeight.w900
+                                          : FontWeight.w500,
                                       color: _isPm
-                                          ? palette.accent
+                                          ? activeAccent
                                           : palette.mutedText,
                                     ),
                                   ),
@@ -394,7 +570,10 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 8,
+                      ),
                     ),
                     child: const FittedBox(
                       fit: BoxFit.scaleDown,
@@ -406,10 +585,17 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                 Expanded(
                   flex: 2,
                   child: FilledButton.icon(
-                    onPressed: () => Navigator.pop(context, _buildSelectedDateTime()),
+                    key: const Key('rapid_time_save_button'),
+                    onPressed: isFuture ? null : _handleSave,
                     style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-                      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 10,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     icon: const Icon(Icons.check),
                     label: FittedBox(
@@ -421,6 +607,74 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DaySegmentButton extends StatelessWidget {
+  const _DaySegmentButton({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    return Material(
+      color: selected ? palette.accentSurface : Colors.transparent,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            border: selected
+                ? Border.all(
+                    color: palette.isHighContrast
+                        ? palette.accent
+                        : palette.accent.withValues(alpha: 0.55),
+                    width: palette.borderWidth,
+                  )
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: selected ? palette.accent : palette.mutedText,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected ? palette.accent : palette.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

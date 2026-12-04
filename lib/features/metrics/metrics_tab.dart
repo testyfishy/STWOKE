@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../core/widgets/rapid_time_picker_sheet.dart';
@@ -12,9 +12,14 @@ import '../../domain/models/clinical_enums.dart';
 import '../../state/app_providers.dart';
 
 class MetricsTab extends ConsumerStatefulWidget {
-  const MetricsTab({super.key, required this.casePackage});
+  const MetricsTab({
+    super.key,
+    required this.casePackage,
+    this.onContinueToNihss,
+  });
 
   final CasePackage casePackage;
+  final VoidCallback? onContinueToNihss;
 
   @override
   ConsumerState<MetricsTab> createState() => _MetricsTabState();
@@ -60,8 +65,8 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
     }
   }
 
-  String _formatDateTime(DateTime? dt, bool use24h) {
-    if (dt == null) return 'Tap to set';
+  String _formatDateTime(DateTime? dt, bool use24h, {String emptyLabel = 'Tap to set'}) {
+    if (dt == null) return emptyLabel;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(dt.year, dt.month, dt.day);
@@ -71,7 +76,8 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
       1 => 'Yesterday',
       _ => DateFormat('MMM d').format(dt),
     };
-    final clock = use24h ? DateFormat('HH:mm').format(dt) : DateFormat('h:mm a').format(dt);
+    final clock =
+        use24h ? DateFormat('HH:mm').format(dt) : DateFormat('h:mm a').format(dt);
     return '$dayPrefix · $clock';
   }
 
@@ -90,60 +96,151 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
     final m = pkg.metrics;
     final use24h = ref.watch(privacySettingsProvider).use24HourClock;
     final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
     final effectiveWindow = m.effectiveWindow();
     final elapsedLkw = m.elapsedSinceLkwMinutes();
 
+    final isAcuteWindow = effectiveWindow == LkwWindowCategory.under4_5h;
+    final windowBadgeColor = effectiveWindow == null
+        ? palette.mutedText
+        : (isAcuteWindow ? palette.clear : palette.caution);
+    final windowBadgeSurface = effectiveWindow == null
+        ? palette.surface
+        : (isAcuteWindow ? palette.clearSurface : palette.cautionSurface);
+
+    final lkwPrimaryValue = m.isTimeScrubbed
+        ? (elapsedLkw != null
+            ? 'Times Scrubbed (${_formatDurationMinutes(elapsedLkw)})'
+            : 'Times Scrubbed')
+        : (m.lkwUnknownWakeUp
+            ? 'Wake-Up / Unknown Onset'
+            : _formatDateTime(
+                m.lkwTime,
+                use24h,
+                emptyLabel: 'Tap to set LKW time',
+              ));
+
+    final hasLkwSet =
+        m.lkwTime != null || m.lkwUnknownWakeUp || m.isTimeScrubbed;
+
+    final elapsedBadgeText = () {
+      if (effectiveWindow == null) return null;
+      if (elapsedLkw != null &&
+          elapsedLkw >= 0 &&
+          effectiveWindow != LkwWindowCategory.wakeUpUnknown) {
+        return '${_formatDurationMinutes(elapsedLkw)} · ${effectiveWindow.shortLabel}';
+      }
+      return effectiveWindow.shortLabel;
+    }();
+
+    final loggedMilestonesCount = [
+      m.bedsideArrivalTime != null || m.scrubbedPagedToBedsideMinutes != null,
+      m.ctTime != null || m.scrubbedPagedToCtMinutes != null,
+      m.ivtBolusTime != null || m.scrubbedPagedToIvtMinutes != null,
+      m.groinPunctureTime != null || m.scrubbedPagedToGroinMinutes != null,
+    ].where((v) => v).length;
+
     return ListView(
+      key: const Key('clock_tab_list'),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
       children: [
-        // Derived Window & Key Stroke Metrics Summary Card
+        // 1. Hero Last Known Well (LKW) Card — Front & Center
         Card(
-          color: palette.accentSurface,
+          color: palette.cardSurface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
               color: palette.isHighContrast
                   ? palette.strongBorder
-                  : palette.accent.withValues(alpha: 0.45),
-              width: palette.borderWidth,
+                  : palette.accent.withValues(alpha: 0.55),
+              width: palette.isHighContrast ? 2.0 : 1.4,
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Icon(Icons.timer_outlined, color: palette.accent, size: 20),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Wrap(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                key: const Key('clock_lkw_tap_area'),
+                onTap: m.isTimeScrubbed
+                    ? null
+                    : () => _pickTime(
+                          title: 'Last Known Well (LKW)',
+                          current: m.lkwTime,
+                          onPicked: (dt) => _updateMetrics(
+                            m.copyWith(
+                              lkwTime: dt,
+                              lkwUnknownWakeUp: false,
+                              clearManualWindowOverride: true,
+                            ),
+                          ),
+                        ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
                         spacing: 8,
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(
-                            effectiveWindow?.fullLabel ?? 'Time Window Not Set',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: palette.accent,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.history_toggle_off,
+                                color: palette.accent,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Last Known Well (LKW)',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: palette.onSurface,
+                                  ),
                                 ),
+                              ),
+                            ],
                           ),
+                          if (elapsedBadgeText != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: windowBadgeSurface,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: palette.isHighContrast
+                                      ? windowBadgeColor
+                                      : windowBadgeColor.withValues(alpha: 0.5),
+                                  width: palette.borderWidth,
+                                ),
+                              ),
+                              child: Text(
+                                elapsedBadgeText,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: windowBadgeColor,
+                                ),
+                              ),
+                            ),
                           if (m.isTimeScrubbed)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
                               decoration: BoxDecoration(
                                 color: palette.clearSurface,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: palette.isHighContrast
-                                      ? palette.clear
-                                      : palette.clear.withValues(alpha: 0.45),
+                                  color: palette.clear,
                                   width: palette.borderWidth,
                                 ),
                               ),
@@ -158,100 +255,100 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                             ),
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  lkwPrimaryValue,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: hasLkwSet
+                                        ? palette.accent
+                                        : palette.mutedText,
+                                  ),
+                                ),
+                                if (effectiveWindow != null) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    effectiveWindow.fullLabel,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: palette.mutedText,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (!m.isTimeScrubbed) ...[
+                            const SizedBox(width: 6),
+                            TextButton(
+                              key: const Key('clock_lkw_now_button'),
+                              onPressed: () => _updateMetrics(
+                                m.copyWith(
+                                  lkwTime: DateTime.now(),
+                                  lkwUnknownWakeUp: false,
+                                  clearManualWindowOverride: true,
+                                ),
+                              ),
+                              style: TextButton.styleFrom(
+                                foregroundColor: palette.accent,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: const Text(
+                                'Now',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    _MetricPill(label: 'Since LKW', value: _formatDurationMinutes(elapsedLkw)),
-                    _MetricPill(label: 'Page → Bedside', value: _formatDurationMinutes(m.pagedToBedsideMinutes)),
-                    _MetricPill(label: 'Page → CT', value: _formatDurationMinutes(m.pagedToCtMinutes)),
-                    _MetricPill(label: 'Page → IVT', value: _formatDurationMinutes(m.pagedToIvtMinutes)),
-                    _MetricPill(label: 'LKW → IVT', value: _formatDurationMinutes(m.lkwToIvtMinutes)),
-                    _MetricPill(label: 'Page → Groin', value: _formatDurationMinutes(m.pagedToGroinMinutes)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Categorical Window Override (zero exact time needed if desired)
-        Text(
-          'Categorical Window Override (Optional)',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('Auto from LKW'),
-              selected: m.manualWindowOverride == null,
-              onSelected: (_) => _updateMetrics(m.copyWith(clearManualWindowOverride: true)),
-            ),
-            for (final cat in LkwWindowCategory.values)
-              ChoiceChip(
-                label: Text(cat.shortLabel),
-                selected: m.manualWindowOverride == cat,
-                onSelected: (_) => _updateMetrics(m.copyWith(manualWindowOverride: cat)),
               ),
-          ],
-        ),
-
-        const SizedBox(height: 18),
-
-        // Core Onset & Alert Timestamps (Scrollable Wheel Picker)
-        Text(
-          'Onset & Alert Timestamps (Scrollable Wheel · No Keyboard)',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-
-        Card(
-          child: Column(
-            children: [
+              const Divider(height: 1),
               SwitchListTile(
+                key: const Key('clock_wakeup_switch'),
+                dense: true,
                 title: const Text(
                   'Wake-Up / Unknown Onset',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                 ),
-                subtitle: const Text('Routes decision tree to MRI DWI/FLAIR or CTP mismatch selection'),
+                subtitle: Text(
+                  'Routes to DWI/FLAIR or perfusion mismatch selection',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.mutedText,
+                  ),
+                ),
                 value: m.lkwUnknownWakeUp,
                 onChanged: m.isTimeScrubbed
                     ? null
-                    : (v) => _updateMetrics(m.copyWith(lkwUnknownWakeUp: v)),
+                    : (v) => _updateMetrics(
+                          m.copyWith(
+                            lkwUnknownWakeUp: v,
+                            clearManualWindowOverride: v,
+                          ),
+                        ),
               ),
-              const Divider(height: 1),
-              _TimestampRow(
-                icon: Icons.history_toggle_off,
-                title: 'Last Known Well (LKW)',
-                valueText: m.isTimeScrubbed
-                    ? 'Scrubbed (${_formatDurationMinutes(elapsedLkw)})'
-                    : _formatDateTime(m.lkwTime, use24h),
-                isSet: m.lkwTime != null,
-                disabled: m.isTimeScrubbed,
-                onTapPicker: () => _pickTime(
-                  title: 'Last Known Well (LKW)',
-                  current: m.lkwTime,
-                  onPicked: (dt) => _updateMetrics(
-                    m.copyWith(lkwTime: dt, lkwUnknownWakeUp: false),
-                  ),
-                ),
-                onTapNow: () => _updateMetrics(
-                  m.copyWith(lkwTime: DateTime.now(), lkwUnknownWakeUp: false),
-                ),
-              ),
-              const Divider(height: 1),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // 2 & 3. First Known Sick + Paged Time
+        Card(
+          child: Column(
+            children: [
               _TimestampRow(
                 icon: Icons.warning_amber_rounded,
-                title: 'First Known Sick (Discovery)',
+                title: 'First Known Sick',
                 valueText: m.isTimeScrubbed
                     ? 'Scrubbed'
                     : _formatDateTime(m.firstKnownSickTime, use24h),
@@ -260,15 +357,22 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                 onTapPicker: () => _pickTime(
                   title: 'First Known Sick',
                   current: m.firstKnownSickTime,
-                  onPicked: (dt) => _updateMetrics(m.copyWith(firstKnownSickTime: dt)),
+                  onPicked: (dt) =>
+                      _updateMetrics(m.copyWith(firstKnownSickTime: dt)),
                 ),
-                onTapNow: () => _updateMetrics(m.copyWith(firstKnownSickTime: DateTime.now())),
+                onTapNow: () => _updateMetrics(
+                  m.copyWith(firstKnownSickTime: DateTime.now()),
+                ),
               ),
               const Divider(height: 1),
               _TimestampRow(
                 icon: Icons.notifications_active_outlined,
                 title: 'Paged Time',
-                valueText: m.isTimeScrubbed ? 'Scrubbed' : _formatDateTime(m.pagedTime, use24h),
+                valueText: m.isTimeScrubbed
+                    ? 'Scrubbed'
+                    : (m.pagedTime != null
+                        ? '${_formatDateTime(m.pagedTime, use24h)} · Tap to adjust'
+                        : 'Tap to set'),
                 isSet: m.pagedTime != null,
                 disabled: m.isTimeScrubbed,
                 onTapPicker: () => _pickTime(
@@ -276,107 +380,268 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                   current: m.pagedTime,
                   onPicked: (dt) => _updateMetrics(m.copyWith(pagedTime: dt)),
                 ),
-                onTapNow: () => _updateMetrics(m.copyWith(pagedTime: DateTime.now())),
+                onTapNow: () =>
+                    _updateMetrics(m.copyWith(pagedTime: DateTime.now())),
               ),
             ],
           ),
         ),
 
-        const SizedBox(height: 18),
+        if (widget.onContinueToNihss != null) ...[
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            key: const Key('clock_continue_to_nihss_button'),
+            onPressed: widget.onContinueToNihss,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              textStyle: const TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            icon: const Icon(Icons.arrow_forward_rounded),
+            iconAlignment: IconAlignment.end,
+            label: const Text(
+              'Continue to NIHSS & BATHE',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
 
-        // Stroke Code Milestones
+        const SizedBox(height: 20),
+
+        // 4. Secondary: Manual Time Window (neatly below the 3 primary clocks)
         Text(
-          'Stroke Code Milestones',
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          'Manual Time Window',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Optional — select directly if exact LKW time is unavailable',
+          style: theme.textTheme.bodySmall?.copyWith(color: palette.mutedText),
         ),
         const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Auto'),
+              selected: m.manualWindowOverride == null,
+              onSelected: (_) =>
+                  _updateMetrics(m.copyWith(clearManualWindowOverride: true)),
+            ),
+            for (final cat in LkwWindowCategory.values)
+              ChoiceChip(
+                label: Text(
+                  cat == LkwWindowCategory.wakeUpUnknown
+                      ? 'Wake-Up'
+                      : cat.shortLabel,
+                ),
+                selected: m.manualWindowOverride == cat,
+                onSelected: (_) =>
+                    _updateMetrics(m.copyWith(manualWindowOverride: cat)),
+              ),
+          ],
+        ),
+
+        const SizedBox(height: 18),
+
+        // 5. Secondary / Collapsed: Optional Code Milestones
         Card(
-          child: Column(
-            children: [
-              _TimestampRow(
-                icon: Icons.directions_run,
-                title: 'Bedside Arrival',
-                valueText: m.isTimeScrubbed
-                    ? _formatDurationMinutes(m.pagedToBedsideMinutes)
-                    : _formatDateTime(m.bedsideArrivalTime, use24h),
-                isSet: m.bedsideArrivalTime != null,
-                disabled: m.isTimeScrubbed,
-                onTapPicker: () => _pickTime(
+          clipBehavior: Clip.antiAlias,
+          child: Theme(
+            data: theme.copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              key: const Key('clock_optional_milestones_tile'),
+              initiallyExpanded: false,
+              leading: Icon(
+                Icons.timeline_outlined,
+                color: palette.accent,
+              ),
+              title: const Text(
+                'Optional Code Milestones',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+              ),
+              subtitle: Text(
+                loggedMilestonesCount > 0
+                    ? '$loggedMilestonesCount/4 logged · Bedside, CT, IVT, EVT & intervals'
+                    : 'Bedside arrival, Head CT, IVT bolus, EVT groin',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.mutedText,
+                ),
+              ),
+              children: [
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _MetricPill(
+                          label: 'Since LKW',
+                          value: _formatDurationMinutes(elapsedLkw),
+                        ),
+                        _MetricPill(
+                          label: 'Page → Bedside',
+                          value:
+                              _formatDurationMinutes(m.pagedToBedsideMinutes),
+                        ),
+                        _MetricPill(
+                          label: 'Page → CT',
+                          value: _formatDurationMinutes(m.pagedToCtMinutes),
+                        ),
+                        _MetricPill(
+                          label: 'Page → IVT',
+                          value: _formatDurationMinutes(m.pagedToIvtMinutes),
+                        ),
+                        _MetricPill(
+                          label: 'LKW → IVT',
+                          value: _formatDurationMinutes(m.lkwToIvtMinutes),
+                        ),
+                        _MetricPill(
+                          label: 'Page → Groin',
+                          value: _formatDurationMinutes(m.pagedToGroinMinutes),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                _TimestampRow(
+                  icon: Icons.directions_run,
                   title: 'Bedside Arrival',
-                  current: m.bedsideArrivalTime,
-                  onPicked: (dt) => _updateMetrics(m.copyWith(bedsideArrivalTime: dt)),
+                  valueText: m.isTimeScrubbed
+                      ? _formatDurationMinutes(m.pagedToBedsideMinutes)
+                      : _formatDateTime(m.bedsideArrivalTime, use24h),
+                  isSet: m.bedsideArrivalTime != null,
+                  disabled: m.isTimeScrubbed,
+                  onTapPicker: () => _pickTime(
+                    title: 'Bedside Arrival',
+                    current: m.bedsideArrivalTime,
+                    onPicked: (dt) =>
+                        _updateMetrics(m.copyWith(bedsideArrivalTime: dt)),
+                  ),
+                  onTapNow: () => _updateMetrics(
+                    m.copyWith(bedsideArrivalTime: DateTime.now()),
+                  ),
                 ),
-                onTapNow: () => _updateMetrics(m.copyWith(bedsideArrivalTime: DateTime.now())),
-              ),
-              const Divider(height: 1),
-              _TimestampRow(
-                icon: Icons.document_scanner_outlined,
-                title: 'Head CT Start',
-                valueText: m.isTimeScrubbed
-                    ? _formatDurationMinutes(m.pagedToCtMinutes)
-                    : _formatDateTime(m.ctTime, use24h),
-                isSet: m.ctTime != null,
-                disabled: m.isTimeScrubbed,
-                onTapPicker: () => _pickTime(
+                const Divider(height: 1),
+                _TimestampRow(
+                  icon: Icons.document_scanner_outlined,
                   title: 'Head CT Start',
-                  current: m.ctTime,
-                  onPicked: (dt) => _updateMetrics(m.copyWith(ctTime: dt)),
+                  valueText: m.isTimeScrubbed
+                      ? _formatDurationMinutes(m.pagedToCtMinutes)
+                      : _formatDateTime(m.ctTime, use24h),
+                  isSet: m.ctTime != null,
+                  disabled: m.isTimeScrubbed,
+                  onTapPicker: () => _pickTime(
+                    title: 'Head CT Start',
+                    current: m.ctTime,
+                    onPicked: (dt) => _updateMetrics(m.copyWith(ctTime: dt)),
+                  ),
+                  onTapNow: () =>
+                      _updateMetrics(m.copyWith(ctTime: DateTime.now())),
                 ),
-                onTapNow: () => _updateMetrics(m.copyWith(ctTime: DateTime.now())),
-              ),
-              const Divider(height: 1),
-              _TimestampRow(
-                icon: Icons.vaccines_outlined,
-                title: 'IVT Bolus (Needle)',
-                valueText: m.isTimeScrubbed
-                    ? _formatDurationMinutes(m.pagedToIvtMinutes)
-                    : _formatDateTime(m.ivtBolusTime, use24h),
-                isSet: m.ivtBolusTime != null,
-                disabled: m.isTimeScrubbed,
-                onTapPicker: () => _pickTime(
+                const Divider(height: 1),
+                _TimestampRow(
+                  icon: Icons.vaccines_outlined,
                   title: 'IVT Bolus (Needle)',
-                  current: m.ivtBolusTime,
-                  onPicked: (dt) => _updateMetrics(m.copyWith(ivtBolusTime: dt)),
+                  valueText: m.isTimeScrubbed
+                      ? _formatDurationMinutes(m.pagedToIvtMinutes)
+                      : _formatDateTime(m.ivtBolusTime, use24h),
+                  isSet: m.ivtBolusTime != null,
+                  disabled: m.isTimeScrubbed,
+                  onTapPicker: () => _pickTime(
+                    title: 'IVT Bolus (Needle)',
+                    current: m.ivtBolusTime,
+                    onPicked: (dt) =>
+                        _updateMetrics(m.copyWith(ivtBolusTime: dt)),
+                  ),
+                  onTapNow: () =>
+                      _updateMetrics(m.copyWith(ivtBolusTime: DateTime.now())),
                 ),
-                onTapNow: () => _updateMetrics(m.copyWith(ivtBolusTime: DateTime.now())),
-              ),
-              const Divider(height: 1),
-              _TimestampRow(
-                icon: Icons.medical_services_outlined,
-                title: 'EVT Groin Puncture',
-                valueText: m.isTimeScrubbed
-                    ? _formatDurationMinutes(m.pagedToGroinMinutes)
-                    : _formatDateTime(m.groinPunctureTime, use24h),
-                isSet: m.groinPunctureTime != null,
-                disabled: m.isTimeScrubbed,
-                onTapPicker: () => _pickTime(
+                const Divider(height: 1),
+                _TimestampRow(
+                  icon: Icons.medical_services_outlined,
                   title: 'EVT Groin Puncture',
-                  current: m.groinPunctureTime,
-                  onPicked: (dt) => _updateMetrics(m.copyWith(groinPunctureTime: dt)),
+                  valueText: m.isTimeScrubbed
+                      ? _formatDurationMinutes(m.pagedToGroinMinutes)
+                      : _formatDateTime(m.groinPunctureTime, use24h),
+                  isSet: m.groinPunctureTime != null,
+                  disabled: m.isTimeScrubbed,
+                  onTapPicker: () => _pickTime(
+                    title: 'EVT Groin Puncture',
+                    current: m.groinPunctureTime,
+                    onPicked: (dt) =>
+                        _updateMetrics(m.copyWith(groinPunctureTime: dt)),
+                  ),
+                  onTapNow: () => _updateMetrics(
+                    m.copyWith(groinPunctureTime: DateTime.now()),
+                  ),
                 ),
-                onTapNow: () => _updateMetrics(m.copyWith(groinPunctureTime: DateTime.now())),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
 
         const SizedBox(height: 18),
 
-        // Zero-PHI Timestamp Scrub Control
+        // 6. Zero-PHI Timestamp Scrub Control
         if (!m.isTimeScrubbed)
           OutlinedButton.icon(
+            key: const Key('clock_deidentify_button'),
             onPressed: () async {
-              await ref.read(casesProvider.notifier).scrubCaseTimestamps(pkg.id);
+              await ref
+                  .read(casesProvider.notifier)
+                  .scrubCaseTimestamps(pkg.id);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Exact clock times scrubbed — elapsed durations & window kept.'),
+                    content: Text(
+                      'Exact clock times scrubbed — elapsed durations & window kept.',
+                    ),
                   ),
                 );
               }
             },
             icon: const Icon(Icons.shield_outlined),
-            label: const Text('De-Identify Now (Scrub Exact Clock Times)'),
+            label: const Text(
+              'De-Identify Now (Scrub Exact Clock Times)',
+              textAlign: TextAlign.center,
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.clearSurface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: palette.clear,
+                width: palette.borderWidth,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.shield_outlined, color: palette.clear, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Exact clock times scrubbed — elapsed durations & time window kept.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.clear,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
       ],
     );

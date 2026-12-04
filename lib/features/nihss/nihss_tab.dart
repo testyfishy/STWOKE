@@ -14,9 +14,14 @@ import '../../domain/models/nihss_models.dart';
 import '../../state/app_providers.dart';
 
 class NihssTab extends ConsumerStatefulWidget {
-  const NihssTab({super.key, required this.casePackage});
+  const NihssTab({
+    super.key,
+    required this.casePackage,
+    this.onContinueToTree,
+  });
 
   final CasePackage casePackage;
+  final VoidCallback? onContinueToTree;
 
   @override
   ConsumerState<NihssTab> createState() => _NihssTabState();
@@ -123,6 +128,30 @@ class _NihssTabState extends ConsumerState<NihssTab> {
     history[_selectedExamIndex] = updated;
     await ref.read(casesProvider.notifier).updateCase(
           widget.casePackage.copyWith(nihssHistory: history),
+        );
+  }
+
+  Future<void> _setDisablingDeficit(bool disabling) async {
+    final ds = widget.casePackage.decisionState;
+    await ref.read(casesProvider.notifier).updateCase(
+          widget.casePackage.copyWith(
+            decisionState: ds.copyWith(disablingDeficit: disabling),
+          ),
+        );
+  }
+
+  Future<void> _toggleClinicalLandmark(ClinicalLandmark landmark) async {
+    final ds = widget.casePackage.decisionState;
+    final next = Set<ClinicalLandmark>.from(ds.selectedLandmarks);
+    if (next.contains(landmark)) {
+      next.remove(landmark);
+    } else {
+      next.add(landmark);
+    }
+    await ref.read(casesProvider.notifier).updateCase(
+          widget.casePackage.copyWith(
+            decisionState: ds.copyWith(selectedLandmarks: next),
+          ),
         );
   }
 
@@ -473,13 +502,25 @@ class _NihssTabState extends ConsumerState<NihssTab> {
           ),
         ),
 
-        // Rapid 1-tap NIHSS item list
+        // Rapid 1-tap NIHSS item list + unified 2026 AHA Table 4 BATHE footer
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
-            itemCount: kNihssItems.length,
+            key: const Key('nihss_items_list'),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+            itemCount: kNihssItems.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, index) {
+              if (index == kNihssItems.length) {
+                return _BatheDisablingAssessmentSection(
+                  totalScore: exam.totalScore,
+                  isPediatric: isPediatric,
+                  decisionState: pkg.decisionState,
+                  onSelectDisabling: _setDisablingDeficit,
+                  onToggleLandmark: _toggleClinicalLandmark,
+                  onContinueToTree: widget.onContinueToTree,
+                );
+              }
+
               final item = kNihssItems[index];
               final selectedScore = exam.scores[item.code];
               final isUntestable = exam.untestableItems.contains(item.code);
@@ -1888,6 +1929,296 @@ class _StimulusPlateTabState extends ConsumerState<_StimulusPlateTab> {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _BatheDisablingAssessmentSection extends StatelessWidget {
+  const _BatheDisablingAssessmentSection({
+    required this.totalScore,
+    required this.isPediatric,
+    required this.decisionState,
+    required this.onSelectDisabling,
+    required this.onToggleLandmark,
+    this.onContinueToTree,
+  });
+
+  final int totalScore;
+  final bool isPediatric;
+  final CaseDecisionState decisionState;
+  final ValueChanged<bool> onSelectDisabling;
+  final ValueChanged<ClinicalLandmark> onToggleLandmark;
+  final VoidCallback? onContinueToTree;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = ClinicalPalette.of(context);
+    final disabling = decisionState.disablingDeficit;
+    final isMinorScore = totalScore <= 5;
+
+    final borderColor = disabling == true
+        ? palette.caution
+        : (disabling == false
+            ? palette.accent
+            : (isMinorScore
+                ? palette.caution
+                : (palette.isHighContrast
+                    ? palette.strongBorder
+                    : palette.border)));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        Card(
+          key: const Key('nihss_bathe_card'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: borderColor,
+              width: palette.isHighContrast ? 2.0 : 1.4,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.accessibility_new,
+                        color: disabling == false
+                            ? palette.accent
+                            : palette.caution,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Disabling Symptom Assessment (2026 AHA Table 4 BATHE)',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: palette.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isMinorScore
+                                ? '${isPediatric ? "PedNIHSS" : "NIHSS"} $totalScore (0–5) · Determines IVT vs DAPT in minor stroke'
+                                : '${isPediatric ? "PedNIHSS" : "NIHSS"} $totalScore · Synced with 2026 Decision Tree',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: isMinorScore
+                                  ? palette.caution
+                                  : palette.mutedText,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: palette.isHighContrast
+                          ? palette.strongBorder
+                          : palette.border,
+                      width: palette.borderWidth,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'If observed deficits persist, could the patient perform basic ADLs and/or return to work? Assess independent ambulation & swallowing with patient/family.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.onSurface,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'BATHE ADLs: Bathing/dressing · Ambulating · Toileting · Hygiene · Eating',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.accent,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Typically clearly disabling: complete hemianopsia (vision ≥2), severe aphasia (language ≥2), severe hemi-attention/extinction >1 modality (≥2), or weakness limiting sustained effort against gravity (motor ≥2).',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.mutedText,
+                          height: 1.32,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'May not be clearly disabling: isolated facial droop, isolated mild aphasia (meaningful communication), mild cortical hand/hemimotor/hemisensory loss, or mild hemiataxia (can still ambulate).',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.mutedText,
+                          height: 1.32,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                    final stackButtons =
+                        constraints.maxWidth < 360 || textScale >= 1.25;
+
+                    final yesButton = FilledButton.tonalIcon(
+                      key: const Key('nihss_bathe_yes_button'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: disabling == true
+                            ? palette.cautionSurface
+                            : palette.surface,
+                        foregroundColor: disabling == true
+                            ? palette.caution
+                            : palette.onSurface,
+                        side: BorderSide(
+                          color: disabling == true
+                              ? palette.caution
+                              : (palette.isHighContrast
+                                  ? palette.strongBorder
+                                  : palette.border),
+                          width: disabling == true
+                              ? (palette.isHighContrast ? 2.2 : 1.5)
+                              : palette.borderWidth,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                      ),
+                      onPressed: () => onSelectDisabling(true),
+                      icon: const Icon(Icons.warning_amber_rounded, size: 18),
+                      label: const Text(
+                        'YES — Disabling',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    );
+
+                    final noButton = FilledButton.tonalIcon(
+                      key: const Key('nihss_bathe_no_button'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: disabling == false
+                            ? palette.accentSurface
+                            : palette.surface,
+                        foregroundColor: disabling == false
+                            ? palette.accent
+                            : palette.onSurface,
+                        side: BorderSide(
+                          color: disabling == false
+                              ? palette.accent
+                              : (palette.isHighContrast
+                                  ? palette.strongBorder
+                                  : palette.border),
+                          width: disabling == false
+                              ? (palette.isHighContrast ? 2.2 : 1.5)
+                              : palette.borderWidth,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                      ),
+                      onPressed: () => onSelectDisabling(false),
+                      icon: const Icon(Icons.check_circle_outline, size: 18),
+                      label: const Text(
+                        'NO — Non-Disabling',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    );
+
+                    if (stackButtons) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          yesButton,
+                          const SizedBox(height: 8),
+                          noButton,
+                        ],
+                      );
+                    }
+
+                    return Row(
+                      children: [
+                        Expanded(child: yesButton),
+                        const SizedBox(width: 10),
+                        Expanded(child: noButton),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Optional Coarse Clinical Landmarks (Zero-PHI)',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: palette.mutedText,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final lm in ClinicalLandmark.values)
+                      FilterChip(
+                        label: Text(lm.label),
+                        selected: decisionState.selectedLandmarks.contains(lm),
+                        onSelected: (_) => onToggleLandmark(lm),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (onContinueToTree != null) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const Key('nihss_continue_to_tree_button'),
+            onPressed: onContinueToTree,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              textStyle: const TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            icon: const Icon(Icons.arrow_forward_rounded),
+            iconAlignment: IconAlignment.end,
+            label: const Text(
+              'Continue to 2026 Decision Tree',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

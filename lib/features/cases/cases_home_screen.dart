@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
@@ -213,7 +214,7 @@ class CasesHomeScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Tap "New Stroke Code" to open a zero-PHI package with live NIHSS, rapid scrollable clocks, and the verified 2026 AHA/ASA decision tree.',
+                        'Tap "New Stroke Code" to open a zero-PHI package with rapid onset clock, live NIHSS & BATHE, and the verified 2026 AHA/ASA decision tree.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: palette.mutedText,
@@ -232,7 +233,11 @@ class CasesHomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   for (final pkg in active) ...[
-                    _CaseSummaryCard(pkg: pkg, engine: _engine),
+                    _CaseSummaryCard(
+                      pkg: pkg,
+                      engine: _engine,
+                      use24HourClock: settings.use24HourClock,
+                    ),
                     const SizedBox(height: 10),
                   ],
                 ],
@@ -247,7 +252,11 @@ class CasesHomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   for (final pkg in archived) ...[
-                    _CaseSummaryCard(pkg: pkg, engine: _engine),
+                    _CaseSummaryCard(
+                      pkg: pkg,
+                      engine: _engine,
+                      use24HourClock: settings.use24HourClock,
+                    ),
                     const SizedBox(height: 10),
                   ],
                 ],
@@ -261,10 +270,35 @@ class CasesHomeScreen extends ConsumerWidget {
 }
 
 class _CaseSummaryCard extends StatelessWidget {
-  const _CaseSummaryCard({required this.pkg, required this.engine});
+  const _CaseSummaryCard({
+    required this.pkg,
+    required this.engine,
+    required this.use24HourClock,
+  });
 
   final CasePackage pkg;
   final StrokeDecisionEngine engine;
+  final bool use24HourClock;
+
+  String _formatCaseHeaderStamp() {
+    if (pkg.metrics.isTimeScrubbed) {
+      return 'Times Scrubbed';
+    }
+    final dt = pkg.metrics.pagedTime ?? pkg.createdAt;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(dt.year, dt.month, dt.day);
+    final diffDays = today.difference(target).inDays;
+    final dayPrefix = switch (diffDays) {
+      0 => 'Today',
+      1 => 'Yesterday',
+      _ => DateFormat('MMM d').format(dt),
+    };
+    final clock = use24HourClock
+        ? DateFormat('HH:mm').format(dt)
+        : DateFormat('h:mm a').format(dt);
+    return '$dayPrefix $clock';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -281,6 +315,7 @@ class _CaseSummaryCard extends StatelessWidget {
     );
 
     final isPeds = pkg.pathwayMode == PathwayMode.pediatric;
+    final headerStamp = _formatCaseHeaderStamp();
 
     return Card(
       child: InkWell(
@@ -304,11 +339,11 @@ class _CaseSummaryCard extends StatelessWidget {
                   Expanded(
                     child: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 6,
+                      spacing: 8,
                       runSpacing: 6,
                       children: [
                         Text(
-                          pkg.displayTitle,
+                          '${pkg.displayTitle} · $headerStamp',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -320,16 +355,6 @@ class _CaseSummaryCard extends StatelessWidget {
                               ? palette.pediatricSurface
                               : palette.accentSurface,
                         ),
-                        if (window != null)
-                          _SmallTag(
-                            label: window.shortLabel,
-                            color: window == LkwWindowCategory.under4_5h
-                                ? palette.clear
-                                : palette.caution,
-                            surface: window == LkwWindowCategory.under4_5h
-                                ? palette.clearSurface
-                                : palette.cautionSurface,
-                          ),
                       ],
                     ),
                   ),
