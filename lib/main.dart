@@ -120,6 +120,9 @@ class _StwokeAppState extends ConsumerState<StwokeApp> {
       if (!mounted) return;
       final nav = _navigatorKey.currentState;
       if (nav == null) return;
+      // Ensure the root Home shell is positioned on Code Stroke (Tab 0) behind
+      // the newly launched CaseWorkspaceScreen.
+      ref.read(homeTabIndexProvider.notifier).selectTab(0);
       nav.popUntil((route) => route.isFirst);
       nav.push(
         MaterialPageRoute<void>(

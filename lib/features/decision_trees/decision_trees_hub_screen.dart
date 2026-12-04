@@ -8,20 +8,16 @@ import 'anticoagulation_tree_screen.dart';
 import 'blood_pressure_tree_screen.dart';
 import 'hyperlipidemia_tree_screen.dart';
 
-/// Standalone Stroke Decision Trees Hub reachable directly from the Home screen
-/// alongside Code Stroke.
+/// Standalone Stroke Decision Trees Hub screen.
 ///
-/// Hosts the interactive 2026 AHA/ASA Figure 4 Antiplatelet Decision Tree plus
-/// structured guideline pathway entries for Anticoagulation Reinitiation,
-/// Blood Pressure Goals, and Hyperlipidemia & Statin Therapy.
+/// Wraps [DecisionTreesHubBody] with its own [AppBar] for direct push routes,
+/// while the root Home shell embeds [DecisionTreesHubBody] directly inside its
+/// `Flowsheets` tab without a duplicate AppBar.
 class DecisionTreesHubScreen extends StatelessWidget {
   const DecisionTreesHubScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final palette = ClinicalPalette.of(context);
-    final theme = Theme.of(context);
-
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -29,137 +25,156 @@ class DecisionTreesHubScreen extends StatelessWidget {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              key: const Key('decision_trees_hub_list'),
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: palette.accentSurface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
+      body: const SafeArea(
+        child: DecisionTreesHubBody(),
+      ),
+    );
+  }
+}
+
+/// Embeddable body hosting the 4 AHA/ASA Flowsheets (Antiplatelet Figure 4,
+/// Anticoagulation Reinitiation, Blood Pressure Goals, and Hyperlipidemia).
+class DecisionTreesHubBody extends StatelessWidget {
+  const DecisionTreesHubBody({
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 36),
+  });
+
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          key: const Key('decision_trees_hub_list'),
+          padding: padding,
+          children: [
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: palette.accentSurface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: palette.accent,
+                  width: palette.borderWidth,
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.account_tree_outlined,
                       color: palette.accent,
-                      width: palette.borderWidth,
+                      size: 18,
                     ),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: Icon(
-                          Icons.account_tree_outlined,
-                          color: palette.accent,
-                          size: 18,
-                        ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Offline AHA/ASA Reference · Not a medical device or dosing calculator · Zero-PHI',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: palette.onSurface,
+                        height: 1.3,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Offline AHA/ASA Reference · Not a medical device or dosing calculator · Zero-PHI',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: palette.onSurface,
-                            height: 1.3,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                _DecisionTreeHubCard(
-                  key: const Key('hub_tree_antiplatelet'),
-                  icon: Icons.medication_outlined,
-                  accentColor: palette.clear,
-                  surfaceColor: palette.clearSurface,
-                  badgeLabel: 'Interactive · 2026 AIS §4.8 Fig. 4',
-                  title: 'Antiplatelet Therapy (DAPT vs SAPT)',
-                  subtitle:
-                      'Interactive 2026 AHA/ASA Figure 4 flowchart for minor noncardioembolic AIS & high-risk TIA (CHANCE, POINT, THALES, INSPIRES, CHANCE 2).',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const StandaloneAntiplateletTreeScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                _DecisionTreeHubCard(
-                  key: const Key('hub_tree_anticoagulation'),
-                  icon: Icons.bloodtype_outlined,
-                  accentColor: palette.accent,
-                  surfaceColor: palette.accentSurface,
-                  badgeLabel: '2026 AIS §4.9 · 2022 ICH · 2021 SecPrev',
-                  title: 'Anticoagulation Reinitiation',
-                  subtitle:
-                      'Post-AIS AFib early DOAC timing (ELAN, OPTIMAS, TIMING), valvular/LVT/APS/ESUS rules, Post-ICH resumption (≈7–8 wk, CAA risk, LAAO), and Primary Prevention.',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AnticoagulationTreeScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                _DecisionTreeHubCard(
-                  key: const Key('hub_tree_blood_pressure'),
-                  icon: Icons.speed_outlined,
-                  accentColor: palette.caution,
-                  surfaceColor: palette.cautionSurface,
-                  badgeLabel: '2026 AIS §4.3 · 2022 ICH §5.1 · 2021 SecPrev',
-                  title: 'Blood Pressure Goals',
-                  subtitle:
-                      'Pre/Post-IVT (<185/110, <180/105), Post-EVT (COR 3: Harm <140), Permissive HTN (<220/120), Acute ICH (140, COR 3: Harm <130), and outpatient (<130/80; ICAS <140).',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const BloodPressureTreeScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                _DecisionTreeHubCard(
-                  key: const Key('hub_tree_hyperlipidemia'),
-                  icon: Icons.science_outlined,
-                  accentColor: palette.pediatric,
-                  surfaceColor: palette.pediatricSurface,
-                  badgeLabel: '2021 SecPrev §4.3 · 2022 ICH · 2024 PriPrev',
-                  title: 'Hyperlipidemia & Statin Therapy',
-                  subtitle:
-                      'Atorvastatin 80 mg (SPARCL), LDL-C <70 mg/dL (TST + ezetimibe → PCSK9i), icosapent ethyl 2 g BID (REDUCE-IT), TG ≥500, Post-ICH statin nuance, and Primary Prevention.',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const HyperlipidemiaTreeScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Educational AHA/ASA guideline reference for healthcare professionals & trainees — not a medical device, clinical service, diagnostic tool, or drug dosing calculator. Zero PHI collected; provided AS-IS under GNU GPLv3. Independent clinical judgment and institutional protocols always supersede.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: palette.mutedText,
-                    height: 1.35,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 14),
+            _DecisionTreeHubCard(
+              key: const Key('hub_tree_antiplatelet'),
+              icon: Icons.medication_outlined,
+              accentColor: palette.clear,
+              surfaceColor: palette.clearSurface,
+              badgeLabel: 'Interactive · 2026 AIS §4.8 Fig. 4',
+              title: 'Antiplatelet Therapy (DAPT vs SAPT)',
+              subtitle:
+                  'Interactive 2026 AHA/ASA Figure 4 flowchart for minor noncardioembolic AIS & high-risk TIA (CHANCE, POINT, THALES, INSPIRES, CHANCE 2).',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StandaloneAntiplateletTreeScreen(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _DecisionTreeHubCard(
+              key: const Key('hub_tree_anticoagulation'),
+              icon: Icons.bloodtype_outlined,
+              accentColor: palette.accent,
+              surfaceColor: palette.accentSurface,
+              badgeLabel: '2026 AIS §4.9 · 2022 ICH · 2021 SecPrev',
+              title: 'Anticoagulation Reinitiation',
+              subtitle:
+                  'Post-AIS AFib early DOAC timing (ELAN, OPTIMAS, TIMING), valvular/LVT/APS/ESUS rules, Post-ICH resumption (≈7–8 wk, CAA risk, LAAO), and Primary Prevention.',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AnticoagulationTreeScreen(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _DecisionTreeHubCard(
+              key: const Key('hub_tree_blood_pressure'),
+              icon: Icons.speed_outlined,
+              accentColor: palette.caution,
+              surfaceColor: palette.cautionSurface,
+              badgeLabel: '2026 AIS §4.3 · 2022 ICH §5.1 · 2021 SecPrev',
+              title: 'Blood Pressure Goals',
+              subtitle:
+                  'Pre/Post-IVT (<185/110, <180/105), Post-EVT (COR 3: Harm <140), Permissive HTN (<220/120), Acute ICH (140, COR 3: Harm <130), and outpatient (<130/80; ICAS <140).',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const BloodPressureTreeScreen(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            _DecisionTreeHubCard(
+              key: const Key('hub_tree_hyperlipidemia'),
+              icon: Icons.science_outlined,
+              accentColor: palette.pediatric,
+              surfaceColor: palette.pediatricSurface,
+              badgeLabel: '2021 SecPrev §4.3 · 2022 ICH · 2024 PriPrev',
+              title: 'Hyperlipidemia & Statin Therapy',
+              subtitle:
+                  'Atorvastatin 80 mg (SPARCL), LDL-C <70 mg/dL (TST + ezetimibe → PCSK9i), icosapent ethyl 2 g BID (REDUCE-IT), TG ≥500, Post-ICH statin nuance, and Primary Prevention.',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const HyperlipidemiaTreeScreen(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Educational AHA/ASA guideline reference for healthcare professionals & trainees — not a medical device, clinical service, diagnostic tool, or drug dosing calculator. Zero PHI collected; provided AS-IS under GNU GPLv3. Independent clinical judgment and institutional protocols always supersede.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: palette.mutedText,
+                height: 1.35,
+              ),
+            ),
+          ],
         ),
       ),
     );

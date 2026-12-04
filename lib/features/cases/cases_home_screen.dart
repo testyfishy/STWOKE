@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../core/privacy/privacy_settings.dart';
+import '../../core/widgets/stwoke_brain_mark.dart';
 import '../../domain/models/case_package.dart';
 import '../../domain/models/clinical_enums.dart';
 import '../../guidelines/engine/stroke_decision_engine.dart';
@@ -79,6 +80,7 @@ class CasesHomeScreen extends ConsumerWidget {
             SnackBar(
               content: Text('${pkg.displayTitle} archived & times scrubbed.'),
               duration: const Duration(seconds: 4),
+              persist: false,
               action: SnackBarAction(
                 label: 'Undo',
                 onPressed: () {
@@ -96,6 +98,7 @@ class CasesHomeScreen extends ConsumerWidget {
             SnackBar(
               content: Text('${pkg.displayTitle} deleted.'),
               duration: const Duration(seconds: 4),
+              persist: false,
               action: SnackBarAction(
                 label: 'Undo',
                 onPressed: () {
@@ -113,36 +116,272 @@ class CasesHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final casesAsync = ref.watch(casesProvider);
     final settings = ref.watch(privacySettingsProvider);
+    final tabIndex = ref.watch(homeTabIndexProvider);
     final palette = ClinicalPalette.of(context);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
+    final codeStrokeBody = casesAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) =>
+          Center(child: Text('Error loading local cases: $err')),
+      data: (cases) {
+        final active = cases.where((c) => !c.isArchived).toList()
+          ..sort((a, b) {
+            if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
+            return b.updatedAt.compareTo(a.updatedAt);
+          });
+        final archived = cases.where((c) => c.isArchived).toList();
+
+        return ListView(
+          key: const Key('home_cases_list'),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 72),
           children: [
+            // Zero-PHI + Verified 2026 Guideline Status Header
             Container(
-              key: const Key('home_stwoke_logo'),
-              width: 34,
-              height: 34,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(9),
+                color: palette.accentSurface,
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: palette.isHighContrast
-                      ? palette.strongBorder
-                      : palette.accent.withValues(alpha: 0.65),
+                  color: palette.accent,
                   width: palette.borderWidth,
                 ),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: Image.asset(
-                'assets/icon/stwoke_icon_1024.png',
-                fit: BoxFit.cover,
-                semanticLabel: 'STWOKE Neurology Brain Logo',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.offline_bolt_outlined,
+                    color: palette.accent,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Offline Zero-PHI Case Packages · 2026 AHA/ASA Verified',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: palette.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: 10),
-            const Flexible(
+            const SizedBox(height: 14),
+
+            // Code Stroke Launch Buttons (Adult + Optional Pediatric)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+                final stackButtons =
+                    constraints.maxWidth < 360 || textScale >= 1.25;
+
+                final adultButton = FilledButton.icon(
+                  onPressed: () =>
+                      _startNewCase(context, ref, mode: PathwayMode.adult),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  icon: const Icon(Icons.add_circle_outline),
+                  label: const Text(
+                    'New Stroke Code',
+                    textAlign: TextAlign.center,
+                  ),
+                );
+
+                if (!settings.enablePediatricSection) {
+                  return SizedBox(width: double.infinity, child: adultButton);
+                }
+
+                final pedsButton = OutlinedButton.icon(
+                  onPressed: () => _startNewCase(
+                    context,
+                    ref,
+                    mode: PathwayMode.pediatric,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    foregroundColor: palette.pediatric,
+                    side: BorderSide(
+                      color: palette.pediatric,
+                      width: palette.isHighContrast ? 2.0 : 1.25,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  icon: const Icon(Icons.child_care, size: 18),
+                  label: const Text(
+                    'Pediatric',
+                    textAlign: TextAlign.center,
+                  ),
+                );
+
+                if (stackButtons) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      adultButton,
+                      const SizedBox(height: 10),
+                      pedsButton,
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(flex: 3, child: adultButton),
+                    const SizedBox(width: 10),
+                    Expanded(flex: 2, child: pedsButton),
+                  ],
+                );
+              },
+            ),
+
+            const SizedBox(height: 20),
+
+            if (cases.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 42),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.folder_open_outlined,
+                      size: 56,
+                      color: palette.mutedText.withValues(alpha: 0.5),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No active stroke packages',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Tap "New Stroke Code" to open a zero-PHI package with rapid onset clock, live NIHSS & BATHE, and the verified 2026 AHA/ASA decision tree.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              if (active.isNotEmpty) ...[
+                Text(
+                  'Active Cases (${active.length})',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final pkg in active) ...[
+                  _SwipeableCaseCard(
+                    key: Key('swipe_case_${pkg.id}'),
+                    pkg: pkg,
+                    engine: _engine,
+                    use24HourClock: settings.use24HourClock,
+                    swipeRightAction: settings.swipeRightAction,
+                    swipeLeftAction: settings.swipeLeftAction,
+                    onTriggerAction: (action) =>
+                        _handleSwipeAction(context, ref, pkg, action),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+              if (archived.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: Theme(
+                    data: theme.copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      key: const Key('home_archived_cases_tile'),
+                      initiallyExpanded: false,
+                      leading: Icon(
+                        Icons.inventory_2_outlined,
+                        color: palette.mutedText,
+                      ),
+                      title: Text(
+                        'Archived Cases (${archived.length})',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: palette.mutedText,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'De-identified local archive · Tap to view or unarchive',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: palette.mutedText,
+                        ),
+                      ),
+                      childrenPadding:
+                          const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                      children: [
+                        for (final pkg in archived) ...[
+                          _CaseSummaryCard(
+                            pkg: pkg,
+                            engine: _engine,
+                            use24HourClock: settings.use24HourClock,
+                            onUnarchive: () async {
+                              await ref
+                                  .read(casesProvider.notifier)
+                                  .toggleArchive(
+                                    pkg.id,
+                                    scrubOnArchive: false,
+                                  );
+                              if (context.mounted) {
+                                ScaffoldMessenger.maybeOf(context)
+                                  ?..hideCurrentSnackBar()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${pkg.displayTitle} restored to Active Cases.',
+                                      ),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ],
+        );
+      },
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            StwokeBrainMark(
+              key: Key('home_stwoke_logo'),
+              size: 34,
+            ),
+            SizedBox(width: 10),
+            Flexible(
               child: Text(
                 'STWOKE',
                 overflow: TextOverflow.ellipsis,
@@ -166,336 +405,45 @@ class CasesHomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: casesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) =>
-            Center(child: Text('Error loading local cases: $err')),
-        data: (cases) {
-          final active = cases.where((c) => !c.isArchived).toList()
-            ..sort((a, b) {
-              if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
-              return b.updatedAt.compareTo(a.updatedAt);
-            });
-          final archived = cases.where((c) => c.isArchived).toList();
-
-          return ListView(
-            key: const Key('home_cases_list'),
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-            children: [
-              // Zero-PHI + Verified 2026 Guideline Status Header
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: palette.accentSurface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: palette.accent,
-                    width: palette.borderWidth,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.offline_bolt_outlined,
-                      color: palette.accent,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Offline Zero-PHI Case Packages · 2026 AHA/ASA Verified',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: palette.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Pillar 1: Code Stroke Launch Buttons (Adult + Optional Pediatric)
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                  final stackButtons =
-                      constraints.maxWidth < 360 || textScale >= 1.25;
-
-                  final adultButton = FilledButton.icon(
-                    onPressed: () =>
-                        _startNewCase(context, ref, mode: PathwayMode.adult),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 16,
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    icon: const Icon(Icons.add_circle_outline),
-                    label: const Text(
-                      'New Stroke Code',
-                      textAlign: TextAlign.center,
-                    ),
-                  );
-
-                  if (!settings.enablePediatricSection) {
-                    return SizedBox(width: double.infinity, child: adultButton);
-                  }
-
-                  final pedsButton = OutlinedButton.icon(
-                    onPressed: () => _startNewCase(
-                      context,
-                      ref,
-                      mode: PathwayMode.pediatric,
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 16,
-                      ),
-                      foregroundColor: palette.pediatric,
-                      side: BorderSide(
-                        color: palette.pediatric,
-                        width: palette.isHighContrast ? 2.0 : 1.25,
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    icon: const Icon(Icons.child_care, size: 18),
-                    label: const Text(
-                      'Pediatric',
-                      textAlign: TextAlign.center,
-                    ),
-                  );
-
-                  if (stackButtons) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        adultButton,
-                        const SizedBox(height: 10),
-                        pedsButton,
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    children: [
-                      Expanded(flex: 3, child: adultButton),
-                      const SizedBox(width: 10),
-                      Expanded(flex: 2, child: pedsButton),
-                    ],
-                  );
-                },
-              ),
-
-              const SizedBox(height: 12),
-
-              // Pillar 2: Stroke Decision Trees Hub Entry Card
-              Card(
-                key: const Key('home_decision_trees_hub_card'),
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(
-                    color: palette.isHighContrast
-                        ? palette.strongBorder
-                        : palette.accent.withValues(alpha: 0.55),
-                    width: palette.borderWidth,
-                  ),
-                ),
-                child: InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const DecisionTreesHubScreen(),
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: palette.accentSurface,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: palette.accent,
-                              width: palette.borderWidth,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.account_tree_outlined,
-                            color: palette.accent,
-                            size: 21,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Stroke Decision Trees',
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: palette.onSurface,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Antiplatelet (Fig. 4) · Anticoag · BP Goals · Lipids',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: palette.mutedText,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          color: palette.accent,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              if (cases.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 42),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.folder_open_outlined,
-                        size: 56,
-                        color: palette.mutedText.withValues(alpha: 0.5),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No active stroke packages',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Tap "New Stroke Code" to open a zero-PHI package with rapid onset clock, live NIHSS & BATHE, and the verified 2026 AHA/ASA decision tree.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: palette.mutedText,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else ...[
-                if (active.isNotEmpty) ...[
-                  Text(
-                    'Active Cases (${active.length})',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final pkg in active) ...[
-                    _SwipeableCaseCard(
-                      key: Key('swipe_case_${pkg.id}'),
-                      pkg: pkg,
-                      engine: _engine,
-                      use24HourClock: settings.use24HourClock,
-                      swipeRightAction: settings.swipeRightAction,
-                      swipeLeftAction: settings.swipeLeftAction,
-                      onTriggerAction: (action) =>
-                          _handleSwipeAction(context, ref, pkg, action),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                ],
-                if (archived.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: Theme(
-                      data: theme.copyWith(dividerColor: Colors.transparent),
-                      child: ExpansionTile(
-                        key: const Key('home_archived_cases_tile'),
-                        initiallyExpanded: false,
-                        leading: Icon(
-                          Icons.inventory_2_outlined,
-                          color: palette.mutedText,
-                        ),
-                        title: Text(
-                          'Archived Cases (${archived.length})',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: palette.mutedText,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'De-identified local archive · Tap to view or unarchive',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: palette.mutedText,
-                          ),
-                        ),
-                        childrenPadding:
-                            const EdgeInsets.fromLTRB(10, 0, 10, 12),
-                        children: [
-                          for (final pkg in archived) ...[
-                            _CaseSummaryCard(
-                              pkg: pkg,
-                              engine: _engine,
-                              use24HourClock: settings.use24HourClock,
-                              onUnarchive: () async {
-                                await ref
-                                    .read(casesProvider.notifier)
-                                    .toggleArchive(
-                                      pkg.id,
-                                      scrubOnArchive: false,
-                                    );
-                                if (context.mounted) {
-                                  ScaffoldMessenger.maybeOf(context)
-                                    ?..hideCurrentSnackBar()
-                                    ..showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          '${pkg.displayTitle} restored to Active Cases.',
-                                        ),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
-                                }
-                              },
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ],
-          );
-        },
+      body: IndexedStack(
+        index: tabIndex,
+        children: [
+          codeStrokeBody,
+          const DecisionTreesHubBody(),
+        ],
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(
+              color: palette.isHighContrast
+                  ? palette.strongBorder
+                  : palette.border,
+              width: palette.isHighContrast ? 1.5 : 0.8,
+            ),
+          ),
+        ),
+        child: NavigationBar(
+          key: const Key('home_bottom_nav'),
+          selectedIndex: tabIndex,
+          onDestinationSelected: (i) =>
+              ref.read(homeTabIndexProvider.notifier).selectTab(i),
+          destinations: [
+            NavigationDestination(
+              key: const Key('home_nav_code_stroke'),
+              icon: const Icon(Icons.flash_on_outlined),
+              selectedIcon: Icon(Icons.flash_on_rounded, color: palette.accent),
+              label: 'Code Stroke',
+            ),
+            NavigationDestination(
+              key: const Key('home_nav_flowsheets'),
+              icon: const Icon(Icons.account_tree_outlined),
+              selectedIcon:
+                  Icon(Icons.account_tree_rounded, color: palette.accent),
+              label: 'Flowsheets',
+            ),
+          ],
+        ),
       ),
     );
   }

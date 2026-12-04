@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stwoke/app/theme/app_theme.dart';
 import 'package:stwoke/core/legal/legal_documents.dart';
+import 'package:stwoke/core/widgets/stwoke_brain_mark.dart';
 import 'package:stwoke/features/decision_trees/decision_trees_hub_screen.dart';
 
 Widget _wrapWithMediaQuery({
@@ -424,4 +425,39 @@ void main() {
     expect(privacyText, contains('not a medical device, clinical service, diagnostic tool, or drug dosing calculator'));
     expect(privacyText, contains('Zero Data Collected'));
   });
+
+  testWidgets(
+    'StwokeBrainMark vector CustomPainter renders cleanly across Dark, Light, and High-Contrast AAA themes without raster assets',
+    (tester) async {
+      for (final mode in const [
+        (brightness: Brightness.dark, highContrast: false),
+        (brightness: Brightness.light, highContrast: false),
+        (brightness: Brightness.dark, highContrast: true),
+        (brightness: Brightness.light, highContrast: true),
+      ]) {
+        await tester.pumpWidget(
+          _wrapWithMediaQuery(
+            brightness: mode.brightness,
+            highContrast: mode.highContrast,
+            child: const Scaffold(
+              body: Center(
+                child: StwokeBrainMark(size: 36),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(StwokeBrainMark), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(StwokeBrainMark),
+            matching: find.byType(CustomPaint),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(Image), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
 }

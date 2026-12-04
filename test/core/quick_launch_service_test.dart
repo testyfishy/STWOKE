@@ -179,9 +179,18 @@ void main() {
 
         final env = await _pumpStwokeApp(tester, acceptedTos: true);
 
-        // Normal launch starts on Home with zero cases.
+        // Normal launch starts on Home with zero cases; switch to Flowsheets tab
+        // first to ensure warm quick-launch resets root tab cleanly to Code Stroke.
         expect(find.byType(CaseWorkspaceScreen), findsNothing);
         expect(await env.repo.loadAllCases(), isEmpty);
+        await tester.tap(find.byKey(const Key('home_nav_flowsheets')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<NavigationBar>(find.byKey(const Key('home_bottom_nav')))
+              .selectedIndex,
+          1,
+        );
 
         // First warm trigger from home/lock-screen widget.
         final firstTap = DateTime(2026, 4, 15, 14, 27, 5, 750);
@@ -221,6 +230,16 @@ void main() {
         expect(find.textContaining('15:09'), findsOneWidget);
         expect(
           tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+          0,
+        );
+
+        // Navigating back from quick-launched Case #2 lands cleanly on Code Stroke tab (index 0)
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<NavigationBar>(find.byKey(const Key('home_bottom_nav')))
+              .selectedIndex,
           0,
         );
       },

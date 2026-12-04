@@ -369,6 +369,20 @@ final casesProvider = AsyncNotifierProvider<CasesNotifier, List<CasePackage>>(
   CasesNotifier.new,
 );
 
+/// Active root Home tab index: 0 = Code Stroke, 1 = Flowsheets.
+class HomeTabIndexNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void selectTab(int index) {
+    state = index.clamp(0, 1);
+  }
+}
+
+final homeTabIndexProvider = NotifierProvider<HomeTabIndexNotifier, int>(
+  HomeTabIndexNotifier.new,
+);
+
 /// Convenience selector for a single active CasePackage by ID.
 final caseByIdProvider = Provider.family<CasePackage?, String>((ref, id) {
   final cases = ref.watch(casesProvider).value;

@@ -10,6 +10,7 @@ import 'package:stwoke/core/media/local_plate_service.dart';
 import 'package:stwoke/core/privacy/privacy_settings.dart';
 import 'package:stwoke/core/speech/bedside_tts_service.dart';
 import 'package:stwoke/core/widgets/rapid_time_picker_sheet.dart';
+import 'package:stwoke/core/widgets/stwoke_brain_mark.dart';
 import 'package:stwoke/data/repositories/case_repository.dart';
 import 'package:stwoke/domain/models/nihss_models.dart';
 import 'package:stwoke/main.dart';
@@ -983,7 +984,7 @@ void main() {
   );
 
   testWidgets(
-    'Interactive Antiplatelet Flowchart (2026 AHA Fig. 4) via Home Stroke Decision Trees Hub: routes interactively across CHANCE/POINT, CHANCE 2 (CYP2C19), INSPIRES (24-72h athero), and SAPT with zero overflow at 1.3x text scale on 390x844',
+    'Interactive Antiplatelet Flowchart (2026 AHA Fig. 4) via Home Flowsheets tab: routes interactively across CHANCE/POINT, CHANCE 2 (CYP2C19), INSPIRES (24-72h athero), and SAPT with zero overflow at 1.3x text scale on 390x844',
     (tester) async {
       await _pumpApp(
         tester,
@@ -997,11 +998,16 @@ void main() {
         ),
       );
 
-      // Open Stroke Decision Trees Hub directly from Home
-      expect(find.byKey(const Key('home_decision_trees_hub_card')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('home_decision_trees_hub_card')));
+      // Stroke Decision Trees card is removed from Code Stroke tab; switch via bottom NavigationBar to Flowsheets
+      expect(find.byKey(const Key('home_decision_trees_hub_card')), findsNothing);
+      expect(find.byKey(const Key('home_bottom_nav')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('home_nav_flowsheets')));
       await tester.pumpAndSettle();
-      expect(find.text('Stroke Decision Trees'), findsOneWidget);
+
+      // Shared top AppBar remains consistent (single AppBar, StwokeBrainMark visible)
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(StwokeBrainMark), findsOneWidget);
+
       final hubScroll = find.descendant(
         of: find.byKey(const Key('decision_trees_hub_list')),
         matching: find.byType(Scrollable),
@@ -1957,7 +1963,7 @@ void main() {
   );
 
   testWidgets(
-    'v1.1 Home UX: Brain logo asset, Stroke Decision Trees hub, deliberate swipe Pin/Archive/Undo, pinned-first sorting, collapsible Archived Cases + 1-tap Unarchive, and Settings swipe customization at 1.3x on 390x844',
+    'v1.1.1 Home UX: Vector StwokeBrainMark logo (no raster Image), bottom NavigationBar Code Stroke | Flowsheets, deliberate swipe Pin/Archive/Undo, pinned-first sorting, collapsible Archived Cases + 1-tap Unarchive, and Settings swipe customization at 1.3x on 390x844',
     (tester) async {
       final store = await _pumpApp(
         tester,
@@ -1970,17 +1976,22 @@ void main() {
         ),
       );
 
-      // 1. Top-left Funny Brain Logo renders assets/icon/stwoke_icon_1024.png (no ECG heart-monitor icon)
+      // 1. Top-left vector StwokeBrainMark renders with CustomPaint (NO raster Image in AppBar)
       expect(find.byKey(const Key('home_stwoke_logo')), findsOneWidget);
-      final logoImg = tester.widget<Image>(
+      expect(find.byType(StwokeBrainMark), findsOneWidget);
+      expect(
         find.descendant(
           of: find.byKey(const Key('home_stwoke_logo')),
-          matching: find.byType(Image),
+          matching: find.byType(CustomPaint),
         ),
+        findsOneWidget,
       );
       expect(
-        (logoImg.image as AssetImage).assetName,
-        'assets/icon/stwoke_icon_1024.png',
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(Image),
+        ),
+        findsNothing,
       );
       expect(
         find.descendant(
@@ -1989,6 +2000,54 @@ void main() {
         ),
         findsNothing,
       );
+
+      // 1b. Stroke Decision Trees card removed from Code Stroke tab; bottom NavigationBar switches tabs cleanly
+      expect(find.byKey(const Key('home_decision_trees_hub_card')), findsNothing);
+      final homeNav = tester.widget<NavigationBar>(
+        find.byKey(const Key('home_bottom_nav')),
+      );
+      expect(homeNav.selectedIndex, 0);
+      expect(homeNav.destinations, hasLength(2));
+      expect(find.text('Code Stroke'), findsOneWidget);
+      expect(find.text('Flowsheets'), findsOneWidget);
+
+      // Switch to Flowsheets tab and verify all 4 flowsheets + shared AppBar + zero overflow at 1.3x HC
+      await tester.tap(find.byKey(const Key('home_nav_flowsheets')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<NavigationBar>(find.byKey(const Key('home_bottom_nav')))
+            .selectedIndex,
+        1,
+      );
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.byType(StwokeBrainMark), findsOneWidget);
+      expect(find.byKey(const Key('hub_tree_antiplatelet')), findsOneWidget);
+      expect(find.byKey(const Key('hub_tree_anticoagulation')), findsOneWidget);
+      final flowsheetsScroll = find.descendant(
+        of: find.byKey(const Key('decision_trees_hub_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('hub_tree_hyperlipidemia')),
+        220,
+        scrollable: flowsheetsScroll,
+      );
+      expect(find.byKey(const Key('hub_tree_blood_pressure')), findsOneWidget);
+      expect(find.byKey(const Key('hub_tree_hyperlipidemia')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Switch back to Code Stroke tab
+      await tester.tap(find.byKey(const Key('home_nav_code_stroke')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<NavigationBar>(find.byKey(const Key('home_bottom_nav')))
+            .selectedIndex,
+        0,
+      );
+      expect(find.text('New Stroke Code'), findsOneWidget);
+      expect(tester.takeException(), isNull);
 
       // 2. Create 2 cases: Case #1 and Case #2 (Case #2 is newer so it starts on top)
       await tester.tap(find.text('New Stroke Code'));
@@ -2044,7 +2103,8 @@ void main() {
       expect(find.text('Active Cases (1)'), findsOneWidget);
 
       // Wait for Undo SnackBar to auto-dismiss so Archived Cases header is unobstructed
-      await tester.pumpAndSettle(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
 
       // Collapsible Archived Cases (1) starts collapsed (Unarchive hidden until expanded)
       await tester.scrollUntilVisible(
