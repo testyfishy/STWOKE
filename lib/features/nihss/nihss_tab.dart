@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../core/media/local_plate_service.dart';
 import '../../core/speech/bedside_tts_service.dart';
 import '../../domain/models/case_package.dart';
 import '../../domain/models/clinical_enums.dart';
@@ -1133,10 +1136,35 @@ class _BedsideStimuliSheetState extends ConsumerState<_BedsideStimuliSheet> {
         );
   }
 
+  Future<void> _pickCustomPlate(String slotName) async {
+    final savedPath = await ref
+        .read(localPlateServiceProvider)
+        .pickAndSavePlateImage(slotName);
+    if (savedPath == null || savedPath.trim().isEmpty) return;
+
+    final notifier = ref.read(privacySettingsProvider.notifier);
+    if (slotName == kCustomScenePlateSlot) {
+      await notifier.setCustomSceneImagePath(savedPath);
+    } else if (slotName == kCustomNamingPlateSlot) {
+      await notifier.setCustomNamingImagePath(savedPath);
+    }
+    if (!mounted) return;
+    final label = slotName == kCustomScenePlateSlot ? 'Scene' : 'Naming';
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Saved local custom $label plate on this device.'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = ClinicalPalette.of(context);
+    final settings = ref.watch(privacySettingsProvider);
     final safeInitial = widget.initialTabIndex.clamp(0, 3);
     final isEnglish = _language == NihssBedsideLanguage.en;
     final sentences = _language.readingSentences;
@@ -1229,31 +1257,39 @@ class _BedsideStimuliSheetState extends ConsumerState<_BedsideStimuliSheet> {
                   children: [
                     _StimulusPlateTab(
                       assetPath: kNihssStwokeSceneAsset,
+                      customImagePath: settings.customSceneImagePath,
                       semanticLabel:
-                          'Original STWOKE bedside action scene illustration for language description',
+                          'NIHSS Item 9 bedside action scene illustration for language description',
                       examinerHint: isEnglish
                           ? 'Item 9 (Action Scene): Ask patient to describe what is happening in the picture.'
                           : 'Item 9 (Action Scene · ${_language.bannerName}): Ask patient to describe what is happening in the picture.',
                       attribution:
-                          'Original, non-validated line art created with AI assistance for STWOKE.',
-                      officialSourceLabel:
-                          'Official NINDS March 2025 NIHSS booklet (ninds.nih.gov · $kNihssPrecariousPainterCitation)',
+                          'Not verified or validated — original placeholder line art (built with AI assistance) used because official NIHSS visual plates carry third-party copyright and are not bundled.',
                       officialSourceUrl: kNihssOfficialNinds2025Url,
-                      copyButtonKey: const Key('copy_official_ninds_link_scene'),
+                      openOfficialButtonKey:
+                          const Key('open_official_ninds_link_scene'),
+                      useCustomImageButtonKey:
+                          const Key('use_custom_image_scene'),
+                      onPickCustomImage: () =>
+                          _pickCustomPlate(kCustomScenePlateSlot),
                     ),
                     _StimulusPlateTab(
                       assetPath: kNihssStwokeNamingAsset,
+                      customImagePath: settings.customNamingImagePath,
                       semanticLabel:
-                          'Original STWOKE bedside object-naming illustration sheet',
+                          'NIHSS Item 9 bedside object-naming illustration sheet',
                       examinerHint: isEnglish
                           ? 'Item 9 (Object Naming): Ask patient to name each object shown.'
                           : 'Item 9 (Object Naming · ${_language.bannerName}): Ask patient to name each object shown.',
                       attribution:
-                          'Original, non-validated line art created with AI assistance for STWOKE.',
-                      officialSourceLabel:
-                          'Official NINDS March 2025 NIHSS booklet (ninds.nih.gov · $kNihssPrecariousPainterCitation)',
+                          'Not verified or validated — original placeholder line art (built with AI assistance) used because official NIHSS visual plates carry third-party copyright and are not bundled.',
                       officialSourceUrl: kNihssOfficialNinds2025Url,
-                      copyButtonKey: const Key('copy_official_ninds_link_naming'),
+                      openOfficialButtonKey:
+                          const Key('open_official_ninds_link_naming'),
+                      useCustomImageButtonKey:
+                          const Key('use_custom_image_naming'),
+                      onPickCustomImage: () =>
+                          _pickCustomPlate(kCustomNamingPlateSlot),
                     ),
                     if (isEnglish)
                       const _StimulusPlateTab(
@@ -1540,30 +1576,34 @@ class _UnavailableStimulusTab extends StatelessWidget {
   }
 }
 
-class _StimulusPlateTab extends StatefulWidget {
+class _StimulusPlateTab extends ConsumerStatefulWidget {
   const _StimulusPlateTab({
     required this.assetPath,
     required this.semanticLabel,
     required this.examinerHint,
     required this.attribution,
-    this.officialSourceLabel,
+    this.customImagePath,
     this.officialSourceUrl,
-    this.copyButtonKey,
+    this.openOfficialButtonKey,
+    this.useCustomImageButtonKey,
+    this.onPickCustomImage,
   });
 
   final String assetPath;
   final String semanticLabel;
   final String examinerHint;
   final String attribution;
-  final String? officialSourceLabel;
+  final String? customImagePath;
   final String? officialSourceUrl;
-  final Key? copyButtonKey;
+  final Key? openOfficialButtonKey;
+  final Key? useCustomImageButtonKey;
+  final VoidCallback? onPickCustomImage;
 
   @override
-  State<_StimulusPlateTab> createState() => _StimulusPlateTabState();
+  ConsumerState<_StimulusPlateTab> createState() => _StimulusPlateTabState();
 }
 
-class _StimulusPlateTabState extends State<_StimulusPlateTab> {
+class _StimulusPlateTabState extends ConsumerState<_StimulusPlateTab> {
   final TransformationController _transformationController = TransformationController();
   bool _isZoomed = false;
 
@@ -1584,16 +1624,27 @@ class _StimulusPlateTabState extends State<_StimulusPlateTab> {
     _transformationController.value = Matrix4.identity();
   }
 
-  Future<void> _copyOfficialSourceUrl() async {
+  File? _resolveExistingCustomFile(String? path) {
+    final trimmed = path?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final file = File(trimmed);
+    return file.existsSync() ? file : null;
+  }
+
+  Future<void> _openOfficialSourceUrl() async {
     final url = widget.officialSourceUrl;
     if (url == null) return;
+    final launched = await ref.read(localPlateServiceProvider).openExternalUrl(url);
+    if (launched || !mounted) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text('Copied official NINDS March 2025 link to clipboard'),
+          content: Text(
+            'Could not open browser — copied official NINDS link to clipboard',
+          ),
           duration: Duration(seconds: 2),
         ),
       );
@@ -1611,6 +1662,8 @@ class _StimulusPlateTabState extends State<_StimulusPlateTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = ClinicalPalette.of(context);
+    final customFile = _resolveExistingCustomFile(widget.customImagePath);
+    final hasCustomImage = customFile != null;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
@@ -1667,23 +1720,36 @@ class _StimulusPlateTabState extends State<_StimulusPlateTab> {
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.all(8),
-                      child: Image.asset(
-                        widget.assetPath,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
-                        semanticLabel: widget.semanticLabel,
-                        errorBuilder: (_, _, _) => Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Text(
-                            'Stimulus plate unavailable (${widget.assetPath})',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.black87,
-                              fontWeight: FontWeight.w600,
+                      child: hasCustomImage
+                          ? Image.file(
+                              customFile,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                              semanticLabel: widget.semanticLabel,
+                              errorBuilder: (_, _, _) => Image.asset(
+                                widget.assetPath,
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.high,
+                                semanticLabel: widget.semanticLabel,
+                              ),
+                            )
+                          : Image.asset(
+                              widget.assetPath,
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                              semanticLabel: widget.semanticLabel,
+                              errorBuilder: (_, _, _) => Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Text(
+                                  'Stimulus plate unavailable (${widget.assetPath})',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.black87,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                 ),
@@ -1691,92 +1757,134 @@ class _StimulusPlateTabState extends State<_StimulusPlateTab> {
             ),
           ),
           const SizedBox(height: 8),
-          // Pinch-to-zoom tip & attribution footer
-          Wrap(
-            spacing: 8,
-            runSpacing: 2,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              Text(
-                widget.attribution,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: palette.mutedText,
-                ),
-              ),
-              Text(
-                'Pinch to zoom',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: palette.accent,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          if (widget.officialSourceUrl != null) ...[
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: palette.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: palette.isHighContrast ? palette.strongBorder : palette.border,
-                  width: palette.borderWidth,
-                ),
-              ),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          if (hasCustomImage) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: palette.clearSurface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: palette.clear,
+                      width: palette.borderWidth,
+                    ),
+                  ),
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        widget.officialSourceLabel ??
-                            'Official NINDS March 2025 NIHSS booklet (ninds.nih.gov)',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: palette.onSurface,
-                          fontWeight: FontWeight.w700,
-                          height: 1.25,
-                        ),
+                      Icon(
+                        Icons.photo_library_outlined,
+                        size: 15,
+                        color: palette.clear,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.officialSourceUrl!,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: palette.accent,
-                          height: 1.2,
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Using your local custom plate · Change in Settings',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: palette.clear,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  OutlinedButton.icon(
-                    key: widget.copyButtonKey,
-                    onPressed: _copyOfficialSourceUrl,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: palette.accent,
+                ),
+                Text(
+                  'Pinch to zoom',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: palette.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            // Pinch-to-zoom tip & attribution / non-validated notice footer
+            Wrap(
+              spacing: 8,
+              runSpacing: 2,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Text(
+                  widget.attribution,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: palette.mutedText,
+                    height: 1.25,
+                  ),
+                ),
+                Text(
+                  'Pinch to zoom',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: palette.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            if (widget.officialSourceUrl != null) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    key: widget.openOfficialButtonKey,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    avatar: Icon(
+                      Icons.open_in_new_rounded,
+                      size: 16,
+                      color: palette.accent,
+                    ),
+                    label: Text(
+                      'Open Official NINDS NIHSS',
+                      style: TextStyle(
+                        color: palette.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    side: BorderSide(
+                      color: palette.isHighContrast
+                          ? palette.strongBorder
+                          : palette.accent.withValues(alpha: 0.55),
+                      width: palette.borderWidth,
+                    ),
+                    onPressed: _openOfficialSourceUrl,
+                  ),
+                  if (widget.onPickCustomImage != null)
+                    ActionChip(
+                      key: widget.useCustomImageButtonKey,
                       visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      avatar: Icon(
+                        Icons.add_photo_alternate_outlined,
+                        size: 16,
+                        color: palette.accent,
+                      ),
+                      label: Text(
+                        'Use My Own Image',
+                        style: TextStyle(
+                          color: palette.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                       side: BorderSide(
                         color: palette.isHighContrast
                             ? palette.strongBorder
-                            : palette.accent.withValues(alpha: 0.55),
+                            : palette.border,
                         width: palette.borderWidth,
                       ),
+                      onPressed: widget.onPickCustomImage,
                     ),
-                    icon: const Icon(Icons.copy_outlined, size: 14),
-                    label: const Text(
-                      'Copy official NINDS link',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                    ),
-                  ),
                 ],
               ),
-            ),
+            ],
           ],
         ],
       ),

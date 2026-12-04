@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stwoke/core/legal/legal_documents.dart';
+import 'package:stwoke/core/media/local_plate_service.dart';
 import 'package:stwoke/core/privacy/privacy_settings.dart';
 import 'package:stwoke/core/speech/bedside_tts_service.dart';
 import 'package:stwoke/data/repositories/case_repository.dart';
@@ -11,11 +14,25 @@ import 'package:stwoke/domain/models/nihss_models.dart';
 import 'package:stwoke/main.dart';
 import 'package:stwoke/state/app_providers.dart';
 
+/// Valid 1x1 PNG image bytes for deterministic offline FileImage tests.
+const List<int> _kTestPngBytes = <int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+  0x42, 0x60, 0x82,
+];
+
 Future<PrivacySettingsStore> _pumpApp(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   PrivacySettings? initialSettings,
   NoopBedsideTtsService? ttsService,
+  FakeLocalPlateService? localPlateService,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -30,6 +47,7 @@ Future<PrivacySettingsStore> _pumpApp(
   }
   final repo = SharedPrefsCaseRepository(prefs);
   final tts = ttsService ?? NoopBedsideTtsService();
+  final plates = localPlateService ?? FakeLocalPlateService();
 
   await tester.pumpWidget(
     ProviderScope(
@@ -37,6 +55,7 @@ Future<PrivacySettingsStore> _pumpApp(
         privacySettingsStoreProvider.overrideWithValue(settingsStore),
         caseRepositoryProvider.overrideWithValue(repo),
         bedsideTtsProvider.overrideWithValue(tts),
+        localPlateServiceProvider.overrideWithValue(plates),
       ],
       child: const StwokeApp(),
     ),
@@ -153,7 +172,7 @@ void main() {
       expect(find.textContaining('Apex Innovations'), findsNothing);
       expect(find.textContaining('stroke.nih.gov'), findsNothing);
 
-      // Tab 0: Scene (original STWOKE plate in pinch-to-zoom InteractiveViewer + official NINDS link)
+      // Tab 0: Scene (original STWOKE plate in pinch-to-zoom InteractiveViewer + non-validated notice + 2 action chips)
       expect(find.byType(InteractiveViewer), findsOneWidget);
       final sceneImage = tester.widget<Image>(
         find.descendant(
@@ -163,13 +182,17 @@ void main() {
       );
       expect((sceneImage.image as AssetImage).assetName, kNihssStwokeSceneAsset);
       expect(
-        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        find.textContaining('Not verified or validated'),
         findsOneWidget,
       );
-      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
-      expect(find.text('Copy official NINDS link'), findsOneWidget);
+      expect(
+        find.textContaining('third-party copyright'),
+        findsOneWidget,
+      );
+      expect(find.text('Open Official NINDS NIHSS'), findsOneWidget);
+      expect(find.text('Use My Own Image'), findsOneWidget);
 
-      // Tab 1: Naming (original STWOKE plate + official NINDS link)
+      // Tab 1: Naming (original STWOKE plate + non-validated notice + 2 action chips)
       await tester.ensureVisible(find.text('Naming'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Naming'));
@@ -183,11 +206,11 @@ void main() {
       );
       expect((namingImage.image as AssetImage).assetName, kNihssStwokeNamingAsset);
       expect(
-        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        find.textContaining('Not verified or validated'),
         findsOneWidget,
       );
-      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
-      expect(find.text('Copy official NINDS link'), findsOneWidget);
+      expect(find.text('Open Official NINDS NIHSS'), findsOneWidget);
+      expect(find.text('Use My Own Image'), findsOneWidget);
 
       // Tab 2: Sentences (March 2025 NINDS public domain)
       await tester.ensureVisible(find.text('Sentences'));
@@ -472,9 +495,11 @@ void main() {
     'Zero RenderFlex overflow at 1.3x text scale on 390x844 mobile portrait across Mandatory ToS Gate, Legal Sheets, Home, Settings, and Case Package',
     (tester) async {
       // 0. Mandatory ToS Gate + Offline Legal Sheets at 1.3x scale + High-Contrast + Color-Blind
+      final plates13x = FakeLocalPlateService(launchResult: true);
       await _pumpApp(
         tester,
         size: const Size(390, 844),
+        localPlateService: plates13x,
         initialSettings: const PrivacySettings(
           hcpAttested: false,
           highContrastMode: true,
@@ -594,18 +619,14 @@ void main() {
       );
       expect((sceneImg13x.image as AssetImage).assetName, kNihssStwokeSceneAsset);
       expect(
-        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        find.textContaining('Not verified or validated'),
         findsOneWidget,
       );
-      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
-      expect(find.byKey(const Key('copy_official_ninds_link_scene')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('copy_official_ninds_link_scene')));
+      expect(find.byKey(const Key('open_official_ninds_link_scene')), findsOneWidget);
+      expect(find.byKey(const Key('use_custom_image_scene')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('open_official_ninds_link_scene')));
       await tester.pumpAndSettle();
-      expect(copiedClipboardText, kNihssOfficialNinds2025Url);
-      expect(
-        find.text('Copied official NINDS March 2025 link to clipboard'),
-        findsOneWidget,
-      );
+      expect(plates13x.openedUrls, contains(kNihssOfficialNinds2025Url));
       expect(tester.takeException(), isNull);
 
       await tester.ensureVisible(find.text('Naming'));
@@ -620,15 +641,22 @@ void main() {
       );
       expect((namingImg13x.image as AssetImage).assetName, kNihssStwokeNamingAsset);
       expect(
-        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        find.textContaining('Not verified or validated'),
         findsOneWidget,
       );
-      expect(find.text(kNihssOfficialNinds2025Url), findsOneWidget);
-      expect(find.byKey(const Key('copy_official_ninds_link_naming')), findsOneWidget);
+      expect(find.byKey(const Key('open_official_ninds_link_naming')), findsOneWidget);
+      expect(find.byKey(const Key('use_custom_image_naming')), findsOneWidget);
+      // Verify fallback clipboard copy if external browser launch returns false
+      plates13x.launchResult = false;
       copiedClipboardText = null;
-      await tester.tap(find.byKey(const Key('copy_official_ninds_link_naming')));
+      await tester.tap(find.byKey(const Key('open_official_ninds_link_naming')));
       await tester.pumpAndSettle();
+      expect(plates13x.openedUrls.length, 2);
       expect(copiedClipboardText, kNihssOfficialNinds2025Url);
+      expect(
+        find.text('Could not open browser — copied official NINDS link to clipboard'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.text('Sentences'));
       await tester.pumpAndSettle();
@@ -795,7 +823,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(
-        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        find.textContaining('Not verified or validated'),
         findsOneWidget,
       );
 
@@ -901,7 +929,7 @@ void main() {
       await tester.tap(find.text('Open Language Plates'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Original, non-validated line art created with AI assistance for STWOKE.'),
+        find.textContaining('Not verified or validated'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -1061,6 +1089,220 @@ void main() {
       expect(find.byKey(const Key('fig4_terminal_chance2')), findsOneWidget);
       expect(find.textContaining('CHANCE 2'), findsWidgets);
       expect(find.textContaining('Ticagrelor + ASA × 21 days'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Custom NIHSS Local Plates & Clickable Official NINDS Links: verifies plain-fact notice, browser launch, in-sheet & Settings upload/reset, FileImage rendering, and zero overflow at 1.3x text scale on 390x844',
+    (tester) async {
+      final tempDir = Directory.systemTemp.createTempSync('stwoke_plate_test_');
+      addTearDown(() {
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
+      });
+      final customSceneFile = File('${tempDir.path}${Platform.pathSeparator}scene.png');
+      final customNamingFile = File('${tempDir.path}${Platform.pathSeparator}naming.png');
+      customSceneFile.writeAsBytesSync(_kTestPngBytes, flush: true);
+      customNamingFile.writeAsBytesSync(_kTestPngBytes, flush: true);
+
+      final fakePlates = FakeLocalPlateService(
+        nextPickedPathsBySlot: {
+          kCustomScenePlateSlot: customSceneFile.path,
+          kCustomNamingPlateSlot: customNamingFile.path,
+        },
+        launchResult: true,
+      );
+
+      final store = await _pumpApp(
+        tester,
+        size: const Size(390, 844),
+        localPlateService: fakePlates,
+        initialSettings: const PrivacySettings(
+          hcpAttested: true,
+          acceptedTosVersion: kCurrentTosVersion,
+          highContrastMode: true,
+          textScaleFactor: 1.3,
+        ),
+      );
+
+      // 1. Open Settings & verify NIHSS Visual Plates card + clickable NINDS buttons at 1.3x
+      await tester.tap(find.byTooltip('Settings & About'));
+      await tester.pumpAndSettle();
+      final settingsScroll = find.byType(Scrollable).first;
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_nihss_visual_plates_card')),
+        250,
+        scrollable: settingsScroll,
+      );
+      expect(find.text('NIHSS Visual Plates (Scene & Naming)'), findsOneWidget);
+      expect(find.textContaining('not verified or validated'), findsOneWidget);
+      expect(find.textContaining('third-party copyright'), findsOneWidget);
+      expect(find.text('Default unvalidated placeholder'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+
+      // Click Open Official NINDS NIHSS PDF from the Visual Plates card
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_plates_open_official_ninds_button')),
+        200,
+        scrollable: settingsScroll,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_plates_open_official_ninds_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('settings_plates_open_official_ninds_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(fakePlates.openedUrls, [kNihssOfficialNinds2025Url]);
+      expect(tester.takeException(), isNull);
+
+      // Upload custom Naming plate from Settings -> status updates & Reset button appears
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_upload_naming_plate_button')),
+        200,
+        scrollable: settingsScroll,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_upload_naming_plate_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('settings_upload_naming_plate_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(fakePlates.pickedSlots, [kCustomNamingPlateSlot]);
+      expect(store.load().customNamingImagePath, customNamingFile.path);
+      expect(find.text('Custom local plate active (offline)'), findsOneWidget);
+      expect(
+        find.byKey(const Key('settings_reset_naming_plate_button')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      // Verify About & References clickable Open button also calls openExternalUrl
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_open_official_ninds_link_button')),
+        300,
+        scrollable: settingsScroll,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_open_official_ninds_link_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('settings_open_official_ninds_link_button')),
+      );
+      await tester.pumpAndSettle();
+      expect(fakePlates.openedUrls.length, 2);
+      expect(fakePlates.openedUrls.last, kNihssOfficialNinds2025Url);
+      expect(tester.takeException(), isNull);
+
+      // Navigate back to Home -> open Stroke Code -> open Bedside Stimuli sheet
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Bedside Stimuli (March 2025 NINDS)'));
+      await tester.pumpAndSettle();
+
+      // 2. Scene tab starts on default placeholder -> tap Open Official NINDS NIHSS & Use My Own Image
+      final defaultSceneImg = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((defaultSceneImg.image as AssetImage).assetName, kNihssStwokeSceneAsset);
+      expect(find.textContaining('Not verified or validated'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('open_official_ninds_link_scene')));
+      await tester.pumpAndSettle();
+      expect(fakePlates.openedUrls.length, 3);
+      expect(fakePlates.openedUrls.last, kNihssOfficialNinds2025Url);
+
+      await tester.tap(find.byKey(const Key('use_custom_image_scene')));
+      await tester.pumpAndSettle();
+      expect(fakePlates.pickedSlots, [kCustomNamingPlateSlot, kCustomScenePlateSlot]);
+      expect(store.load().customSceneImagePath, customSceneFile.path);
+
+      // Scene tab now renders Image.file with the local custom badge and zero overflow
+      final customSceneImg = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((customSceneImg.image as FileImage).file.path, customSceneFile.path);
+      expect(
+        find.text('Using your local custom plate · Change in Settings'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      // 3. Naming tab already renders the custom image uploaded from Settings
+      await tester.tap(find.text('Naming'));
+      await tester.pumpAndSettle();
+      final customNamingImg = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(InteractiveViewer),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((customNamingImg.image as FileImage).file.path, customNamingFile.path);
+      expect(
+        find.text('Using your local custom plate · Change in Settings'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      // Close sheet -> go back to Settings -> Reset both plates to default
+      await tester.tap(find.byTooltip('Close stimuli viewer'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings & About'));
+      await tester.pumpAndSettle();
+
+      final settingsScroll2 = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_reset_scene_plate_button')),
+        250,
+        scrollable: settingsScroll2,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_reset_scene_plate_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('settings_reset_scene_plate_button')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_reset_naming_plate_button')),
+        200,
+        scrollable: settingsScroll2,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('settings_reset_naming_plate_button')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('settings_reset_naming_plate_button')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(store.load().customSceneImagePath, isNull);
+      expect(store.load().customNamingImagePath, isNull);
+      expect(
+        fakePlates.deletedPaths,
+        containsAll([customSceneFile.path, customNamingFile.path]),
+      );
+      expect(find.text('Default unvalidated placeholder'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     },
   );

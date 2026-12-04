@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/legal/legal_documents.dart';
+import '../core/media/local_plate_service.dart';
 import '../core/privacy/privacy_settings.dart';
 import '../core/speech/bedside_tts_service.dart';
 import '../data/repositories/case_repository.dart';
@@ -31,6 +32,12 @@ final bedsideTtsProvider = Provider<BedsideTtsService>((ref) {
     service.dispose();
   });
   return service;
+});
+
+/// Local on-device custom NIHSS visual plate picker/storage & external URL launcher.
+/// Overridable with [FakeLocalPlateService] in unit/widget tests.
+final localPlateServiceProvider = Provider<LocalPlateService>((ref) {
+  return DeviceLocalPlateService();
 });
 
 class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
@@ -95,6 +102,52 @@ class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
   Future<void> setEnablePediatricSection(bool enabled) async {
     state = state.copyWith(enablePediatricSection: enabled);
     await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setCustomSceneImagePath(String? path) async {
+    final trimmed = path?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      await clearCustomSceneImage();
+      return;
+    }
+    final previous = state.customSceneImagePath;
+    if (previous != null && previous != trimmed) {
+      await ref.read(localPlateServiceProvider).deleteLocalPlate(previous);
+    }
+    state = state.copyWith(customSceneImagePath: trimmed);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> setCustomNamingImagePath(String? path) async {
+    final trimmed = path?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      await clearCustomNamingImage();
+      return;
+    }
+    final previous = state.customNamingImagePath;
+    if (previous != null && previous != trimmed) {
+      await ref.read(localPlateServiceProvider).deleteLocalPlate(previous);
+    }
+    state = state.copyWith(customNamingImagePath: trimmed);
+    await ref.read(privacySettingsStoreProvider).save(state);
+  }
+
+  Future<void> clearCustomSceneImage() async {
+    final previous = state.customSceneImagePath;
+    state = state.copyWith(clearCustomSceneImagePath: true);
+    await ref.read(privacySettingsStoreProvider).save(state);
+    if (previous != null) {
+      await ref.read(localPlateServiceProvider).deleteLocalPlate(previous);
+    }
+  }
+
+  Future<void> clearCustomNamingImage() async {
+    final previous = state.customNamingImagePath;
+    state = state.copyWith(clearCustomNamingImagePath: true);
+    await ref.read(privacySettingsStoreProvider).save(state);
+    if (previous != null) {
+      await ref.read(localPlateServiceProvider).deleteLocalPlate(previous);
+    }
   }
 }
 

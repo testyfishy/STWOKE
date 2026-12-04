@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../core/legal/legal_documents.dart';
+import '../../core/media/local_plate_service.dart';
 import '../../core/privacy/privacy_settings.dart';
 import '../../domain/models/nihss_models.dart';
 import '../../state/app_providers.dart';
@@ -26,6 +29,75 @@ class SettingsAndAboutScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Copied $label to clipboard'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _openOfficialNindsUrl(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final launched = await ref
+        .read(localPlateServiceProvider)
+        .openExternalUrl(kNihssOfficialNinds2025Url);
+    if (launched || !context.mounted) return;
+    await Clipboard.setData(
+      const ClipboardData(text: kNihssOfficialNinds2025Url),
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Could not open browser — copied official NINDS link to clipboard',
+        ),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _uploadCustomPlate(
+    BuildContext context,
+    WidgetRef ref, {
+    required String slotName,
+    required String label,
+  }) async {
+    final savedPath = await ref
+        .read(localPlateServiceProvider)
+        .pickAndSavePlateImage(slotName);
+    if (savedPath == null || savedPath.trim().isEmpty) return;
+
+    final notifier = ref.read(privacySettingsProvider.notifier);
+    if (slotName == kCustomScenePlateSlot) {
+      await notifier.setCustomSceneImagePath(savedPath);
+    } else if (slotName == kCustomNamingPlateSlot) {
+      await notifier.setCustomNamingImagePath(savedPath);
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Saved local custom $label plate on this device.'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _resetCustomPlate(
+    BuildContext context,
+    WidgetRef ref, {
+    required String slotName,
+    required String label,
+  }) async {
+    final notifier = ref.read(privacySettingsProvider.notifier);
+    if (slotName == kCustomScenePlateSlot) {
+      await notifier.clearCustomSceneImage();
+    } else if (slotName == kCustomNamingPlateSlot) {
+      await notifier.clearCustomNamingImage();
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Reset $label plate to default placeholder.'),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -393,6 +465,124 @@ class SettingsAndAboutScreen extends ConsumerWidget {
 
                 const SizedBox(height: 24),
 
+                // (b2) NIHSS Visual Plates (Scene & Naming)
+                _SectionHeader(
+                  icon: Icons.photo_library_outlined,
+                  title: 'NIHSS Visual Plates (Scene & Naming)',
+                  subtitle:
+                      'Open the official NINDS March 2025 PDF or import your own local offline reference images.',
+                  color: palette.accent,
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  key: const Key('settings_nihss_visual_plates_card'),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: palette.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: palette.isHighContrast
+                                  ? palette.strongBorder
+                                  : palette.border,
+                              width: palette.borderWidth,
+                            ),
+                          ),
+                          child: Text(
+                            'Bundled Scene and Naming line art is original and not verified or validated (built with AI assistance) because official NIHSS visual plates carry third-party copyright and are not bundled.\n\n'
+                            'You can (1) open the official March 2025 NINDS PDF booklet from ninds.nih.gov, or (2) upload your own locally authorized Scene and Naming images from Photos or Files to display privately offline on this device.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: palette.onSurface,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            key: const Key(
+                              'settings_plates_open_official_ninds_button',
+                            ),
+                            onPressed: () => _openOfficialNindsUrl(context, ref),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: palette.accent,
+                              side: BorderSide(
+                                color: palette.isHighContrast
+                                    ? palette.strongBorder
+                                    : palette.accent,
+                                width: palette.borderWidth,
+                              ),
+                              minimumSize: const Size.fromHeight(44),
+                            ),
+                            icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                            label: const Text(
+                              'Open Official NINDS NIHSS PDF',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                        const Divider(height: 24),
+                        _CustomPlateSlotRow(
+                          title: 'Action Scene Plate (Item 9)',
+                          defaultAssetPath: kNihssStwokeSceneAsset,
+                          customImagePath: settings.customSceneImagePath,
+                          uploadButtonKey: const Key(
+                            'settings_upload_scene_plate_button',
+                          ),
+                          resetButtonKey: const Key(
+                            'settings_reset_scene_plate_button',
+                          ),
+                          onUpload: () => _uploadCustomPlate(
+                            context,
+                            ref,
+                            slotName: kCustomScenePlateSlot,
+                            label: 'Scene',
+                          ),
+                          onReset: () => _resetCustomPlate(
+                            context,
+                            ref,
+                            slotName: kCustomScenePlateSlot,
+                            label: 'Scene',
+                          ),
+                        ),
+                        const Divider(height: 20),
+                        _CustomPlateSlotRow(
+                          title: 'Object Naming Plate (Item 9)',
+                          defaultAssetPath: kNihssStwokeNamingAsset,
+                          customImagePath: settings.customNamingImagePath,
+                          uploadButtonKey: const Key(
+                            'settings_upload_naming_plate_button',
+                          ),
+                          resetButtonKey: const Key(
+                            'settings_reset_naming_plate_button',
+                          ),
+                          onUpload: () => _uploadCustomPlate(
+                            context,
+                            ref,
+                            slotName: kCustomNamingPlateSlot,
+                            label: 'Naming',
+                          ),
+                          onReset: () => _resetCustomPlate(
+                            context,
+                            ref,
+                            slotName: kCustomNamingPlateSlot,
+                            label: 'Naming',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
                 // (c) Zero-PHI Privacy & Data
                 _SectionHeader(
                   icon: Icons.shield_outlined,
@@ -610,11 +800,26 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Text(
-                                kNihssOfficialNinds2025Url,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: palette.accent,
-                                  fontWeight: FontWeight.w600,
+                              InkWell(
+                                key: const Key(
+                                  'settings_official_ninds_url_link',
+                                ),
+                                onTap: () =>
+                                    _openOfficialNindsUrl(context, ref),
+                                borderRadius: BorderRadius.circular(4),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    kNihssOfficialNinds2025Url,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: palette.accent,
+                                      fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.underline,
+                                      decorationColor: palette.accent,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -623,7 +828,31 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                                 runSpacing: 6,
                                 children: [
                                   OutlinedButton.icon(
-                                    key: const Key('settings_copy_official_ninds_link_button'),
+                                    key: const Key(
+                                      'settings_open_official_ninds_link_button',
+                                    ),
+                                    onPressed: () =>
+                                        _openOfficialNindsUrl(context, ref),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: palette.accent,
+                                      visualDensity: VisualDensity.compact,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.open_in_new_rounded,
+                                      size: 16,
+                                    ),
+                                    label: const Text('Open'),
+                                  ),
+                                  OutlinedButton.icon(
+                                    key: const Key(
+                                      'settings_copy_official_ninds_link_button',
+                                    ),
                                     onPressed: () => _copyText(
                                       context,
                                       value: kNihssOfficialNinds2025Url,
@@ -631,13 +860,17 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                                     ),
                                     style: OutlinedButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
-                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 10,
                                         vertical: 6,
                                       ),
                                     ),
-                                    icon: const Icon(Icons.copy_outlined, size: 16),
+                                    icon: const Icon(
+                                      Icons.copy_outlined,
+                                      size: 16,
+                                    ),
                                     label: const Text('Copy official NINDS link'),
                                   ),
                                 ],
@@ -1024,6 +1257,167 @@ class _ReferenceItem extends StatelessWidget {
             color: palette.mutedText,
             height: 1.4,
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CustomPlateSlotRow extends StatelessWidget {
+  const _CustomPlateSlotRow({
+    required this.title,
+    required this.defaultAssetPath,
+    required this.customImagePath,
+    required this.uploadButtonKey,
+    required this.resetButtonKey,
+    required this.onUpload,
+    required this.onReset,
+  });
+
+  final String title;
+  final String defaultAssetPath;
+  final String? customImagePath;
+  final Key uploadButtonKey;
+  final Key resetButtonKey;
+  final VoidCallback onUpload;
+  final VoidCallback onReset;
+
+  File? _resolveExistingFile(String? path) {
+    final trimmed = path?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final file = File(trimmed);
+    return file.existsSync() ? file : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = ClinicalPalette.of(context);
+    final customFile = _resolveExistingFile(customImagePath);
+    final hasCustomPath =
+        customImagePath != null && customImagePath!.trim().isNotEmpty;
+    final isActive = customFile != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 68,
+              height: 52,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: isActive
+                      ? palette.clear
+                      : (palette.isHighContrast
+                          ? palette.strongBorder
+                          : palette.border),
+                  width: isActive ? 1.8 : palette.borderWidth,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: isActive
+                      ? Image.file(
+                          customFile,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => Image.asset(
+                            defaultAssetPath,
+                            fit: BoxFit.contain,
+                          ),
+                        )
+                      : Image.asset(
+                          defaultAssetPath,
+                          fit: BoxFit.contain,
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Icon(
+                        isActive
+                            ? Icons.check_circle_outline_rounded
+                            : Icons.info_outline_rounded,
+                        size: 14,
+                        color: isActive ? palette.clear : palette.mutedText,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          isActive
+                              ? 'Custom local plate active (offline)'
+                              : 'Default unvalidated placeholder',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: isActive ? palette.clear : palette.mutedText,
+                            fontWeight:
+                                isActive ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            OutlinedButton.icon(
+              key: uploadButtonKey,
+              onPressed: onUpload,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: palette.accent,
+                visualDensity: VisualDensity.compact,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+              ),
+              icon: const Icon(Icons.add_photo_alternate_outlined, size: 16),
+              label: Text(isActive ? 'Replace Image' : 'Upload Image'),
+            ),
+            if (hasCustomPath)
+              TextButton.icon(
+                key: resetButtonKey,
+                onPressed: onReset,
+                style: TextButton.styleFrom(
+                  foregroundColor: palette.critical,
+                  visualDensity: VisualDensity.compact,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                ),
+                icon: const Icon(Icons.restore_outlined, size: 16),
+                label: const Text('Reset to Default'),
+              ),
+          ],
         ),
       ],
     );

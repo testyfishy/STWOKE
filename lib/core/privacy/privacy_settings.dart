@@ -56,6 +56,8 @@ class PrivacySettings {
     this.colorBlindMode = ColorBlindMode.standard,
     this.textScaleFactor = 1.0,
     this.enablePediatricSection = true,
+    this.customSceneImagePath,
+    this.customNamingImagePath,
   });
 
   /// Supported discrete text-scaling presets for bedside legibility.
@@ -107,6 +109,12 @@ class PrivacySettings {
   /// Allows adult-only clinicians to completely hide Pediatric Stroke entry points.
   final bool enablePediatricSection;
 
+  /// Optional 100% local on-device file path for clinician-imported NIHSS Item 9 Scene plate.
+  final String? customSceneImagePath;
+
+  /// Optional 100% local on-device file path for clinician-imported NIHSS Item 9 Naming plate.
+  final String? customNamingImagePath;
+
   PrivacySettings copyWith({
     bool? hcpAttested,
     String? acceptedTosVersion,
@@ -119,6 +127,10 @@ class PrivacySettings {
     ColorBlindMode? colorBlindMode,
     double? textScaleFactor,
     bool? enablePediatricSection,
+    String? customSceneImagePath,
+    bool clearCustomSceneImagePath = false,
+    String? customNamingImagePath,
+    bool clearCustomNamingImagePath = false,
   }) {
     return PrivacySettings(
       hcpAttested: hcpAttested ?? this.hcpAttested,
@@ -136,6 +148,12 @@ class PrivacySettings {
           : this.textScaleFactor,
       enablePediatricSection:
           enablePediatricSection ?? this.enablePediatricSection,
+      customSceneImagePath: clearCustomSceneImagePath
+          ? null
+          : (customSceneImagePath ?? this.customSceneImagePath),
+      customNamingImagePath: clearCustomNamingImagePath
+          ? null
+          : (customNamingImagePath ?? this.customNamingImagePath),
     );
   }
 }
@@ -155,6 +173,14 @@ class PrivacySettingsStore {
   static const _kColorBlindMode = 'stwoke_color_blind_mode';
   static const _kTextScaleFactor = 'stwoke_text_scale_factor';
   static const _kEnablePediatricSection = 'stwoke_enable_pediatric_section';
+  static const _kCustomSceneImagePath = 'stwoke_custom_scene_image_path';
+  static const _kCustomNamingImagePath = 'stwoke_custom_naming_image_path';
+
+  static String? _nonEmptyOrNull(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    return trimmed;
+  }
 
   PrivacySettings load() {
     final themeStr = _prefs.getString(_kThemeMode) ?? 'dark';
@@ -178,6 +204,12 @@ class PrivacySettingsStore {
       ),
       textScaleFactor: PrivacySettings.normalizeTextScale(rawScale),
       enablePediatricSection: _prefs.getBool(_kEnablePediatricSection) ?? true,
+      customSceneImagePath: _nonEmptyOrNull(
+        _prefs.getString(_kCustomSceneImagePath),
+      ),
+      customNamingImagePath: _nonEmptyOrNull(
+        _prefs.getString(_kCustomNamingImagePath),
+      ),
     );
   }
 
@@ -204,5 +236,17 @@ class PrivacySettingsStore {
       _kEnablePediatricSection,
       settings.enablePediatricSection,
     );
+    final scenePath = _nonEmptyOrNull(settings.customSceneImagePath);
+    if (scenePath != null) {
+      await _prefs.setString(_kCustomSceneImagePath, scenePath);
+    } else {
+      await _prefs.remove(_kCustomSceneImagePath);
+    }
+    final namingPath = _nonEmptyOrNull(settings.customNamingImagePath);
+    if (namingPath != null) {
+      await _prefs.setString(_kCustomNamingImagePath, namingPath);
+    } else {
+      await _prefs.remove(_kCustomNamingImagePath);
+    }
   }
 }
