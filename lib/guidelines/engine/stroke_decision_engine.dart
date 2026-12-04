@@ -817,16 +817,29 @@ class StrokeDecisionEngine {
     late final EvidenceTag ivtEvidence;
 
     if (hitReasons.isNotEmpty) {
+      final hasBpRefractory =
+          state.hitAbsoluteContraindications.contains('vital_bp_refractory');
+      final bpOnly = hasBpRefractory &&
+          state.hitAbsoluteContraindications.length == 1;
       ivtStatus = IvtDecisionStatus.contraindicatedShortCircuit;
       ivtHeadline = 'IVT CONTRAINDICATED — Short-Circuit to EVT / Medical';
-      ivtDetail =
-          'Table 8 Tier 3 Absolute Contraindication present (${hitReasons.join(", ")}). Do NOT administer Tenecteplase or Alteplase. Proceed immediately to EVT evaluation below.';
-      ivtEvidence = const EvidenceTag(
-        section: '2026 Table 8 (Tier 3 Absolute · e367)',
-        cor: 'Absolute Contraindication',
-        loe: 'Table 8',
-        rationaleSummary:
-            'Tier 3 items carry high hemorrhagic risk and short-circuit IV thrombolysis immediately so EVT mobilization is not delayed.',
+      ivtDetail = bpOnly
+          ? 'Objective Vital Exclusion present (${hitReasons.join(", ")}). BP must be safely lowered and maintained <185/110 mmHg before IVT — do NOT administer Tenecteplase or Alteplase. Proceed immediately to EVT evaluation below.'
+          : 'Absolute IVT Exclusion present (${hitReasons.join(", ")}). Do NOT administer Tenecteplase or Alteplase. Proceed immediately to EVT evaluation below.';
+      ivtEvidence = EvidenceTag(
+        section: bpOnly
+            ? '2026 Sec 4.3 Rec 5 · Table 8'
+            : (hasBpRefractory
+                ? '2026 Table 8 (Tier 3 · e367) · Sec 4.3 Rec 5'
+                : '2026 Table 8 (Tier 3 Absolute · e367)'),
+        cor: bpOnly ? 'Absolute Exclusion' : 'Absolute Contraindication',
+        loe: bpOnly ? 'LOE B-NR' : 'Table 8',
+        rationaleSummary: bpOnly
+            ? 'Pre-IVT BP must be <185/110 mmHg (COR 1 B-NR); refractory hypertension short-circuits IVT so EVT mobilization is not delayed.'
+            : 'Objective coagulopathy/BP cutoffs and Table 8 Tier 3 items carry high hemorrhagic risk and short-circuit IV thrombolysis immediately so EVT mobilization is not delayed.',
+        fdaLabelNote: hasBpRefractory
+            ? 'TNKase FDA Sec 5.1 (Rev 02/2025) also flags SBP >175 mmHg or DBP >110 mmHg as a bleeding precaution.'
+            : null,
       );
     } else if (requiresDisablingGate && state.disablingDeficit == false) {
       ivtStatus = IvtDecisionStatus.minorNonDisablingNoIvt;
@@ -859,7 +872,7 @@ class StrokeDecisionEngine {
       ivtStatus = IvtDecisionStatus.pendingInputs;
       ivtHeadline = 'Set LKW Time or Categorical Window';
       ivtDetail =
-          'Enter Last Known Well in the Clock tab or select one of the 6 2026 AHA/ASA time windows above to evaluate IVT and EVT candidacy.';
+          'Set Last Known Well (or manual time window) in the Clock tab to evaluate IVT and EVT candidacy.';
       ivtEvidence = const EvidenceTag(
         section: 'Sec 4.6.1–4.6.3',
         cor: 'COR 1',
@@ -1650,7 +1663,7 @@ class StrokeDecisionEngine {
         status: EvtDecisionStatus.pendingSelectionCriteria,
         headline: 'Set Time Window to Finalize Anterior LVO EVT Eligibility',
         detail:
-            'Select LKW window above (0–6h vs 6–24h) to apply exact 2026 Figure 3 ASPECTS and pre-stroke mRS rules.',
+            'Set Last Known Well or manual time window in the Clock tab (0–6h vs 6–24h) to apply exact 2026 Figure 3 ASPECTS and pre-stroke mRS rules.',
         evidence: const EvidenceTag(
           section: 'Sec 4.7.2 Recs 1–6',
           cor: 'COR 1',
@@ -2165,14 +2178,22 @@ class StrokeDecisionEngine {
     late final EvidenceTag ivtEvidence;
 
     if (hitReasons.isNotEmpty) {
+      final hasBpRefractory =
+          state.hitAbsoluteContraindications.contains('vital_bp_refractory');
+      final bpOnly = hasBpRefractory &&
+          state.hitAbsoluteContraindications.length == 1;
       ivtStatus = IvtDecisionStatus.contraindicatedShortCircuit;
       ivtHeadline = 'Pediatric IVT Contraindicated — Short-Circuit to EVT / Medical';
       ivtDetail =
           'Absolute exclusion present (${hitReasons.join(", ")}). Evaluate Pediatric EVT candidacy below.';
-      ivtEvidence = const EvidenceTag(
-        section: '2026 Table 8 (Tier 3 Absolute)',
-        cor: 'Absolute Contraindication',
-        loe: 'Table 8',
+      ivtEvidence = EvidenceTag(
+        section: bpOnly
+            ? '2026 Sec 4.3 · Table 8'
+            : (hasBpRefractory
+                ? '2026 Table 8 (Tier 3 Absolute) · Sec 4.3'
+                : '2026 Table 8 (Tier 3 Absolute)'),
+        cor: bpOnly ? 'Absolute Exclusion' : 'Absolute Contraindication',
+        loe: bpOnly ? 'LOE B-NR' : 'Table 8',
       );
     } else if (ageBand == PediatricAgeBandIds.neonateLe28d) {
       ivtStatus = IvtDecisionStatus.outsideIvtWindow;

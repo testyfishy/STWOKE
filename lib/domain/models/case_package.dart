@@ -146,7 +146,10 @@ class CaseDecisionState {
   final bool? disablingDeficit;
   final Set<ClinicalLandmark> selectedLandmarks;
 
-  /// Tier 3 Absolute Contraindication IDs (any hit short-circuits IVT).
+  /// Tier 3 Absolute Contraindication & Objective Lab/Vital Instant-Exclusion IDs
+  /// (e.g., `lab_plt_lt_100k`, `lab_inr_gt_1_7`, `lab_aptt_gt_40s`, `lab_pt_gt_15s`,
+  /// `vital_bp_refractory`, Table 8 Tier 3 IDs, or legacy `severe_coagulopathy`).
+  /// Any hit immediately short-circuits IVT while preserving EVT evaluation.
   final Set<String> hitAbsoluteContraindications;
 
   /// Optional Tier 2 Relative Contraindication IDs flagged for individualized review.

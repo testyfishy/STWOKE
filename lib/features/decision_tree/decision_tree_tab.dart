@@ -11,9 +11,14 @@ import '../../state/app_providers.dart';
 import 'antiplatelet_flowchart_widget.dart';
 
 class DecisionTreeTab extends ConsumerStatefulWidget {
-  const DecisionTreeTab({super.key, required this.casePackage});
+  const DecisionTreeTab({
+    super.key,
+    required this.casePackage,
+    this.onOpenClockTab,
+  });
 
   final CasePackage casePackage;
+  final VoidCallback? onOpenClockTab;
 
   @override
   ConsumerState<DecisionTreeTab> createState() => _DecisionTreeTabState();
@@ -77,15 +82,60 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
     await _updateDecision(ds.copyWith(hitRelativeContraindications: nextRel));
   }
 
+  Future<void> _toggleRelativeGroup(List<String> ids) async {
+    final ds = widget.casePackage.decisionState;
+    final nextRel = Set<String>.from(ds.hitRelativeContraindications);
+    final anySelected = ids.any(nextRel.contains);
+    if (anySelected) {
+      nextRel.removeAll(ids);
+    } else {
+      nextRel.addAll(ids);
+    }
+    await _updateDecision(ds.copyWith(hitRelativeContraindications: nextRel));
+  }
+
+  String _formatLkwStripValue(LkwWindowCategory? window, int? elapsedMinutes) {
+    if (window == null) return 'Not set';
+    if (elapsedMinutes != null &&
+        window != LkwWindowCategory.wakeUpUnknown) {
+      final safeMins = elapsedMinutes < 0 ? 0 : elapsedMinutes;
+      final hours = safeMins ~/ 60;
+      final mins = safeMins % 60;
+      final elapsedLabel = hours == 0
+          ? '${mins}m'
+          : (mins == 0 ? '${hours}h' : '${hours}h ${mins}m');
+      return '$elapsedLabel · ${window.shortLabel}';
+    }
+    return window.shortLabel;
+  }
+
   @override
   Widget build(BuildContext context) {
     final pkg = widget.casePackage;
     final ds = pkg.decisionState;
     final latestNihss = pkg.latestNihss?.totalScore;
     final window = pkg.metrics.effectiveWindow();
+    final elapsedLkwMins = pkg.metrics.elapsedSinceLkwMinutes();
+    final lkwStripText = _formatLkwStripValue(window, elapsedLkwMins);
     final settings = ref.watch(privacySettingsProvider);
     final palette = ClinicalPalette.of(context);
     final theme = Theme.of(context);
+
+    final batheStatusText = switch (ds.disablingDeficit) {
+      true => 'Disabling',
+      false => 'Non-Disabling',
+      null => 'Pending',
+    };
+    final batheStatusColor = switch (ds.disablingDeficit) {
+      true => palette.caution,
+      false => palette.accent,
+      null => palette.mutedText,
+    };
+    final batheStatusSurface = switch (ds.disablingDeficit) {
+      true => palette.cautionSurface,
+      false => palette.accentSurface,
+      null => palette.surface,
+    };
 
     final eval = _engine.evaluate(
       pathwayMode: pkg.pathwayMode,
@@ -150,10 +200,12 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
     final isAntiplateletFlowchartExpanded =
         _expandAntiplateletFlowchartOverride ?? autoExpandAntiplateletFlowchart;
 
-    return ListView(
+    return SingleChildScrollView(
       key: const Key('decision_tree_list'),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         // Verified Guideline Status Banner
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -200,8 +252,9 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
         ),
         const SizedBox(height: 12),
 
-        // 1. Presentation & Baseline Gate
+        // 1. Synced Case Context + Binary CT Bleed / Glucose Gate (Zero Duplicate Time Entry)
         Card(
+          key: const Key('decision_tree_context_card'),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -214,7 +267,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                   runSpacing: 8,
                   children: [
                     Text(
-                      '1. Presentation & Baseline Gate',
+                      'Case Context & CT Gate',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -255,39 +308,103 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  '2026 AHA/ASA Time Window (Synced with Clock Tab)',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: palette.mutedText,
-                  ),
-                ),
-                const SizedBox(height: 6),
+
+                // Synced Case Package Status Strip: LKW Window, NIHSS, BATHE
                 Wrap(
+                  key: const Key('decision_tree_synced_strip'),
                   spacing: 6,
                   runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    for (final cat in LkwWindowCategory.values)
-                      ChoiceChip(
-                        label: Text(cat.shortLabel),
-                        selected: window == cat,
-                        onSelected: (_) async {
-                          await ref.read(casesProvider.notifier).updateCase(
-                                pkg.copyWith(
-                                  metrics: pkg.metrics
-                                      .copyWith(manualWindowOverride: cat),
-                                ),
-                              );
-                        },
+                    _SyncedStatusPill(
+                      key: const Key('tree_status_lkw'),
+                      icon: Icons.schedule,
+                      label: 'LKW Window',
+                      value: lkwStripText,
+                      accentColor: window == null
+                          ? palette.caution
+                          : (window == LkwWindowCategory.under4_5h
+                              ? palette.clear
+                              : palette.caution),
+                      surfaceColor: window == null
+                          ? palette.cautionSurface
+                          : (window == LkwWindowCategory.under4_5h
+                              ? palette.clearSurface
+                              : palette.cautionSurface),
+                      onTap: widget.onOpenClockTab,
+                    ),
+                    if (window == null && widget.onOpenClockTab != null)
+                      ActionChip(
+                        key: const Key('tree_set_time_in_clock_chip'),
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: palette.accentSurface,
+                        side: BorderSide(
+                          color: palette.accent,
+                          width: palette.borderWidth,
+                        ),
+                        avatar: Icon(
+                          Icons.schedule_outlined,
+                          size: 16,
+                          color: palette.accent,
+                        ),
+                        label: Text(
+                          'Set Time in Clock →',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                            color: palette.accent,
+                          ),
+                        ),
+                        onPressed: widget.onOpenClockTab,
                       ),
+                    _SyncedStatusPill(
+                      key: const Key('tree_status_nihss'),
+                      icon: Icons.fact_check_outlined,
+                      label: isPeds ? 'PedNIHSS' : 'NIHSS',
+                      value: latestNihss != null ? '$latestNihss' : 'Pending',
+                      accentColor: latestNihss != null
+                          ? (isPeds ? palette.pediatric : palette.accent)
+                          : palette.mutedText,
+                      surfaceColor: latestNihss != null
+                          ? (isPeds
+                              ? palette.pediatricSurface
+                              : palette.accentSurface)
+                          : palette.surface,
+                    ),
+                    _SyncedStatusPill(
+                      key: const Key('tree_status_bathe'),
+                      icon: Icons.accessibility_new,
+                      label: 'BATHE',
+                      value: batheStatusText,
+                      accentColor: batheStatusColor,
+                      surfaceColor: batheStatusSurface,
+                    ),
                   ],
                 ),
+
                 const SizedBox(height: 12),
-                // POC Glucose & NCCT Quick Buttons
+
+                // Single Clean Binary Intracranial Bleed Gate + POC Glucose Checked
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 10,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    _BinaryCtBleedGate(
+                      value: ds.ncctShowsIch,
+                      onChanged: (showsIch) => _updateDecision(
+                        ds.copyWith(
+                          ncctShowsIch: showsIch,
+                          hitAbsoluteContraindications: showsIch
+                              ? ds.hitAbsoluteContraindications
+                              : (Set<String>.from(
+                                  ds.hitAbsoluteContraindications,
+                                )..remove('ich_on_ncct')),
+                        ),
+                      ),
+                    ),
                     FilterChip(
+                      key: const Key('tree_poc_glucose_chip'),
                       avatar: Icon(
                         ds.glucoseChecked
                             ? Icons.check_circle
@@ -302,26 +419,6 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                       selectedColor: palette.clearSurface,
                       onSelected: (v) =>
                           _updateDecision(ds.copyWith(glucoseChecked: v)),
-                    ),
-                    ChoiceChip(
-                      label: const Text('NCCT / MRI: No ICH'),
-                      selected: ds.ncctShowsIch == false,
-                      selectedColor: palette.clearSurface,
-                      onSelected: (_) => _updateDecision(
-                        ds.copyWith(
-                          ncctShowsIch: false,
-                          hitAbsoluteContraindications:
-                              Set<String>.from(ds.hitAbsoluteContraindications)
-                                ..remove('ich_on_ncct'),
-                        ),
-                      ),
-                    ),
-                    ChoiceChip(
-                      label: const Text('NCCT / MRI: ICH PRESENT'),
-                      selected: ds.ncctShowsIch == true,
-                      selectedColor: palette.criticalSurface,
-                      onSelected: (_) =>
-                          _updateDecision(ds.copyWith(ncctShowsIch: true)),
                     ),
                   ],
                 ),
@@ -379,7 +476,336 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
 
         const SizedBox(height: 12),
 
-        // 2. Minor Stroke (NIHSS 0-5) Disabling Deficit Gate (BATHE Criteria)
+        // 2. RAPID IVT EXCLUSION SCREEN — TOP PRIORITY ("Fastest Way to Contraindicate IVT")
+        // Row A: Objective Lab & Vital Instant-Exclusion Chips
+        // Row B: Continuous Rapid-Fire 2026 Table 8 Absolute Contraindications + Clear CTA
+        // Row C: High-Yield 2026 Relative Exclusions Quick Strip (Amber) + All 18 Relative & 9 Benefit > Risk Drawer
+        if (showContraindicationsCard) ...[
+          Card(
+            key: const Key('rapid_exclusion_card'),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: eval.isIvtShortCircuited
+                    ? palette.critical
+                    : (ds.contraindicationsCleared
+                        ? palette.clear
+                        : palette.critical),
+                width: palette.isHighContrast ? 2.0 : 1.4,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Icon(
+                        eval.isIvtShortCircuited
+                            ? Icons.block
+                            : (ds.contraindicationsCleared
+                                ? Icons.verified_outlined
+                                : Icons.bolt_rounded),
+                        color: eval.isIvtShortCircuited
+                            ? palette.critical
+                            : (ds.contraindicationsCleared
+                                ? palette.clear
+                                : palette.critical),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Rapid IVT Exclusion Screen',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        key: const Key('rapid_exclusion_edit_toggle'),
+                        onPressed: () => setState(
+                          () => _expandContraindicationsOverride =
+                              !showAbsoluteWall,
+                        ),
+                        child: Text(showAbsoluteWall ? 'Hide' : 'Edit'),
+                      ),
+                    ],
+                  ),
+                  if (eval.isIvtShortCircuited && !showAbsoluteWall) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Short-circuited due to: ${eval.shortCircuitReasons.join(" · ")}. Moved straight to EVT below.',
+                      style: TextStyle(
+                        color: palette.critical,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ] else if (ds.contraindicationsCleared &&
+                      !showAbsoluteWall) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Objective labs/BP & all Table 8 absolute contraindications screened negative.',
+                      style: TextStyle(
+                        color: palette.clear,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                  if (showAbsoluteWall) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Tap ANY objective lab/BP cutoff or Table 8 absolute exclusion to stop IVT and jump straight to EVT.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.mutedText,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+
+                    // ROW A — Objective Lab & Vital Instant-Exclusion Chips
+                    Text(
+                      'Objective Labs & BP (1-Tap Instant IVT Stop)',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: palette.critical,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      key: const Key('rapid_exclusion_row_a'),
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final item in kObjectiveInstantExclusions)
+                          _QuickExclusionChip(
+                            key: Key('exclusion_chip_${item.id}'),
+                            label: item.chipLabel ?? item.shortTitle,
+                            selected: ds.hitAbsoluteContraindications
+                                .contains(item.id),
+                            icon: ds.hitAbsoluteContraindications
+                                    .contains(item.id)
+                                ? Icons.cancel
+                                : Icons.warning_amber_rounded,
+                            accentColor: palette.critical,
+                            surfaceColor: palette.criticalSurface,
+                            emphasizeUnselected: true,
+                            onTap: () =>
+                                _toggleAbsoluteContraindication(item.id),
+                          ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // ROW B — Continuous Rapid-Fire 2026 Table 8 Absolute Contraindications (8 remaining)
+                    Text(
+                      '2026 Table 8 Absolute Contraindications',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: palette.critical,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Column(
+                      key: const Key('rapid_exclusion_row_b'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final item
+                            in kRapidFireAbsoluteContraindications) ...[
+                          _Table8ContraTile(
+                            item: item,
+                            isSelected: ds.hitAbsoluteContraindications
+                                .contains(item.id),
+                            onTap: () =>
+                                _toggleAbsoluteContraindication(item.id),
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        key: const Key('clear_for_ivt_button'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: palette.clear,
+                          foregroundColor: theme.brightness == Brightness.dark
+                              ? const Color(0xFF001A0C)
+                              : Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                        onPressed: () async {
+                          await _updateDecision(
+                            ds.copyWith(
+                              hitAbsoluteContraindications: const {},
+                              contraindicationsCleared: true,
+                              ncctShowsIch: ds.ncctShowsIch == true
+                                  ? false
+                                  : ds.ncctShowsIch,
+                            ),
+                          );
+                          setState(
+                            () => _expandContraindicationsOverride = false,
+                          );
+                        },
+                        icon: const Icon(Icons.check_circle_outline),
+                        label: const Text('NONE PRESENT — CLEAR FOR IVT'),
+                      ),
+                    ),
+                  ],
+
+                  // ROW C — High-Yield 2026 Relative Exclusions Quick Strip (Amber — Does NOT auto-short-circuit)
+                  const Divider(height: 22),
+                  Text(
+                    'High-Yield Relative Exclusions (Individualize · Does NOT Auto-Stop IVT)',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: palette.caution,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    key: const Key('rapid_exclusion_row_c'),
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final spec in kHighYieldRelativeChips)
+                        _QuickExclusionChip(
+                          key: Key('relative_quick_${spec.keyId}'),
+                          label: spec.label,
+                          selected: spec.relativeIds.any(
+                            ds.hitRelativeContraindications.contains,
+                          ),
+                          icon: spec.relativeIds.any(
+                            ds.hitRelativeContraindications.contains,
+                          )
+                              ? Icons.warning_amber_rounded
+                              : Icons.info_outline,
+                          accentColor: palette.caution,
+                          surfaceColor: palette.cautionSurface,
+                          emphasizeUnselected: false,
+                          onTap: () => _toggleRelativeGroup(spec.relativeIds),
+                        ),
+                    ],
+                  ),
+
+                  // 1-Tap Collapsible All 18 Relative & 9 Benefit > Risk Drawer
+                  const SizedBox(height: 10),
+                  InkWell(
+                    key: const Key('all_relative_benefit_drawer_toggle'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(
+                      () => _expandRelativeAndBenefitDrawer =
+                          !_expandRelativeAndBenefitDrawer,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: 4,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.playlist_add_check_outlined,
+                            size: 20,
+                            color: palette.caution,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'All 18 Relative & 9 Benefit > Risk',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  ds.hitRelativeContraindications.isEmpty
+                                      ? '2026 Table 8 Tiers 2 & 1 · Tap to inspect or flag cautions'
+                                      : '${ds.hitRelativeContraindications.length} relative caution(s) flagged for individualized review',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: ds.hitRelativeContraindications.isEmpty
+                                        ? palette.mutedText
+                                        : palette.caution,
+                                    fontWeight:
+                                        ds.hitRelativeContraindications.isEmpty
+                                            ? FontWeight.w400
+                                            : FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            _expandRelativeAndBenefitDrawer
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            color: palette.mutedText,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_expandRelativeAndBenefitDrawer) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Tier 2 — Relative Contraindications (18 · Individualized Risk-Benefit)',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: palette.caution,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Tap any item to flag for bedside discussion (does NOT short-circuit IVT).',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: palette.mutedText,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final item in kIvtRelativeContraindications) ...[
+                      _Table8ContraTile(
+                        item: item,
+                        isSelected:
+                            ds.hitRelativeContraindications.contains(item.id),
+                        onTap: () => _toggleRelativeContraindication(item.id),
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                    const SizedBox(height: 12),
+                    Text(
+                      'Tier 1 — Benefits Generally > Risks of Bleeding (9 · Reference)',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: palette.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final item in kIvtBenefitGreaterThanRisk) ...[
+                      _Table8ContraTile(
+                        item: item,
+                        isSelected: false,
+                        onTap: null,
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+
+        // 3. Minor Stroke (NIHSS 0-5) Disabling Deficit Gate (BATHE Criteria)
         if (eval.requiresDisablingGate) ...[
           Card(
             shape: RoundedRectangleBorder(
@@ -405,7 +831,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '2. ${isPeds ? "PedNIHSS" : "NIHSS"} is $latestNihss (0–5) — Is the Deficit Clearly Disabling?',
+                          '${isPeds ? "PedNIHSS" : "NIHSS"} is $latestNihss (0–5) — Is the Deficit Clearly Disabling?',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                             color: palette.caution,
@@ -524,7 +950,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
           const SizedBox(height: 12),
         ],
 
-        // 3. IVT VERDICT BANNER (with 1-tap expandable Guideline Basis drawer)
+        // 4. IVT VERDICT BANNER (with 1-tap expandable Guideline Basis drawer)
         _VerdictBannerCard(
           title: isPeds
               ? 'PEDIATRIC IV THROMBOLYSIS (ALTEPLASE ONLY)'
@@ -540,241 +966,6 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
         ),
 
         const SizedBox(height: 12),
-
-        // 4. TWO-TIER TABLE 8 CONTRAINDICATIONS UI
-        // Top: 10-item Absolute Short-Circuit Wall
-        // Bottom (collapsed by default): Relative (18) & Benefit > Risk (9)
-        if (showContraindicationsCard) ...[
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: BorderSide(
-                color: eval.isIvtShortCircuited
-                    ? palette.critical
-                    : (ds.contraindicationsCleared
-                        ? palette.clear
-                        : palette.critical),
-                width: palette.isHighContrast ? 2.0 : 1.4,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Icon(
-                        eval.isIvtShortCircuited
-                            ? Icons.block
-                            : (ds.contraindicationsCleared
-                                ? Icons.verified_outlined
-                                : Icons.bolt_rounded),
-                        color: eval.isIvtShortCircuited
-                            ? palette.critical
-                            : (ds.contraindicationsCleared
-                                ? palette.clear
-                                : palette.caution),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Table 8 Tier 3: Absolute Short-Circuit Wall (10)',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => setState(
-                          () => _expandContraindicationsOverride =
-                              !showAbsoluteWall,
-                        ),
-                        child: Text(showAbsoluteWall ? 'Hide' : 'Edit'),
-                      ),
-                    ],
-                  ),
-                  if (eval.isIvtShortCircuited && !showAbsoluteWall) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'Short-circuited due to: ${eval.shortCircuitReasons.join(" · ")}. Moved straight to EVT below.',
-                      style: TextStyle(
-                        color: palette.critical,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ] else if (ds.contraindicationsCleared &&
-                      !showAbsoluteWall) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'All 10 Table 8 Tier 3 absolute contraindications screened negative.',
-                      style: TextStyle(
-                        color: palette.clear,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                  if (showAbsoluteWall) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      'Tap ANY item present to immediately contraindicate IVT and jump straight to EVT.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: palette.mutedText,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    for (final item in kIvtAbsoluteContraindications) ...[
-                      _Table8ContraTile(
-                        item: item,
-                        isSelected:
-                            ds.hitAbsoluteContraindications.contains(item.id),
-                        onTap: () => _toggleAbsoluteContraindication(item.id),
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: palette.clear,
-                          foregroundColor: theme.brightness == Brightness.dark
-                              ? const Color(0xFF001A0C)
-                              : Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          textStyle: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        onPressed: () async {
-                          await _updateDecision(
-                            ds.copyWith(
-                              hitAbsoluteContraindications: const {},
-                              contraindicationsCleared: true,
-                              ncctShowsIch:
-                                  ds.ncctShowsIch == true ? false : ds.ncctShowsIch,
-                            ),
-                          );
-                          setState(
-                            () => _expandContraindicationsOverride = false,
-                          );
-                        },
-                        icon: const Icon(Icons.check_circle_outline),
-                        label: const Text('NONE PRESENT — CLEAR FOR IVT'),
-                      ),
-                    ),
-                  ],
-
-                  // Collapsed-by-default Relative Contraindications (18) & Benefit > Risk (9) drawer
-                  const Divider(height: 22),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => setState(
-                      () => _expandRelativeAndBenefitDrawer =
-                          !_expandRelativeAndBenefitDrawer,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 6,
-                        horizontal: 4,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.playlist_add_check_outlined,
-                            size: 20,
-                            color: palette.caution,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Relative Contraindications (18) & Benefit > Risk (9)',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  ds.hitRelativeContraindications.isEmpty
-                                      ? '2026 Table 8 Tiers 2 & 1 · Tap to inspect or flag cautions'
-                                      : '${ds.hitRelativeContraindications.length} relative caution(s) flagged for individualized review',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: ds.hitRelativeContraindications.isEmpty
-                                        ? palette.mutedText
-                                        : palette.caution,
-                                    fontWeight:
-                                        ds.hitRelativeContraindications.isEmpty
-                                            ? FontWeight.w400
-                                            : FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            _expandRelativeAndBenefitDrawer
-                                ? Icons.expand_less
-                                : Icons.expand_more,
-                            color: palette.mutedText,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (_expandRelativeAndBenefitDrawer) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      'Tier 2 — Relative Contraindications (18 · Individualized Risk-Benefit)',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: palette.caution,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Tap any item to flag for bedside discussion (does NOT short-circuit IVT).',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: palette.mutedText,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final item in kIvtRelativeContraindications) ...[
-                      _Table8ContraTile(
-                        item: item,
-                        isSelected:
-                            ds.hitRelativeContraindications.contains(item.id),
-                        onTap: () => _toggleRelativeContraindication(item.id),
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                    const SizedBox(height: 12),
-                    Text(
-                      'Tier 1 — Benefits Generally > Risks of Bleeding (9 · Reference)',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: palette.accent,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    for (final item in kIvtBenefitGreaterThanRisk) ...[
-                      _Table8ContraTile(
-                        item: item,
-                        isSelected: false,
-                        onTap: null,
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                  ],
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
 
         // 5. Extended / Wake-Up Advanced Selection Imaging Card
         if (showAdvancedImagingCard) ...[
@@ -1269,7 +1460,8 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
             const SizedBox(height: 8),
           ],
         ],
-      ],
+        ],
+      ),
     );
   }
 
@@ -1945,6 +2137,315 @@ class _ActionCardWidget extends StatelessWidget {
                       ),
                     ],
                   ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SyncedStatusPill extends StatelessWidget {
+  const _SyncedStatusPill({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.accentColor,
+    required this.surfaceColor,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color accentColor;
+  final Color surfaceColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: palette.isHighContrast
+              ? accentColor
+              : accentColor.withValues(alpha: 0.55),
+          width: palette.borderWidth,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: accentColor),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$label: ',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.mutedText,
+                    ),
+                  ),
+                  TextSpan(
+                    text: value,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: accentColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (onTap == null) return pill;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: pill,
+    );
+  }
+}
+
+class _BinaryCtBleedGate extends StatelessWidget {
+  const _BinaryCtBleedGate({
+    required this.value,
+    required this.onChanged,
+  });
+
+  /// `null` = unselected initially; `false` = No ICH; `true` = ICH PRESENT.
+  final bool? value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final borderColor = switch (value) {
+      true => palette.critical,
+      false => palette.clear,
+      null => palette.isHighContrast ? palette.strongBorder : palette.border,
+    };
+
+    return Container(
+      key: const Key('ct_bleed_toggle'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: switch (value) {
+          true => palette.criticalSurface.withValues(alpha: 0.45),
+          false => palette.clearSurface.withValues(alpha: 0.45),
+          null => palette.surface,
+        },
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: borderColor,
+          width: value != null ? 1.6 : palette.borderWidth,
+        ),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                value == true
+                    ? Icons.emergency_outlined
+                    : (value == false
+                        ? Icons.check_circle_outline
+                        : Icons.medical_information_outlined),
+                size: 16,
+                color: value == true
+                    ? palette.critical
+                    : (value == false ? palette.clear : palette.mutedText),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'Intracranial Bleed on CT?',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: palette.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: palette.cardSurface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: palette.isHighContrast
+                    ? palette.strongBorder
+                    : palette.border,
+                width: palette.borderWidth,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: IntrinsicHeight(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CtBleedSegment(
+                    key: const Key('ct_bleed_no'),
+                    label: 'No',
+                    selected: value == false,
+                    activeColor: palette.clear,
+                    activeSurface: palette.clearSurface,
+                    onTap: () => onChanged(false),
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: palette.isHighContrast
+                        ? palette.strongBorder
+                        : palette.border,
+                  ),
+                  _CtBleedSegment(
+                    key: const Key('ct_bleed_yes'),
+                    label: 'YES',
+                    selected: value == true,
+                    activeColor: palette.critical,
+                    activeSurface: palette.criticalSurface,
+                    onTap: () => onChanged(true),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CtBleedSegment extends StatelessWidget {
+  const _CtBleedSegment({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.activeSurface,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final Color activeSurface;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 50, minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          alignment: Alignment.center,
+          color: selected ? activeSurface : Colors.transparent,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: selected ? activeColor : palette.mutedText,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickExclusionChip extends StatelessWidget {
+  const _QuickExclusionChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.icon,
+    required this.accentColor,
+    required this.surfaceColor,
+    required this.emphasizeUnselected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final IconData icon;
+  final Color accentColor;
+  final Color surfaceColor;
+  final bool emphasizeUnselected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final bgColor = selected
+        ? surfaceColor
+        : (emphasizeUnselected
+            ? surfaceColor.withValues(
+                alpha: palette.isHighContrast ? 0.5 : 0.35,
+              )
+            : palette.surface);
+    final borderColor = selected || emphasizeUnselected
+        ? accentColor
+        : (palette.isHighContrast
+            ? accentColor
+            : accentColor.withValues(alpha: 0.55));
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: borderColor,
+              width: selected ? 2.0 : palette.borderWidth,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: accentColor),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight:
+                        emphasizeUnselected || selected ? FontWeight.w800 : FontWeight.w700,
+                    color: selected ? accentColor : palette.onSurface,
+                  ),
                 ),
               ),
             ],

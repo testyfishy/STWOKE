@@ -230,6 +230,73 @@ void main() {
       expect(relEval.relativeCautionTitles.length, 2);
     });
 
+    test('Objective Lab & Vital instant-exclusion IDs short-circuit IVT with exact cutoffs while preserving EVT and legacy severe_coagulopathy compatibility', () {
+      expect(kObjectiveInstantExclusions.length, 5);
+      expect(kRapidFireAbsoluteContraindications.length, 8);
+      expect(kHighYieldRelativeChips.length, 5);
+
+      final expectedCutoffs = <String, String>{
+        'lab_plt_lt_100k': 'Platelets < 100,000/mm³ (2026 AHA Table 8)',
+        'lab_inr_gt_1_7': 'INR > 1.7 (2026 AHA Table 8)',
+        'lab_aptt_gt_40s': 'aPTT > 40 s (2026 AHA Table 8)',
+        'lab_pt_gt_15s': 'PT > 15 s (2026 AHA Table 8)',
+        'vital_bp_refractory': 'Refractory BP > 185/110 mmHg (2026 AHA Sec 4.3)',
+      };
+
+      for (final entry in expectedCutoffs.entries) {
+        final eval = engine.evaluate(
+          pathwayMode: PathwayMode.adult,
+          latestNihss: 15,
+          window: LkwWindowCategory.under4_5h,
+          state: CaseDecisionState(
+            glucoseChecked: true,
+            ncctShowsIch: false,
+            hitAbsoluteContraindications: {entry.key},
+            vesselOcclusion: VesselOcclusionType.anteriorLvo,
+            aspectsBand: AspectsBand.high6To10,
+          ),
+        );
+        expect(eval.isIvtShortCircuited, isTrue, reason: entry.key);
+        expect(
+          eval.ivtStatus,
+          IvtDecisionStatus.contraindicatedShortCircuit,
+          reason: entry.key,
+        );
+        expect(eval.shortCircuitReasons, [entry.value]);
+        expect(eval.ivtDetail, contains(entry.value));
+        expect(eval.evtStatus, EvtDecisionStatus.candidateEarlyWindow);
+        if (entry.key == 'vital_bp_refractory') {
+          expect(eval.ivtEvidence.section, contains('Sec 4.3'));
+          expect(eval.ivtEvidence.fdaLabelNote, contains('SBP >175'));
+          expect(eval.ivtEvidence.fdaLabelNote, contains('DBP >110'));
+        }
+      }
+
+      // Backwards compatibility with legacy 'severe_coagulopathy' ID
+      final legacyItem = findContraindicationById('severe_coagulopathy');
+      expect(legacyItem, isNotNull);
+      expect(legacyItem!.id, 'coagulopathy_labs');
+      final legacyEval = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 12,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          glucoseChecked: true,
+          ncctShowsIch: false,
+          hitAbsoluteContraindications: {'severe_coagulopathy'},
+          vesselOcclusion: VesselOcclusionType.anteriorLvo,
+          aspectsBand: AspectsBand.high6To10,
+        ),
+      );
+      expect(legacyEval.isIvtShortCircuited, isTrue);
+      expect(legacyEval.ivtStatus, IvtDecisionStatus.contraindicatedShortCircuit);
+      expect(
+        legacyEval.shortCircuitReasons,
+        ['Severe coagulopathy or thrombocytopenia'],
+      );
+      expect(legacyEval.evtStatus, EvtDecisionStatus.candidateEarlyWindow);
+    });
+
     test('Table 3 Extended IVT: WAKE-UP (COR 2a), EXTEND 4.5-9h non-EVT (COR 2a), TRACE-III 4.5-24h LVO no-EVT (COR 2b)', () {
       // 1. Wake-up MRI DWI-FLAIR mismatch (COR 2a B-R)
       final wakeUpNeedsImg = engine.evaluate(

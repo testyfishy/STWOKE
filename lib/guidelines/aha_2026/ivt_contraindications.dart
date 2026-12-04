@@ -26,6 +26,7 @@ class ContraindicationItem {
     required this.group,
     required this.tier,
     required this.evidence,
+    this.chipLabel,
     this.fdaLabelNote,
   });
 
@@ -36,9 +37,26 @@ class ContraindicationItem {
   final ContraindicationTier tier;
   final EvidenceTag evidence;
 
+  /// Optional compact bedside chip label (used for 1-tap objective lab/vital chips).
+  final String? chipLabel;
+
   /// Inline FDA divergence note from TNKase USPI (Rev 02/2025, Ref ID 5540622)
   /// attached ONLY where FDA labeling is stricter than 2026 AHA/ASA Table 8.
   final String? fdaLabelNote;
+}
+
+/// Compact quick-strip definition for the 5 highest-yield 2026 Table 8 Tier 2
+/// Relative Exclusions surfaced immediately beneath the Absolute Exclusion Wall.
+class HighYieldRelativeChipSpec {
+  const HighYieldRelativeChipSpec({
+    required this.keyId,
+    required this.label,
+    required this.relativeIds,
+  });
+
+  final String keyId;
+  final String label;
+  final List<String> relativeIds;
 }
 
 /// ============================================================================
@@ -557,6 +575,132 @@ const List<ContraindicationItem> kIvtBenefitGreaterThanRisk = [
   ),
 ];
 
+/// ============================================================================
+/// ROW A (5 ITEMS): OBJECTIVE LAB & VITAL INSTANT-EXCLUSION CHIPS
+/// Unpacks Table 8 Tier 3 severe coagulopathy/thrombocytopenia + Sec 4.3
+/// refractory BP >185/110 mmHg into 1-tap high-contrast bedside chips while
+/// preserving the exact 37-item Table 8 inventory below.
+/// ============================================================================
+const List<ContraindicationItem> kObjectiveInstantExclusions = [
+  ContraindicationItem(
+    id: 'lab_plt_lt_100k',
+    chipLabel: 'Platelets < 100k',
+    shortTitle: 'Platelets < 100,000/mm³ (2026 AHA Table 8)',
+    detail:
+        'Platelets <100,000/mm³ substantially increases hemorrhage risk — do not administer IV thrombolysis.',
+    group: 'Objective Lab / Vital',
+    tier: ContraindicationTier.tier3Absolute,
+    evidence: EvidenceTag(
+      section: '2026 Table 8 (Tier 3 · e367) · Sec 4.6.1 Rec 10',
+      cor: 'Absolute Contraindication',
+      loe: 'Table 8',
+    ),
+  ),
+  ContraindicationItem(
+    id: 'lab_inr_gt_1_7',
+    chipLabel: 'INR > 1.7',
+    shortTitle: 'INR > 1.7 (2026 AHA Table 8)',
+    detail:
+        'INR >1.7 substantially increases hemorrhage risk — do not administer IV thrombolysis (discontinue if already started).',
+    group: 'Objective Lab / Vital',
+    tier: ContraindicationTier.tier3Absolute,
+    evidence: EvidenceTag(
+      section: '2026 Table 8 (Tier 3 · e367) · Sec 4.6.1 Rec 10',
+      cor: 'Absolute Contraindication',
+      loe: 'Table 8',
+    ),
+  ),
+  ContraindicationItem(
+    id: 'lab_aptt_gt_40s',
+    chipLabel: 'aPTT > 40 s',
+    shortTitle: 'aPTT > 40 s (2026 AHA Table 8)',
+    detail:
+        'Elevated aPTT >40 s substantially increases hemorrhage risk — do not administer IV thrombolysis.',
+    group: 'Objective Lab / Vital',
+    tier: ContraindicationTier.tier3Absolute,
+    evidence: EvidenceTag(
+      section: '2026 Table 8 (Tier 3 · e367) · Sec 4.6.1 Rec 10',
+      cor: 'Absolute Contraindication',
+      loe: 'Table 8',
+    ),
+  ),
+  ContraindicationItem(
+    id: 'lab_pt_gt_15s',
+    chipLabel: 'PT > 15 s',
+    shortTitle: 'PT > 15 s (2026 AHA Table 8)',
+    detail:
+        'Elevated PT >15 s substantially increases hemorrhage risk — do not administer IV thrombolysis.',
+    group: 'Objective Lab / Vital',
+    tier: ContraindicationTier.tier3Absolute,
+    evidence: EvidenceTag(
+      section: '2026 Table 8 (Tier 3 · e367) · Sec 4.6.1 Rec 10',
+      cor: 'Absolute Contraindication',
+      loe: 'Table 8',
+    ),
+  ),
+  ContraindicationItem(
+    id: 'vital_bp_refractory',
+    chipLabel: 'BP > 185/110 (Refractory)',
+    shortTitle: 'Refractory BP > 185/110 mmHg (2026 AHA Sec 4.3)',
+    detail:
+        'BP must be lowered and safely maintained <185/110 mmHg before initiating IV thrombolysis (Sec 4.3 Rec 5, COR 1 B-NR). Do not administer IVT if BP remains refractory >185/110 mmHg.',
+    group: 'Objective Lab / Vital',
+    tier: ContraindicationTier.tier3Absolute,
+    evidence: EvidenceTag(
+      section: '2026 Sec 4.3 Rec 5 · Table 8',
+      cor: 'Absolute Exclusion',
+      loe: 'LOE B-NR',
+    ),
+    fdaLabelNote:
+        'TNKase FDA Sec 5.1 (Rev 02/2025) also flags SBP >175 mmHg or DBP >110 mmHg as a bleeding precaution.',
+  ),
+];
+
+/// ============================================================================
+/// ROW B (8 ITEMS): REMAINING TABLE 8 ABSOLUTE CONTRAINDICATIONS
+/// Excludes `ich_on_ncct` (handled by the dedicated binary CT Bleed gate) and
+/// `coagulopathy_labs` (unpacked into the 4 objective lab chips in Row A).
+/// ============================================================================
+final List<ContraindicationItem> kRapidFireAbsoluteContraindications =
+    List<ContraindicationItem>.unmodifiable(
+  kIvtAbsoluteContraindications.where(
+    (item) => item.id != 'ich_on_ncct' && item.id != 'coagulopathy_labs',
+  ),
+);
+
+/// ============================================================================
+/// ROW C (5 CHIPS): HIGH-YIELD 2026 RELATIVE EXCLUSIONS QUICK STRIP (AMBER)
+/// Synced directly with `CaseDecisionState.hitRelativeContraindications`.
+/// Does NOT auto-short-circuit IVT.
+/// ============================================================================
+const List<HighYieldRelativeChipSpec> kHighYieldRelativeChips = [
+  HighYieldRelativeChipSpec(
+    keyId: 'recent_gi_gu_bleed_21d',
+    label: 'GI/GU Bleed ≤ 21d',
+    relativeIds: ['recent_gi_gu_bleed_21d'],
+  ),
+  HighYieldRelativeChipSpec(
+    keyId: 'prior_ich',
+    label: 'Prior ICH',
+    relativeIds: ['prior_ich'],
+  ),
+  HighYieldRelativeChipSpec(
+    keyId: 'prior_ischemic_stroke_3mo',
+    label: 'Ischemic Stroke ≤ 3 mo',
+    relativeIds: ['prior_ischemic_stroke_3mo'],
+  ),
+  HighYieldRelativeChipSpec(
+    keyId: 'doac_exposure_lt48h',
+    label: 'DOAC < 48 h',
+    relativeIds: ['doac_exposure_lt48h'],
+  ),
+  HighYieldRelativeChipSpec(
+    keyId: 'tbi_ns_14d_3mo',
+    label: 'TBI/Neurosurg 14d–3mo [FDA ≤2mo]',
+    relativeIds: ['moderate_severe_tbi_14d_3mo', 'neurosurgery_14d_3mo'],
+  ),
+];
+
 /// Complete 37-item 2026 AHA/ASA Table 8 list (10 Absolute + 18 Relative + 9 Benefit > Risk).
 const List<ContraindicationItem> kAllIvtTable8Items = [
   ...kIvtAbsoluteContraindications,
@@ -565,8 +709,13 @@ const List<ContraindicationItem> kAllIvtTable8Items = [
 ];
 
 ContraindicationItem? findContraindicationById(String id) {
+  final resolvedId =
+      id == 'severe_coagulopathy' ? 'coagulopathy_labs' : id;
   for (final item in kAllIvtTable8Items) {
-    if (item.id == id) return item;
+    if (item.id == resolvedId) return item;
+  }
+  for (final item in kObjectiveInstantExclusions) {
+    if (item.id == resolvedId) return item;
   }
   return null;
 }

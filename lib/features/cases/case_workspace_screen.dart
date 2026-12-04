@@ -164,7 +164,10 @@ class _CaseWorkspaceScreenState extends ConsumerState<CaseWorkspaceScreen> {
             casePackage: pkg,
             onContinueToTree: () => setState(() => _tabIndex = 2),
           ),
-          DecisionTreeTab(casePackage: pkg),
+          DecisionTreeTab(
+            casePackage: pkg,
+            onOpenClockTab: () => setState(() => _tabIndex = 0),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(

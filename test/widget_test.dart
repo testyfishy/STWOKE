@@ -256,22 +256,14 @@ void main() {
       await tester.tap(find.byTooltip('Close stimuli viewer'));
       await tester.pumpAndSettle();
 
-      // 5. Switch to 2026 Decision Tree & verify Table 8 Tier 3 10-item short-circuit wall
+      // 5. Switch to 2026 Decision Tree & verify Rapid IVT Exclusion Screen at the top
       await tester.tap(find.text('2026 Tree'));
       await tester.pumpAndSettle();
       final treeScrollable = find.descendant(
         of: find.byKey(const Key('decision_tree_list')),
         matching: find.byType(Scrollable),
       );
-      await tester.scrollUntilVisible(
-        find.text('Table 8 Tier 3: Absolute Short-Circuit Wall (10)'),
-        250,
-        scrollable: treeScrollable,
-      );
-      expect(
-        find.text('Table 8 Tier 3: Absolute Short-Circuit Wall (10)'),
-        findsOneWidget,
-      );
+      expect(find.text('Rapid IVT Exclusion Screen'), findsOneWidget);
 
       // Tap ARIA absolute contraindication and verify immediate short-circuit jump to EVT
       final ariaFinder = find.textContaining('Amyloid-related imaging abnormalities (ARIA)');
@@ -285,7 +277,7 @@ void main() {
       await tester.tap(ariaFinder);
       await tester.pumpAndSettle();
 
-      // Verify collapsed short-circuit banner & Relative (18) / Benefit (9) drawer, plus EVT card
+      // Verify collapsed short-circuit banner & All 18 Relative & 9 Benefit > Risk drawer, plus EVT card
       await tester.scrollUntilVisible(
         find.textContaining('Short-circuited due to:'),
         -250,
@@ -293,7 +285,7 @@ void main() {
       );
       expect(find.textContaining('ARIA'), findsWidgets);
       expect(
-        find.text('Relative Contraindications (18) & Benefit > Risk (9)'),
+        find.text('All 18 Relative & 9 Benefit > Risk'),
         findsOneWidget,
       );
 
@@ -304,16 +296,16 @@ void main() {
       );
       expect(find.text('Endovascular Thrombectomy (EVT · Figure 3)'), findsOneWidget);
 
-      // Trigger ICH Stop-Gate and verify 2022 AHA/ASA ICH transition bundle
-      final ichChip = find.text('NCCT / MRI: ICH PRESENT');
+      // Trigger binary CT Bleed YES Stop-Gate and verify 2022 AHA/ASA ICH transition bundle
+      final ichYes = find.byKey(const Key('ct_bleed_yes'));
       await tester.scrollUntilVisible(
-        ichChip,
+        ichYes,
         -250,
         scrollable: treeScrollable,
       );
-      await tester.ensureVisible(ichChip);
+      await tester.ensureVisible(ichYes);
       await tester.pumpAndSettle();
-      await tester.tap(ichChip);
+      await tester.tap(ichYes);
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.textContaining('2022 AHA/ASA ICH Protocol'),
@@ -1005,9 +997,24 @@ void main() {
         ),
       );
 
-      // Open Adult Case #1 and save a minor NIHSS score (NIHSS 0)
+      // Open Adult Case #1 -> select '> 24 h' window in Clock tab (single source of truth)
       await tester.tap(find.text('New Stroke Code'));
       await tester.pumpAndSettle();
+      final clockScroll = find.descendant(
+        of: find.byKey(const Key('clock_tab_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('> 24 h'),
+        220,
+        scrollable: clockScroll,
+      );
+      await tester.ensureVisible(find.text('> 24 h'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('> 24 h'));
+      await tester.pumpAndSettle();
+
+      // Switch to 2026 Tree -> '> 24 h' auto-pulled -> Figure 4 flowchart auto-expands
       await tester.tap(find.text('2026 Tree'));
       await tester.pumpAndSettle();
 
@@ -1015,10 +1022,6 @@ void main() {
         of: find.byKey(const Key('decision_tree_list')),
         matching: find.byType(Scrollable),
       );
-
-      // Select '> 24 h' window -> outside IVT window -> Figure 4 flowchart auto-expands
-      await tester.tap(find.text('> 24 h'));
-      await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('antiplatelet_flowchart_card')),
@@ -1687,6 +1690,252 @@ void main() {
       await tester.tap(find.byKey(const Key('rapid_time_save_button')));
       await tester.pumpAndSettle();
       expect(savedResult, DateTime(2026, 12, 1, 14, 30));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Fast-Exclusion 2026 Decision Tree: auto-pulled LKW strip with Clock jump, binary CT bleed gate, objective lab/BP 1-tap short-circuiting, high-yield relative amber chips, and zero overflow at 1.3x on 390x844',
+    (tester) async {
+      await _pumpApp(
+        tester,
+        size: const Size(390, 844),
+        initialSettings: const PrivacySettings(
+          hcpAttested: true,
+          acceptedTosVersion: kCurrentTosVersion,
+          highContrastMode: true,
+          colorBlindMode: ColorBlindMode.protanopiaDeuteranopia,
+          textScaleFactor: 1.3,
+        ),
+      );
+
+      // Start a fresh Adult Stroke Code and jump straight to Tab 2 (2026 Tree)
+      await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2026 Tree'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final treeScrollable = find.descendant(
+        of: find.byKey(const Key('decision_tree_list')),
+        matching: find.byType(Scrollable),
+      );
+
+      // 1. Auto-pulled synced context strip: NO duplicate 6-chip time window selector on 2026 Tree
+      expect(find.byKey(const Key('decision_tree_synced_strip')), findsOneWidget);
+      expect(find.textContaining('Not set'), findsOneWidget);
+      expect(find.byKey(const Key('tree_set_time_in_clock_chip')), findsOneWidget);
+      expect(find.text('Set Time in Clock →'), findsOneWidget);
+      expect(find.text('4.5 – 6 h'), findsNothing);
+      expect(find.text('6 – 9 h'), findsNothing);
+      expect(find.text('9 – 24 h'), findsNothing);
+      expect(find.text('> 24 h'), findsNothing);
+      expect(find.text('Wake-Up / Unk'), findsNothing);
+
+      // Tap 1-tap 'Set Time in Clock →' -> jumps back to Tab 0 (Clock), set LKW to Now, return to Tree
+      await tester.tap(find.byKey(const Key('tree_set_time_in_clock_chip')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+      await tester.tap(find.byKey(const Key('clock_lkw_now_button')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('2026 Tree'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('tree_set_time_in_clock_chip')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tree_status_lkw')),
+          matching: find.textContaining('< 4.5 h'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+
+      // 2. Single clean binary 'Intracranial Bleed on CT?' [ No ] [ YES ] toggle (unselected initially)
+      expect(find.text('Intracranial Bleed on CT?'), findsOneWidget);
+      expect(find.byKey(const Key('ct_bleed_no')), findsOneWidget);
+      expect(find.byKey(const Key('ct_bleed_yes')), findsOneWidget);
+      expect(find.text('NCCT / MRI: No ICH'), findsNothing);
+      expect(find.text('NCCT / MRI: ICH PRESENT'), findsNothing);
+      expect(find.byKey(const Key('tree_poc_glucose_chip')), findsOneWidget);
+
+      // Tap YES -> immediately triggers 2022 AHA/ASA ICH Stop-Gate Card
+      await tester.tap(find.byKey(const Key('ct_bleed_yes')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2022 AHA/ASA ICH Protocol'), findsOneWidget);
+      expect(
+        find.textContaining('STOP — Acute Intracranial Hemorrhage (ICH) Detected'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('rapid_exclusion_card')), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // Tap No -> exits ICH Stop-Gate and immediately brings Rapid IVT Exclusion Screen to the top
+      await tester.tap(find.byKey(const Key('ct_bleed_no')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rapid_exclusion_card')), findsOneWidget);
+      expect(find.byKey(const Key('rapid_exclusion_row_a')), findsOneWidget);
+      expect(find.byKey(const Key('rapid_exclusion_row_b')), findsOneWidget);
+      expect(find.byKey(const Key('rapid_exclusion_row_c')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 3. Objective Lab & Vital Instant-Exclusion Chips (INR > 1.7, Platelets < 100k, BP > 185/110)
+      for (final testCase in const [
+        (
+          key: Key('exclusion_chip_lab_inr_gt_1_7'),
+          label: 'INR > 1.7',
+          cited: 'INR > 1.7 (2026 AHA Table 8)',
+        ),
+        (
+          key: Key('exclusion_chip_lab_plt_lt_100k'),
+          label: 'Platelets < 100k',
+          cited: 'Platelets < 100,000/mm³ (2026 AHA Table 8)',
+        ),
+        (
+          key: Key('exclusion_chip_vital_bp_refractory'),
+          label: 'BP > 185/110 (Refractory)',
+          cited: 'Refractory BP > 185/110 mmHg (2026 AHA Sec 4.3)',
+        ),
+      ]) {
+        await tester.scrollUntilVisible(
+          find.byKey(testCase.key),
+          -250,
+          scrollable: treeScrollable,
+        );
+        await tester.ensureVisible(find.byKey(testCase.key));
+        await tester.pumpAndSettle();
+        expect(find.text(testCase.label), findsOneWidget);
+
+        await tester.tap(find.byKey(testCase.key));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        // Immediately jumped toward EVT; verify EVT card is reachable & scroll up to verdict + short-circuit banner
+        expect(
+          find.text('Endovascular Thrombectomy (EVT · Figure 3)'),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(
+          find.textContaining('IVT CONTRAINDICATED'),
+          -250,
+          scrollable: treeScrollable,
+        );
+        expect(find.textContaining('IVT CONTRAINDICATED'), findsOneWidget);
+        expect(find.textContaining(testCase.cited), findsWidgets);
+
+        await tester.scrollUntilVisible(
+          find.textContaining('Short-circuited due to:'),
+          -250,
+          scrollable: treeScrollable,
+        );
+        expect(find.textContaining('Short-circuited due to:'), findsOneWidget);
+        expect(find.textContaining(testCase.cited), findsWidgets);
+
+        // Expand Rapid Exclusion Screen again and unselect chip to test next one
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('rapid_exclusion_edit_toggle')),
+          -250,
+          scrollable: treeScrollable,
+        );
+        await tester.ensureVisible(find.byKey(const Key('rapid_exclusion_edit_toggle')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('rapid_exclusion_edit_toggle')));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(testCase.key));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(testCase.key));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      // Tap big emerald 'NONE PRESENT — CLEAR FOR IVT'
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('clear_for_ivt_button')),
+        250,
+        scrollable: treeScrollable,
+      );
+      await tester.ensureVisible(find.byKey(const Key('clear_for_ivt_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('clear_for_ivt_button')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // 4. Row C — High-Yield Amber Relative Exclusions Quick Strip (does NOT short-circuit IVT!)
+      for (final relLabel in const [
+        'GI/GU Bleed ≤ 21d',
+        'Prior ICH',
+        'Ischemic Stroke ≤ 3 mo',
+        'DOAC < 48 h',
+        'TBI/Neurosurg 14d–3mo [FDA ≤2mo]',
+      ]) {
+        await tester.scrollUntilVisible(
+          find.text(relLabel),
+          200,
+          scrollable: treeScrollable,
+        );
+        expect(find.text(relLabel), findsOneWidget);
+      }
+
+      // Tap DOAC < 48 h & TBI/Neurosurg 14d-3mo -> flags cautions WITHOUT stopping IVT
+      await tester.ensureVisible(find.byKey(const Key('relative_quick_doac_exposure_lt48h')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('relative_quick_doac_exposure_lt48h')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('relative_quick_tbi_ns_14d_3mo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('relative_quick_tbi_ns_14d_3mo')));
+      await tester.pumpAndSettle();
+
+      // Verify collapsible 'All 18 Relative & 9 Benefit > Risk' reflects 3 synced relative IDs & opens cleanly
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('all_relative_benefit_drawer_toggle')),
+        200,
+        scrollable: treeScrollable,
+      );
+      expect(find.text('All 18 Relative & 9 Benefit > Risk'), findsOneWidget);
+      expect(
+        find.text('3 relative caution(s) flagged for individualized review'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('all_relative_benefit_drawer_toggle')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Collapse drawer and verify IVT Verdict stays ELIGIBLE (relative cautions do NOT short-circuit!)
+      await tester.tap(find.byKey(const Key('all_relative_benefit_drawer_toggle')));
+      await tester.pumpAndSettle();
+
+      // Mark BATHE Disabling = YES if NIHSS 0-5 gate is shown (Case #1 starts with NIHSS 0)
+      if (find.text('YES — Disabling').evaluate().isNotEmpty) {
+        await tester.scrollUntilVisible(
+          find.text('YES — Disabling'),
+          200,
+          scrollable: treeScrollable,
+        );
+        await tester.ensureVisible(find.text('YES — Disabling'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('YES — Disabling'));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.scrollUntilVisible(
+        find.textContaining('IVT ELIGIBLE — Unified 0–4.5h Window'),
+        250,
+        scrollable: treeScrollable,
+      );
+      expect(
+        find.textContaining('IVT ELIGIBLE — Unified 0–4.5h Window'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Flagged Relative Cautions (Individualize):'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
