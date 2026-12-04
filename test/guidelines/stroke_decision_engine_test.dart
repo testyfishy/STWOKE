@@ -935,4 +935,229 @@ void main() {
       expect(tts.isDisposed, isTrue);
     });
   });
+
+  group('2026 AHA/ASA Figure 4 — Interactive Antiplatelet Flowchart (p. e379)', () {
+    test('CaseDecisionState persists Figure 4 fields with backwards-compatible JSON round-trip', () {
+      // Legacy JSON without Figure 4 keys deserializes cleanly to null
+      final legacy = CaseDecisionState.fromJson(const {
+        'glucoseChecked': true,
+        'ncctShowsIch': false,
+      });
+      expect(legacy.isHighRiskTiaAbcd2Ge4, isNull);
+      expect(legacy.atheroOver50Percent, isNull);
+      expect(legacy.lkn24To72Hours, isNull);
+      expect(legacy.cyp2c19LofCarrier, isNull);
+
+      // Populated Figure 4 state round-trips and supports clear* flags
+      const state = CaseDecisionState(
+        isHighRiskTiaAbcd2Ge4: true,
+        atheroOver50Percent: true,
+        lkn24To72Hours: false,
+        cyp2c19LofCarrier: true,
+      );
+      final roundTrip = CaseDecisionState.fromJson(state.toJson());
+      expect(roundTrip.isHighRiskTiaAbcd2Ge4, isTrue);
+      expect(roundTrip.atheroOver50Percent, isTrue);
+      expect(roundTrip.lkn24To72Hours, isFalse);
+      expect(roundTrip.cyp2c19LofCarrier, isTrue);
+
+      final cleared = roundTrip.copyWith(
+        clearIsHighRiskTiaAbcd2Ge4: true,
+        clearAtheroOver50Percent: true,
+        clearLkn24To72Hours: true,
+        clearCyp2c19LofCarrier: true,
+      );
+      expect(cleared.isHighRiskTiaAbcd2Ge4, isNull);
+      expect(cleared.atheroOver50Percent, isNull);
+      expect(cleared.lkn24To72Hours, isNull);
+      expect(cleared.cyp2c19LofCarrier, isNull);
+    });
+
+    test('Path 1: Eligible for revascularization (IVT/EVT) -> Thrombolysis and MT section', () {
+      final res = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: true,
+        latestNihss: 3,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(),
+      );
+      expect(res.outcome, AntiplateletFlowchartOutcome.revascularizationSection);
+      expect(res.therapyCategory, 'Thrombolysis & MT');
+      expect(res.headline, contains('Thrombolysis and MT'));
+      expect(
+        res.activeNodes,
+        const [
+          AntiplateletFlowchartNode.entry,
+          AntiplateletFlowchartNode.eligibleForRevascularization,
+          AntiplateletFlowchartNode.revascularizationSection,
+        ],
+      );
+    });
+
+    test('Path 2: Non-revascularized, LKN <24h, NIHSS <=3 / ABCD2 >=4, CYP2C19 not tested or non-carrier -> CHANCE/POINT (COR 1, Rec 4.8.12 21d note) OR THALES (COR 2b)', () {
+      final notTested = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 2,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(cyp2c19LofCarrier: null),
+      );
+      expect(notTested.outcome, AntiplateletFlowchartOutcome.daptMinorEarlyStandard);
+      expect(notTested.therapyCategory, 'DAPT');
+      expect(notTested.regimens.length, 2);
+      expect(notTested.regimens[0].regimen, contains('Clopidogrel + ASA × 21–90 days'));
+      expect(notTested.regimens[0].cor, 'COR 1');
+      expect(notTested.regimens[0].trials, contains('CHANCE'));
+      expect(notTested.regimens[0].trials, contains('POINT'));
+      expect(notTested.regimens[1].regimen, contains('Ticagrelor + ASA × 30 days'));
+      expect(notTested.regimens[1].cor, 'COR 2b');
+      expect(notTested.regimens[1].trials, 'THALES');
+      expect(notTested.rec4812ClarificationNote, contains('Rec 4.8.12'));
+      expect(notTested.rec4812ClarificationNote, contains('21 days'));
+      expect(
+        notTested.isNodeActive(AntiplateletFlowchartNode.cyp2c19AlleleTesting),
+        isFalse,
+      );
+
+      // Non-carrier (false) via high-risk TIA (ABCD2 >= 4) also lands on CHANCE/POINT/THALES and marks allele testing active
+      final nonCarrierTia = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: null,
+        window: LkwWindowCategory.h9To24,
+        state: const CaseDecisionState(
+          isHighRiskTiaAbcd2Ge4: true,
+          cyp2c19LofCarrier: false,
+        ),
+      );
+      expect(
+        nonCarrierTia.outcome,
+        AntiplateletFlowchartOutcome.daptMinorEarlyStandard,
+      );
+      expect(
+        nonCarrierTia.isNodeActive(AntiplateletFlowchartNode.cyp2c19AlleleTesting),
+        isTrue,
+      );
+    });
+
+    test('Path 3: Non-revascularized, LKN <24h, NIHSS <=3 / ABCD2 >=4, CYP2C19 LoF carrier == true -> Ticagrelor + ASA x 21d (COR 2b, CHANCE 2)', () {
+      final res = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 3,
+        window: LkwWindowCategory.h4_5To6,
+        state: const CaseDecisionState(cyp2c19LofCarrier: true),
+      );
+      expect(res.outcome, AntiplateletFlowchartOutcome.daptMinorEarlyCyp2c19Lof);
+      expect(res.therapyCategory, 'DAPT');
+      expect(res.regimens.length, 1);
+      expect(res.regimens.first.regimen, 'Ticagrelor + ASA × 21 days');
+      expect(res.regimens.first.cor, 'COR 2b');
+      expect(res.regimens.first.loe, 'LOE B-R');
+      expect(res.regimens.first.trials, 'CHANCE 2');
+      expect(res.isNodeActive(AntiplateletFlowchartNode.cyp2c19AlleleTesting), isTrue);
+      expect(res.isNodeActive(AntiplateletFlowchartNode.daptChance2), isTrue);
+    });
+
+    test('Path 4: Non-revascularized, LKN <24h, NIHSS 4-5 -> Clopidogrel + ASA x 21d (COR 2a, INSPIRES) OR Ticagrelor + ASA x 30d (COR 2b, THALES)', () {
+      final res = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 5,
+        window: LkwWindowCategory.h6To9,
+        state: const CaseDecisionState(),
+      );
+      expect(res.outcome, AntiplateletFlowchartOutcome.daptNihss4To5Early);
+      expect(res.therapyCategory, 'DAPT');
+      expect(res.regimens.length, 2);
+      expect(res.regimens[0].regimen, 'Clopidogrel + ASA × 21 days');
+      expect(res.regimens[0].cor, 'COR 2a');
+      expect(res.regimens[0].trials, 'INSPIRES');
+      expect(res.regimens[0].qualifier, contains('presumed athero'));
+      expect(res.regimens[1].regimen, 'Ticagrelor + ASA × 30 days');
+      expect(res.regimens[1].cor, 'COR 2b');
+      expect(res.regimens[1].trials, 'THALES');
+      expect(res.isNodeActive(AntiplateletFlowchartNode.nihss4To5), isTrue);
+      expect(res.isNodeActive(AntiplateletFlowchartNode.daptInspiresThales), isTrue);
+    });
+
+    test('Path 5: Non-revascularized, LKN >=24h, Athero >50% == true, LKN 24-72h + (NIHSS <=5 or ABCD2 >=4) -> Clopidogrel + ASA x 21d (COR 2a, INSPIRES)', () {
+      final res = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 4,
+        window: LkwWindowCategory.over24h,
+        state: const CaseDecisionState(
+          atheroOver50Percent: true,
+          lkn24To72Hours: true,
+        ),
+      );
+      expect(res.outcome, AntiplateletFlowchartOutcome.daptLate24To72hAthero);
+      expect(res.therapyCategory, 'DAPT');
+      expect(res.regimens.length, 1);
+      expect(res.regimens.first.regimen, 'Clopidogrel + ASA × 21 days');
+      expect(res.regimens.first.cor, 'COR 2a');
+      expect(res.regimens.first.trials, 'INSPIRES');
+      expect(res.isNodeActive(AntiplateletFlowchartNode.atheroOver50), isTrue);
+      expect(res.isNodeActive(AntiplateletFlowchartNode.lkn24To72AndMinor), isTrue);
+      expect(res.isNodeActive(AntiplateletFlowchartNode.daptLateInspires), isTrue);
+    });
+
+    test('Path 6: SAPT reached across all 3 Figure 4 SAPT branches (NIHSS >5 <24h, >=24h no athero, >=24h athero outside 24-72h or NIHSS >5)', () {
+      // 6a: LKN <24h, NIHSS > 5
+      final saptNihssGt5 = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 8,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(),
+      );
+      expect(saptNihssGt5.outcome, AntiplateletFlowchartOutcome.sapt);
+      expect(saptNihssGt5.therapyCategory, 'SAPT');
+      expect(
+        saptNihssGt5.isNodeActive(AntiplateletFlowchartNode.saptFromNihssGt5),
+        isTrue,
+      );
+
+      // 6b: LKN >=24h, Athero (>50%) == false
+      final saptNoAthero = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 2,
+        window: LkwWindowCategory.over24h,
+        state: const CaseDecisionState(atheroOver50Percent: false),
+      );
+      expect(saptNoAthero.outcome, AntiplateletFlowchartOutcome.sapt);
+      expect(
+        saptNoAthero.isNodeActive(AntiplateletFlowchartNode.saptFromNoAthero),
+        isTrue,
+      );
+
+      // 6c: LKN >=24h, Athero (>50%) == true, LKN >72h (lkn24To72Hours == false)
+      final saptOver72h = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 3,
+        window: LkwWindowCategory.over24h,
+        state: const CaseDecisionState(
+          atheroOver50Percent: true,
+          lkn24To72Hours: false,
+        ),
+      );
+      expect(saptOver72h.outcome, AntiplateletFlowchartOutcome.sapt);
+      expect(
+        saptOver72h.isNodeActive(AntiplateletFlowchartNode.saptFromOutside24To72),
+        isTrue,
+      );
+
+      // 6d: LKN >=24h, Athero (>50%) == true, LKN 24-72h but NIHSS >5
+      final saptLateHighNihss = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 9,
+        window: LkwWindowCategory.over24h,
+        state: const CaseDecisionState(
+          atheroOver50Percent: true,
+          lkn24To72Hours: true,
+        ),
+      );
+      expect(saptLateHighNihss.outcome, AntiplateletFlowchartOutcome.sapt);
+      expect(
+        saptLateHighNihss.isNodeActive(
+          AntiplateletFlowchartNode.saptFromOutside24To72,
+        ),
+        isTrue,
+      );
+    });
+  });
 }

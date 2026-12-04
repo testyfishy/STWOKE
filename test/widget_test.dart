@@ -845,4 +845,144 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Interactive Antiplatelet Flowchart (2026 AHA Fig. 4): auto-expands for non-revascularized pathways, routes interactively across CHANCE/POINT, CHANCE 2 (CYP2C19), INSPIRES (24-72h athero), and SAPT with zero overflow at 1.3x text scale on 390x844',
+    (tester) async {
+      await _pumpApp(
+        tester,
+        size: const Size(390, 844),
+        initialSettings: const PrivacySettings(
+          hcpAttested: true,
+          acceptedTosVersion: kCurrentTosVersion,
+          highContrastMode: true,
+          colorBlindMode: ColorBlindMode.protanopiaDeuteranopia,
+          textScaleFactor: 1.3,
+        ),
+      );
+
+      // Open Adult Case #1 and save a minor NIHSS score (NIHSS 0)
+      await tester.tap(find.text('New Stroke Code'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2026 Tree'));
+      await tester.pumpAndSettle();
+
+      final treeScrollable = find.descendant(
+        of: find.byKey(const Key('decision_tree_list')),
+        matching: find.byType(Scrollable),
+      );
+
+      // Select '> 24 h' window -> outside IVT window -> Figure 4 flowchart auto-expands
+      await tester.tap(find.text('> 24 h'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('antiplatelet_flowchart_card')),
+        250,
+        scrollable: treeScrollable,
+      );
+      expect(
+        find.text('Interactive Antiplatelet Flowchart (2026 AHA Fig. 4)'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('fig4_node_lkn24')), findsOneWidget);
+      expect(find.byKey(const Key('fig4_node_athero')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Branch B: LKN >= 24h -> Athero (>50%) YES -> LKN 24-72 hr YES + ABCD2 >= 4 YES -> INSPIRES DAPT
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_athero_yes')),
+        200,
+        scrollable: treeScrollable,
+      );
+      await tester.ensureVisible(find.byKey(const Key('fig4_athero_yes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fig4_athero_yes')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_lkn24to72_yes')),
+        200,
+        scrollable: treeScrollable,
+      );
+      await tester.ensureVisible(find.byKey(const Key('fig4_lkn24to72_yes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fig4_lkn24to72_yes')));
+      await tester.pumpAndSettle();
+
+      // Auto-synced NIHSS 0 satisfies NIHSS <= 5 -> immediately lands on INSPIRES DAPT
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_terminal_late_inspires')),
+        200,
+        scrollable: treeScrollable,
+      );
+      expect(find.byKey(const Key('fig4_terminal_late_inspires')), findsOneWidget);
+      expect(find.textContaining('INSPIRES'), findsWidgets);
+      expect(
+        find.textContaining('10.1161/STR.0000000000000513'),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+
+      // Switch Athero (>50%) to NO -> SAPT terminal box
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_athero_no')),
+        -200,
+        scrollable: treeScrollable,
+      );
+      await tester.ensureVisible(find.byKey(const Key('fig4_athero_no')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fig4_athero_no')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_terminal_sapt_no_athero')),
+        200,
+        scrollable: treeScrollable,
+      );
+      expect(find.byKey(const Key('fig4_terminal_sapt_no_athero')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Tap LKN < 24 hr YES -> ABCD2 >= 4 already YES -> CHANCE/POINT + Rec 4.8.12 21d note
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_lkn24_yes')),
+        -200,
+        scrollable: treeScrollable,
+      );
+      await tester.ensureVisible(find.byKey(const Key('fig4_lkn24_yes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fig4_lkn24_yes')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_terminal_chance_point')),
+        200,
+        scrollable: treeScrollable,
+      );
+      expect(find.byKey(const Key('fig4_terminal_chance_point')), findsOneWidget);
+      expect(find.textContaining('Rec 4.8.12'), findsWidgets);
+      expect(find.textContaining('CHANCE / POINT'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      // Tap optional dashed CYP2C19 LoF Carrier YES -> CHANCE 2 Ticagrelor + ASA x 21d
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_cyp2c19_yes')),
+        -200,
+        scrollable: treeScrollable,
+      );
+      await tester.ensureVisible(find.byKey(const Key('fig4_cyp2c19_yes')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fig4_cyp2c19_yes')));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_terminal_chance2')),
+        200,
+        scrollable: treeScrollable,
+      );
+      expect(find.byKey(const Key('fig4_terminal_chance2')), findsOneWidget);
+      expect(find.textContaining('CHANCE 2'), findsWidgets);
+      expect(find.textContaining('Ticagrelor + ASA × 21 days'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

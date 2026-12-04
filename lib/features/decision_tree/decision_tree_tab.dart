@@ -8,6 +8,7 @@ import '../../guidelines/aha_2026/guideline_metadata.dart';
 import '../../guidelines/aha_2026/ivt_contraindications.dart';
 import '../../guidelines/engine/stroke_decision_engine.dart';
 import '../../state/app_providers.dart';
+import 'antiplatelet_flowchart_widget.dart';
 
 class DecisionTreeTab extends ConsumerStatefulWidget {
   const DecisionTreeTab({super.key, required this.casePackage});
@@ -23,6 +24,7 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
   final _evtSectionKey = GlobalKey();
   bool _expandContraindicationsOverride = false;
   bool _expandRelativeAndBenefitDrawer = false;
+  bool? _expandAntiplateletFlowchartOverride;
 
   Future<void> _updateDecision(CaseDecisionState next) async {
     await ref.read(casesProvider.notifier).updateCase(
@@ -135,6 +137,18 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
             (normalizedPedAgeBand == PediatricAgeBandIds.child6To17y &&
                 window != null &&
                 window.isLateEvt6To24h));
+
+    final showAntiplateletFlowchartCard =
+        !isPeds && eval.ivtStatus != IvtDecisionStatus.hemorrhageStop;
+    final eligibleForRevascularization =
+        eval.isIvtEligible || eval.isEvtCandidate;
+    final autoExpandAntiplateletFlowchart = !eligibleForRevascularization &&
+        (eval.ivtStatus == IvtDecisionStatus.minorNonDisablingNoIvt ||
+            eval.ivtStatus == IvtDecisionStatus.outsideIvtWindow ||
+            eval.ivtStatus == IvtDecisionStatus.contraindicatedShortCircuit ||
+            window == LkwWindowCategory.over24h);
+    final isAntiplateletFlowchartExpanded =
+        _expandAntiplateletFlowchartOverride ?? autoExpandAntiplateletFlowchart;
 
     return ListView(
       key: const Key('decision_tree_list'),
@@ -1133,6 +1147,95 @@ class _DecisionTreeTabState extends ConsumerState<DecisionTreeTab> {
         ),
 
         const SizedBox(height: 16),
+
+        // 6B. Interactive Antiplatelet Flowchart (2026 AHA/ASA Figure 4, p. e379)
+        if (showAntiplateletFlowchartCard) ...[
+          Card(
+            key: const Key('antiplatelet_flowchart_card'),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(
+                color: isAntiplateletFlowchartExpanded
+                    ? palette.accent
+                    : (palette.isHighContrast
+                        ? palette.strongBorder
+                        : palette.border),
+                width: isAntiplateletFlowchartExpanded
+                    ? (palette.isHighContrast ? 2.0 : 1.5)
+                    : palette.borderWidth,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  InkWell(
+                    key: const Key('antiplatelet_flowchart_toggle'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(
+                      () => _expandAntiplateletFlowchartOverride =
+                          !isAntiplateletFlowchartExpanded,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.account_tree_outlined,
+                            color: palette.accent,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Interactive Antiplatelet Flowchart (2026 AHA Fig. 4)',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  eligibleForRevascularization
+                                      ? 'Revascularization active (IVT/EVT) · Tap to inspect post-protocol branches'
+                                      : 'DAPT vs SAPT for noncardioembolic AIS / TIA · Synced with NIHSS & LKN',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: palette.mutedText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            isAntiplateletFlowchartExpanded
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            color: palette.mutedText,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (isAntiplateletFlowchartExpanded) ...[
+                    const Divider(height: 20),
+                    AntiplateletFlowchartWidget(
+                      eligibleForRevascularization:
+                          eligibleForRevascularization,
+                      latestNihss: latestNihss,
+                      window: window,
+                      decisionState: ds,
+                      onUpdateDecision: _updateDecision,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
 
         // 7. Recommended Imaging Steps
         if (eval.imagingActions.isNotEmpty) ...[

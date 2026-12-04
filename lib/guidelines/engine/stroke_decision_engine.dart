@@ -107,6 +107,100 @@ class DecisionEvaluation {
       evtStatus == EvtDecisionStatus.pediatricEvtConsult;
 }
 
+/// Exact nodes of 2026 AHA/ASA Figure 4 (p. e379):
+/// "DAPT for minor noncardioembolic AIS and TIA."
+enum AntiplateletFlowchartNode {
+  entry,
+  eligibleForRevascularization,
+  revascularizationSection,
+  lknUnder24Hr,
+  nihssLe3OrAbcd2Ge4,
+  cyp2c19AlleleTesting,
+  daptChancePointThales,
+  daptChance2,
+  nihss4To5,
+  daptInspiresThales,
+  saptFromNihssGt5,
+  atheroOver50,
+  saptFromNoAthero,
+  lkn24To72AndMinor,
+  daptLateInspires,
+  saptFromOutside24To72,
+}
+
+/// Terminal / pending outcomes of 2026 AHA/ASA Figure 4.
+enum AntiplateletFlowchartOutcome {
+  revascularizationSection,
+  daptMinorEarlyStandard,
+  daptMinorEarlyCyp2c19Lof,
+  daptNihss4To5Early,
+  daptLate24To72hAthero,
+  sapt,
+  pendingInputs,
+}
+
+/// Structured antiplatelet regimen option inside a Figure 4 terminal box.
+class AntiplateletRegimenOption {
+  const AntiplateletRegimenOption({
+    required this.regimen,
+    required this.cor,
+    required this.loe,
+    required this.trials,
+    this.qualifier,
+  });
+
+  final String regimen;
+  final String cor;
+  final String loe;
+  final String trials;
+  final String? qualifier;
+}
+
+/// Pure-Dart evaluation result for 2026 AHA/ASA Figure 4 (p. e379).
+class AntiplateletFlowchartResult {
+  const AntiplateletFlowchartResult({
+    required this.outcome,
+    required this.activeNodes,
+    required this.therapyCategory,
+    required this.headline,
+    required this.detail,
+    required this.regimens,
+    required this.evidence,
+    required this.eligibleForRevascularization,
+    required this.resolvedLknUnder24Hr,
+    required this.resolvedNihssLe3OrAbcd2Ge4,
+    required this.resolvedNihss4To5,
+    required this.resolvedAtheroOver50,
+    required this.resolvedLkn24To72AndMinor,
+    required this.resolvedCyp2c19LofCarrier,
+    this.rec4812ClarificationNote,
+  });
+
+  final AntiplateletFlowchartOutcome outcome;
+  final List<AntiplateletFlowchartNode> activeNodes;
+
+  /// High-level terminal label: 'DAPT', 'SAPT', 'Thrombolysis & MT', or 'Pending'.
+  final String therapyCategory;
+  final String headline;
+  final String detail;
+  final List<AntiplateletRegimenOption> regimens;
+  final EvidenceTag evidence;
+
+  final bool eligibleForRevascularization;
+  final bool? resolvedLknUnder24Hr;
+  final bool? resolvedNihssLe3OrAbcd2Ge4;
+  final bool? resolvedNihss4To5;
+  final bool? resolvedAtheroOver50;
+  final bool? resolvedLkn24To72AndMinor;
+  final bool? resolvedCyp2c19LofCarrier;
+
+  /// Explicit Rec 4.8.12 21-day clarification for the CHANCE/POINT 21-90d Figure 4 box.
+  final String? rec4812ClarificationNote;
+
+  bool isNodeActive(AntiplateletFlowchartNode node) =>
+      activeNodes.contains(node);
+}
+
 /// Pure-Dart, UI-independent clinical decision engine verified against:
 /// 1. 2026 AHA/ASA Acute Ischemic Stroke Guideline (Prabhakaran et al., Stroke 2026;57:e316-e436)
 /// 2. 2022 AHA/ASA Spontaneous ICH Guideline (Greenberg et al., Stroke 2022;53:e282-e361)
@@ -131,6 +225,520 @@ class StrokeDecisionEngine {
       latestNihss: latestNihss,
       window: window,
       state: state,
+    );
+  }
+
+  // ===========================================================================
+  // 2026 AHA/ASA FIGURE 4 — INTERACTIVE ANTIPLATELET FLOWCHART (p. e379)
+  // ===========================================================================
+  /// Evaluates 2026 AHA/ASA Figure 4 ("DAPT for minor noncardioembolic AIS and
+  /// TIA", Prabhakaran et al., Stroke 2026;57:e316–e436, p. e379; Sec 4.8 Recs
+  /// 1, 5, 10, 12–16).
+  AntiplateletFlowchartResult evaluateAntiplateletFlowchart({
+    required bool eligibleForRevascularization,
+    required int? latestNihss,
+    required LkwWindowCategory? window,
+    required CaseDecisionState state,
+    bool? lknUnder24HrOverride,
+  }) {
+    const rec4812Note =
+        'Rec 4.8.12 Clarification: Figure 4 lists 21–90 days (CHANCE 21d / '
+        'POINT 90d), whereas verbatim Rec 4.8.12 recommends 21 days of '
+        'clopidogrel + aspirin followed by SAPT (POINT 21-day change-point '
+        'maximizes stroke prevention while minimizing bleeding).';
+
+    final trail = <AntiplateletFlowchartNode>[
+      AntiplateletFlowchartNode.entry,
+      AntiplateletFlowchartNode.eligibleForRevascularization,
+    ];
+
+    // Derive LKN < 24 hr from Case Package window unless explicitly overridden.
+    final bool? lknUnder24Hr = lknUnder24HrOverride ??
+        switch (window) {
+          LkwWindowCategory.under4_5h ||
+          LkwWindowCategory.h4_5To6 ||
+          LkwWindowCategory.h6To9 ||
+          LkwWindowCategory.h9To24 =>
+            true,
+          LkwWindowCategory.over24h => false,
+          LkwWindowCategory.wakeUpUnknown || null => null,
+        };
+
+    // 1. Eligible for revascularization? YES -> Thrombolysis and MT section
+    if (eligibleForRevascularization) {
+      trail.add(AntiplateletFlowchartNode.revascularizationSection);
+      return AntiplateletFlowchartResult(
+        outcome: AntiplateletFlowchartOutcome.revascularizationSection,
+        activeNodes: trail,
+        therapyCategory: 'Thrombolysis & MT',
+        headline: 'Thrombolysis and MT Section — Defer Early DAPT',
+        detail:
+            'Patient is currently eligible for acute revascularization (IVT and/or EVT). '
+            'Aspirin/DAPT is NOT a substitute for IVT or mechanical thrombectomy (Sec 4.8 Rec 16). '
+            'Hold routine antiplatelet therapy for 24 hours after IVT until follow-up neuroimaging excludes ICH (Sec 4.8 Recs 2, 17–18; avoid IV aspirin ≤90 min, COR 3: Harm, ARTIS).',
+        regimens: const [
+          AntiplateletRegimenOption(
+            regimen: 'Proceed to Thrombolysis & Mechanical Thrombectomy Protocol',
+            cor: 'COR 1',
+            loe: 'LOE A',
+            trials: 'Sec 4.6–4.7 · Sec 4.8 Recs 2, 16–18',
+            qualifier: 'Reassess antiplatelet therapy after 24h post-IVT imaging',
+          ),
+        ],
+        evidence: const EvidenceTag(
+          section: 'Figure 4 (p. e379) · Sec 4.8 Recs 2, 16–18',
+          cor: 'COR 1 / 3: Harm (IV ASA)',
+          loe: 'LOE A',
+          trials: 'ARTIS / MOST',
+          rationaleSummary:
+              'Early revascularization (IVT/EVT) takes priority over antiplatelet initiation; defer routine antiplatelets 24h post-IVT until ICH is excluded.',
+        ),
+        eligibleForRevascularization: true,
+        resolvedLknUnder24Hr: lknUnder24Hr,
+        resolvedNihssLe3OrAbcd2Ge4: null,
+        resolvedNihss4To5: null,
+        resolvedAtheroOver50: state.atheroOver50Percent,
+        resolvedLkn24To72AndMinor: null,
+        resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+      );
+    }
+
+    // 2. Not eligible for revascularization -> LKN < 24 hr node
+    trail.add(AntiplateletFlowchartNode.lknUnder24Hr);
+
+    if (lknUnder24Hr == null) {
+      return AntiplateletFlowchartResult(
+        outcome: AntiplateletFlowchartOutcome.pendingInputs,
+        activeNodes: trail,
+        therapyCategory: 'Pending',
+        headline: 'Confirm LKN < 24 hr to Complete Figure 4 Pathway',
+        detail:
+            'Select whether Last Known Normal (LKN) is < 24 hours (YES) or ≥ 24 hours (NO) below, or set an LKW window in the Clock / Baseline section.',
+        regimens: const [],
+        evidence: const EvidenceTag(
+          section: 'Figure 4 (p. e379) · Sec 4.8 Recs 12–15',
+          cor: 'COR 1',
+          loe: 'LOE A',
+        ),
+        eligibleForRevascularization: false,
+        resolvedLknUnder24Hr: null,
+        resolvedNihssLe3OrAbcd2Ge4: null,
+        resolvedNihss4To5: null,
+        resolvedAtheroOver50: state.atheroOver50Percent,
+        resolvedLkn24To72AndMinor: null,
+        resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+      );
+    }
+
+    // =========================================================================
+    // BRANCH A: LKN < 24 hr == YES
+    // =========================================================================
+    if (lknUnder24Hr) {
+      trail.add(AntiplateletFlowchartNode.nihssLe3OrAbcd2Ge4);
+
+      final bool? meetsNihssLe3OrAbcd2Ge4;
+      if ((latestNihss != null && latestNihss <= 3) ||
+          state.isHighRiskTiaAbcd2Ge4 == true) {
+        meetsNihssLe3OrAbcd2Ge4 = true;
+      } else if (latestNihss != null && latestNihss > 3) {
+        meetsNihssLe3OrAbcd2Ge4 = false;
+      } else if (state.isHighRiskTiaAbcd2Ge4 == false) {
+        // Explicit NO for ABCD2 >= 4 without NIHSS entered yet: wait for NIHSS
+        meetsNihssLe3OrAbcd2Ge4 = null;
+      } else {
+        meetsNihssLe3OrAbcd2Ge4 = null;
+      }
+
+      if (meetsNihssLe3OrAbcd2Ge4 == null) {
+        return AntiplateletFlowchartResult(
+          outcome: AntiplateletFlowchartOutcome.pendingInputs,
+          activeNodes: trail,
+          therapyCategory: 'Pending',
+          headline: 'Confirm NIHSS ≤ 3 or High-Risk TIA (ABCD2 ≥ 4)',
+          detail:
+              'Score NIHSS in the NIHSS tab or tap YES/NO for High-Risk TIA (ABCD2 ≥ 4) to route between CHANCE/POINT/CHANCE 2, INSPIRES/THALES, or SAPT.',
+          regimens: const [],
+          evidence: const EvidenceTag(
+            section: 'Figure 4 (p. e379) · Sec 4.8 Recs 12–15',
+            cor: 'COR 1',
+            loe: 'LOE A',
+            trials: 'CHANCE / POINT / THALES / INSPIRES / CHANCE 2',
+          ),
+          eligibleForRevascularization: false,
+          resolvedLknUnder24Hr: true,
+          resolvedNihssLe3OrAbcd2Ge4: null,
+          resolvedNihss4To5: null,
+          resolvedAtheroOver50: state.atheroOver50Percent,
+          resolvedLkn24To72AndMinor: null,
+          resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+        );
+      }
+
+      // A1. NIHSS <= 3 or ABCD2 >= 4 == YES
+      if (meetsNihssLe3OrAbcd2Ge4) {
+        if (state.cyp2c19LofCarrier == true) {
+          trail.add(AntiplateletFlowchartNode.cyp2c19AlleleTesting);
+          trail.add(AntiplateletFlowchartNode.daptChance2);
+          return AntiplateletFlowchartResult(
+            outcome: AntiplateletFlowchartOutcome.daptMinorEarlyCyp2c19Lof,
+            activeNodes: trail,
+            therapyCategory: 'DAPT',
+            headline: 'DAPT: Ticagrelor + Aspirin × 21 Days (CYP2C19 LoF Carrier)',
+            detail:
+                'Minor noncardioembolic AIS (NIHSS ≤3) or high-risk TIA (ABCD2 ≥4) <24h with CYP2C19 loss-of-function allele: '
+                'Ticagrelor (180 mg load, then 90 mg BID) + Aspirin × 21 days (followed by ticagrelor monotherapy) may be reasonable over clopidogrel + aspirin (CHANCE 2: 6.0% vs 7.6% recurrent stroke at 90d, HR 0.77). '
+                'Avoid triple antiplatelet therapy (COR 3: Harm, TARDIS).',
+            regimens: const [
+              AntiplateletRegimenOption(
+                regimen: 'Ticagrelor + ASA × 21 days',
+                cor: 'COR 2b',
+                loe: 'LOE B-R',
+                trials: 'CHANCE 2',
+                qualifier: 'Followed by ticagrelor monotherapy (Sec 4.8 Rec 15)',
+              ),
+            ],
+            evidence: const EvidenceTag(
+              section: 'Figure 4 (p. e379) · Sec 4.8 Rec 15',
+              cor: 'COR 2b',
+              loe: 'LOE B-R',
+              trials: 'CHANCE 2',
+              rationaleSummary:
+                  'In CYP2C19 LoF carriers (<24h, NIHSS ≤3 or ABCD2 ≥4), ticagrelor + ASA × 21d reduced 90-day stroke vs clopidogrel + ASA (HR 0.77, P=0.008) without higher moderate-severe bleeding.',
+            ),
+            eligibleForRevascularization: false,
+            resolvedLknUnder24Hr: true,
+            resolvedNihssLe3OrAbcd2Ge4: true,
+            resolvedNihss4To5: null,
+            resolvedAtheroOver50: state.atheroOver50Percent,
+            resolvedLkn24To72AndMinor: null,
+            resolvedCyp2c19LofCarrier: true,
+          );
+        }
+
+        // CYP2C19 not tested (null) or non-carrier (false)
+        if (state.cyp2c19LofCarrier == false) {
+          trail.add(AntiplateletFlowchartNode.cyp2c19AlleleTesting);
+        }
+        trail.add(AntiplateletFlowchartNode.daptChancePointThales);
+        return AntiplateletFlowchartResult(
+          outcome: AntiplateletFlowchartOutcome.daptMinorEarlyStandard,
+          activeNodes: trail,
+          therapyCategory: 'DAPT',
+          headline:
+              'DAPT: Clopidogrel + Aspirin × 21–90 Days (Rec 4.8.12: 21d) or Ticagrelor + ASA × 30d',
+          detail:
+              'Primary (COR 1, LOE A): Clopidogrel (300–600 mg load, then 75 mg/d) + Aspirin started <24h for 21 days followed by SAPT (CHANCE / POINT). '
+              'Alternative (COR 2b, LOE B-R): Ticagrelor (180 mg load, then 90 mg BID) + Aspirin × 30 days (THALES). '
+              'Avoid triple antiplatelet therapy (COR 3: Harm, TARDIS).',
+          regimens: const [
+            AntiplateletRegimenOption(
+              regimen: 'Clopidogrel + ASA × 21–90 days',
+              cor: 'COR 1',
+              loe: 'LOE A',
+              trials: 'CHANCE / POINT',
+              qualifier: 'Rec 4.8.12 recommends 21 days followed by SAPT',
+            ),
+            AntiplateletRegimenOption(
+              regimen: 'Ticagrelor + ASA × 30 days',
+              cor: 'COR 2b',
+              loe: 'LOE B-R',
+              trials: 'THALES',
+              qualifier: 'Alternative (<24h, NIHSS ≤5 or ABCD2 ≥6 / ≥50% stenosis)',
+            ),
+          ],
+          evidence: const EvidenceTag(
+            section: 'Figure 4 (p. e379) · Sec 4.8 Recs 12–13',
+            cor: 'COR 1 / COR 2b',
+            loe: 'LOE A / B-R',
+            trials: 'CHANCE / POINT / THALES',
+            rationaleSummary:
+                'Early clopidogrel + aspirin within 24h reduces 90-day recurrent stroke (COR 1 A); Rec 4.8.12 recommends 21 days followed by SAPT based on POINT 21-day change-point analysis.',
+          ),
+          eligibleForRevascularization: false,
+          resolvedLknUnder24Hr: true,
+          resolvedNihssLe3OrAbcd2Ge4: true,
+          resolvedNihss4To5: null,
+          resolvedAtheroOver50: state.atheroOver50Percent,
+          resolvedLkn24To72AndMinor: null,
+          resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+          rec4812ClarificationNote: rec4812Note,
+        );
+      }
+
+      // A2. NIHSS <= 3 or ABCD2 >= 4 == NO -> NIHSS 4–5 node
+      trail.add(AntiplateletFlowchartNode.nihss4To5);
+      final isNihss4To5 = latestNihss != null && latestNihss >= 4 && latestNihss <= 5;
+      if (isNihss4To5) {
+        trail.add(AntiplateletFlowchartNode.daptInspiresThales);
+        return AntiplateletFlowchartResult(
+          outcome: AntiplateletFlowchartOutcome.daptNihss4To5Early,
+          activeNodes: trail,
+          therapyCategory: 'DAPT',
+          headline:
+              'DAPT (NIHSS 4–5, <24h): Clopidogrel + ASA × 21d (INSPIRES) or Ticagrelor + ASA × 30d (THALES)',
+          detail:
+              'NIHSS 4–5 within 24h (non-revascularized): '
+              '• Clopidogrel (300 mg load, then 75 mg/d) + Aspirin × 21 days followed by SAPT is reasonable in patients with presumed atherosclerotic cause (≥50% stenosis or presumed LAA; COR 2a, LOE B-R, INSPIRES). '
+              '• OR Ticagrelor (180 mg load, then 90 mg BID) + Aspirin × 30 days may be considered (COR 2b, LOE B-R, THALES). '
+              'Avoid triple antiplatelet therapy (COR 3: Harm, TARDIS).',
+          regimens: const [
+            AntiplateletRegimenOption(
+              regimen: 'Clopidogrel + ASA × 21 days',
+              cor: 'COR 2a',
+              loe: 'LOE B-R',
+              trials: 'INSPIRES',
+              qualifier: 'Patients with presumed athero (followed by SAPT)',
+            ),
+            AntiplateletRegimenOption(
+              regimen: 'Ticagrelor + ASA × 30 days',
+              cor: 'COR 2b',
+              loe: 'LOE B-R',
+              trials: 'THALES',
+              qualifier: 'Alternative (Sec 4.8 Rec 13)',
+            ),
+          ],
+          evidence: const EvidenceTag(
+            section: 'Figure 4 (p. e379) · Sec 4.8 Recs 13–14',
+            cor: 'COR 2a / COR 2b',
+            loe: 'LOE B-R',
+            trials: 'INSPIRES / THALES',
+            rationaleSummary:
+                'INSPIRES demonstrated lower 90-day recurrent stroke with clopidogrel + ASA × 21d in NIHSS 4–5 (<24h) with presumed atherosclerosis (HR 0.79); THALES supports ticagrelor + ASA × 30d (COR 2b).',
+          ),
+          eligibleForRevascularization: false,
+          resolvedLknUnder24Hr: true,
+          resolvedNihssLe3OrAbcd2Ge4: false,
+          resolvedNihss4To5: true,
+          resolvedAtheroOver50: state.atheroOver50Percent,
+          resolvedLkn24To72AndMinor: null,
+          resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+        );
+      }
+
+      // A3. NIHSS > 5 (< 24h) -> SAPT
+      trail.add(AntiplateletFlowchartNode.saptFromNihssGt5);
+      return AntiplateletFlowchartResult(
+        outcome: AntiplateletFlowchartOutcome.sapt,
+        activeNodes: trail,
+        therapyCategory: 'SAPT',
+        headline: 'SAPT — Single Antiplatelet Therapy (NIHSS > 5)',
+        detail:
+            'Patient has NIHSS > 5 (outside minor stroke DAPT trials CHANCE, POINT, INSPIRES, and THALES). '
+            'Initiate Single Antiplatelet Therapy (e.g., oral Aspirin within 24–48h once ICH is excluded, COR 1 LOE A, IST/CAST; individualize per Sec 4.8 Recs 5–6). '
+            'Avoid triple antiplatelet therapy (COR 3: Harm, TARDIS).',
+        regimens: const [
+          AntiplateletRegimenOption(
+            regimen: 'SAPT (Single Antiplatelet Therapy — e.g., Aspirin)',
+            cor: 'COR 1',
+            loe: 'LOE A',
+            trials: 'IST / CAST',
+            qualifier: 'Initiate within 24–48h after ICH excluded (Sec 4.8 Recs 1, 5)',
+          ),
+        ],
+        evidence: const EvidenceTag(
+          section: 'Figure 4 (p. e379) · Sec 4.8 Recs 1, 5, 6',
+          cor: 'COR 1',
+          loe: 'LOE A',
+          trials: 'IST / CAST',
+          rationaleSummary:
+              'Moderate-to-severe strokes (NIHSS >5) lack trial evidence for early DAPT and carry higher hemorrhagic transformation risk; use SAPT.',
+        ),
+        eligibleForRevascularization: false,
+        resolvedLknUnder24Hr: true,
+        resolvedNihssLe3OrAbcd2Ge4: false,
+        resolvedNihss4To5: false,
+        resolvedAtheroOver50: state.atheroOver50Percent,
+        resolvedLkn24To72AndMinor: null,
+        resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+      );
+    }
+
+    // =========================================================================
+    // BRANCH B: LKN >= 24 hr (LKN < 24 hr == NO)
+    // =========================================================================
+    trail.add(AntiplateletFlowchartNode.atheroOver50);
+
+    if (state.atheroOver50Percent == null) {
+      return AntiplateletFlowchartResult(
+        outcome: AntiplateletFlowchartOutcome.pendingInputs,
+        activeNodes: trail,
+        therapyCategory: 'Pending',
+        headline: 'Confirm Presumed Atherosclerosis (>50% Stenosis)',
+        detail:
+            'For LKN ≥ 24 hr, tap YES if symptomatic intracranial/extracranial atherosclerosis (>50% stenosis) is present to evaluate late 24–72h INSPIRES DAPT, or NO for SAPT.',
+        regimens: const [],
+        evidence: const EvidenceTag(
+          section: 'Figure 4 (p. e379) · Sec 4.8 Rec 14',
+          cor: 'COR 2a (if met)',
+          loe: 'LOE B-R',
+          trials: 'INSPIRES',
+        ),
+        eligibleForRevascularization: false,
+        resolvedLknUnder24Hr: false,
+        resolvedNihssLe3OrAbcd2Ge4: null,
+        resolvedNihss4To5: null,
+        resolvedAtheroOver50: null,
+        resolvedLkn24To72AndMinor: null,
+        resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+      );
+    }
+
+    // B1. Athero (>50%) == NO -> SAPT
+    if (state.atheroOver50Percent == false) {
+      trail.add(AntiplateletFlowchartNode.saptFromNoAthero);
+      return AntiplateletFlowchartResult(
+        outcome: AntiplateletFlowchartOutcome.sapt,
+        activeNodes: trail,
+        therapyCategory: 'SAPT',
+        headline: 'SAPT — Single Antiplatelet Therapy (LKN ≥ 24h, No >50% Athero)',
+        detail:
+            'Beyond 24 hours without presumed symptomatic atherosclerosis (>50% stenosis), initiate Single Antiplatelet Therapy (SAPT; e.g., Aspirin within 48h, COR 1 LOE A, IST/CAST). '
+            'Individualize long-term antiplatelet choice per Sec 4.8 Recs 5–6.',
+        regimens: const [
+          AntiplateletRegimenOption(
+            regimen: 'SAPT (Single Antiplatelet Therapy — e.g., Aspirin)',
+            cor: 'COR 1',
+            loe: 'LOE A',
+            trials: 'IST / CAST',
+            qualifier: 'No >50% atherosclerotic stenosis beyond 24h (Figure 4)',
+          ),
+        ],
+        evidence: const EvidenceTag(
+          section: 'Figure 4 (p. e379) · Sec 4.8 Recs 1, 5, 6',
+          cor: 'COR 1',
+          loe: 'LOE A',
+          trials: 'IST / CAST',
+        ),
+        eligibleForRevascularization: false,
+        resolvedLknUnder24Hr: false,
+        resolvedNihssLe3OrAbcd2Ge4: null,
+        resolvedNihss4To5: null,
+        resolvedAtheroOver50: false,
+        resolvedLkn24To72AndMinor: null,
+        resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+      );
+    }
+
+    // B2. Athero (>50%) == YES -> LKN 24–72 hr + (NIHSS <= 5 or ABCD2 >= 4)
+    trail.add(AntiplateletFlowchartNode.lkn24To72AndMinor);
+
+    final bool? meetsSeverityLe5OrAbcd2;
+    if ((latestNihss != null && latestNihss <= 5) ||
+        state.isHighRiskTiaAbcd2Ge4 == true) {
+      meetsSeverityLe5OrAbcd2 = true;
+    } else if (latestNihss != null && latestNihss > 5) {
+      meetsSeverityLe5OrAbcd2 = false;
+    } else if (state.isHighRiskTiaAbcd2Ge4 == false) {
+      meetsSeverityLe5OrAbcd2 = null;
+    } else {
+      meetsSeverityLe5OrAbcd2 = null;
+    }
+
+    final bool? meetsLate24To72AndMinor;
+    if (state.lkn24To72Hours == false || meetsSeverityLe5OrAbcd2 == false) {
+      meetsLate24To72AndMinor = false;
+    } else if (state.lkn24To72Hours == true && meetsSeverityLe5OrAbcd2 == true) {
+      meetsLate24To72AndMinor = true;
+    } else {
+      meetsLate24To72AndMinor = null;
+    }
+
+    if (meetsLate24To72AndMinor == null) {
+      return AntiplateletFlowchartResult(
+        outcome: AntiplateletFlowchartOutcome.pendingInputs,
+        activeNodes: trail,
+        therapyCategory: 'Pending',
+        headline: 'Confirm LKN 24–72 hr & NIHSS ≤ 5 (or ABCD2 ≥ 4)',
+        detail:
+            'Symptomatic atherosclerosis (>50%) is present beyond 24h. Confirm whether LKN is within 24–72 hours AND NIHSS ≤ 5 (or high-risk TIA ABCD2 ≥ 4) for INSPIRES DAPT.',
+        regimens: const [],
+        evidence: const EvidenceTag(
+          section: 'Figure 4 (p. e379) · Sec 4.8 Rec 14',
+          cor: 'COR 2a (if met)',
+          loe: 'LOE B-R',
+          trials: 'INSPIRES',
+        ),
+        eligibleForRevascularization: false,
+        resolvedLknUnder24Hr: false,
+        resolvedNihssLe3OrAbcd2Ge4: null,
+        resolvedNihss4To5: null,
+        resolvedAtheroOver50: true,
+        resolvedLkn24To72AndMinor: null,
+        resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+      );
+    }
+
+    if (meetsLate24To72AndMinor) {
+      trail.add(AntiplateletFlowchartNode.daptLateInspires);
+      return AntiplateletFlowchartResult(
+        outcome: AntiplateletFlowchartOutcome.daptLate24To72hAthero,
+        activeNodes: trail,
+        therapyCategory: 'DAPT',
+        headline: 'DAPT (24–72h + Athero >50%): Clopidogrel + Aspirin × 21 Days',
+        detail:
+            'Presumed atherosclerotic cause (>50% stenosis) with LKN 24–72 hr and NIHSS ≤5 or high-risk TIA (ABCD2 ≥4): '
+            'Clopidogrel (300 mg load, then 75 mg/d) + Aspirin × 21 days followed by SAPT is reasonable to reduce 90-day recurrent stroke (INSPIRES: 7.3% vs 9.2%, HR 0.79, P=0.008). '
+            'Avoid triple antiplatelet therapy (COR 3: Harm, TARDIS).',
+        regimens: const [
+          AntiplateletRegimenOption(
+            regimen: 'Clopidogrel + ASA × 21 days',
+            cor: 'COR 2a',
+            loe: 'LOE B-R',
+            trials: 'INSPIRES',
+            qualifier: 'Followed by SAPT (Sec 4.8 Rec 14)',
+          ),
+        ],
+        evidence: const EvidenceTag(
+          section: 'Figure 4 (p. e379) · Sec 4.8 Rec 14',
+          cor: 'COR 2a',
+          loe: 'LOE B-R',
+          trials: 'INSPIRES',
+          rationaleSummary:
+              'INSPIRES established benefit of 21-day clopidogrel + aspirin up to 72 hours after onset in minor AIS (NIHSS ≤5) or high-risk TIA (ABCD2 ≥4) with presumed symptomatic atherosclerosis (>50%).',
+        ),
+        eligibleForRevascularization: false,
+        resolvedLknUnder24Hr: false,
+        resolvedNihssLe3OrAbcd2Ge4: null,
+        resolvedNihss4To5: null,
+        resolvedAtheroOver50: true,
+        resolvedLkn24To72AndMinor: true,
+        resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
+      );
+    }
+
+    // B3. Athero (>50%) == YES, but outside 24–72 hr OR NIHSS > 5 -> SAPT
+    trail.add(AntiplateletFlowchartNode.saptFromOutside24To72);
+    return AntiplateletFlowchartResult(
+      outcome: AntiplateletFlowchartOutcome.sapt,
+      activeNodes: trail,
+      therapyCategory: 'SAPT',
+      headline:
+          'SAPT — Single Antiplatelet Therapy (Outside 24–72h / NIHSS ≤ 5 Criteria)',
+      detail:
+          'Does not meet INSPIRES 24–72h minor stroke/TIA criteria (either LKN > 72h or NIHSS > 5 without high-risk TIA). '
+          'Use Single Antiplatelet Therapy (SAPT) and optimize secondary vascular risk-factor management (Sec 4.8 Recs 1, 5–6).',
+      regimens: const [
+        AntiplateletRegimenOption(
+          regimen: 'SAPT (Single Antiplatelet Therapy — e.g., Aspirin)',
+          cor: 'COR 1',
+          loe: 'LOE A',
+          trials: 'IST / CAST',
+          qualifier: 'Outside INSPIRES 24–72h / NIHSS ≤5 criteria (Figure 4)',
+        ),
+      ],
+      evidence: const EvidenceTag(
+        section: 'Figure 4 (p. e379) · Sec 4.8 Recs 1, 5, 6',
+        cor: 'COR 1',
+        loe: 'LOE A',
+        trials: 'IST / CAST',
+      ),
+      eligibleForRevascularization: false,
+      resolvedLknUnder24Hr: false,
+      resolvedNihssLe3OrAbcd2Ge4: null,
+      resolvedNihss4To5: null,
+      resolvedAtheroOver50: true,
+      resolvedLkn24To72AndMinor: false,
+      resolvedCyp2c19LofCarrier: state.cyp2c19LofCarrier,
     );
   }
 

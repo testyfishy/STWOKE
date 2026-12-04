@@ -538,7 +538,7 @@ class SettingsAndAboutScreen extends ConsumerWidget {
                           citation:
                               'Prabhakaran et al., 2026 AHA/ASA Guideline for the Early Management of Patients With Acute Ischemic Stroke.',
                           details:
-                              'Stroke 2026;57:e316-e436 · DOI: 10.1161/STR.0000000000000513',
+                              'Stroke 2026;57:e316-e436 · DOI: 10.1161/STR.0000000000000513 — Includes Table 3 (Extended IVT), Table 8 (37-item 3-Tier IVT Contraindications), Figure 3 (EVT Eligibility, p. e377), and Figure 4 (DAPT for Minor Noncardioembolic AIS & TIA, p. e379; Sec 4.8 Recs 12–15).',
                           badgeIcon: Icons.account_tree_outlined,
                           badgeColor: palette.accent,
                           onCopy: () => _copyText(

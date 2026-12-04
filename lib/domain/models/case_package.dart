@@ -134,6 +134,10 @@ class CaseDecisionState {
     this.pediatricAgeBand,
     this.pediatricSickleCellAlert = false,
     this.pediatricSalvageableTissue,
+    this.isHighRiskTiaAbcd2Ge4,
+    this.atheroOver50Percent,
+    this.lkn24To72Hours,
+    this.cyp2c19LofCarrier,
   });
 
   final bool glucoseChecked;
@@ -175,6 +179,20 @@ class CaseDecisionState {
   /// Pediatric EVT tissue-selection check (Recs 4.7.5.2 & 4.7.5.3).
   final bool? pediatricSalvageableTissue;
 
+  /// 2026 AHA/ASA Figure 4 (p. e379) Antiplatelet Flowchart branch selections:
+  /// High-risk TIA (ABCD2 >= 4) alternative to NIHSS <= 3 / <= 5.
+  final bool? isHighRiskTiaAbcd2Ge4;
+
+  /// Presumed symptomatic intracranial/extracranial atherosclerosis (>50% stenosis).
+  final bool? atheroOver50Percent;
+
+  /// Whether LKN >= 24h falls within the 24–72 hr INSPIRES DAPT window.
+  final bool? lkn24To72Hours;
+
+  /// Optional CYP2C19 loss-of-function allele testing (CHANCE 2):
+  /// null = not tested, false = non-carrier, true = LoF allele carrier.
+  final bool? cyp2c19LofCarrier;
+
   bool get hasAnyAbsoluteContraindication =>
       hitAbsoluteContraindications.isNotEmpty || ncctShowsIch == true;
 
@@ -205,6 +223,14 @@ class CaseDecisionState {
     bool? pediatricSickleCellAlert,
     bool? pediatricSalvageableTissue,
     bool clearPediatricSalvageableTissue = false,
+    bool? isHighRiskTiaAbcd2Ge4,
+    bool clearIsHighRiskTiaAbcd2Ge4 = false,
+    bool? atheroOver50Percent,
+    bool clearAtheroOver50Percent = false,
+    bool? lkn24To72Hours,
+    bool clearLkn24To72Hours = false,
+    bool? cyp2c19LofCarrier,
+    bool clearCyp2c19LofCarrier = false,
   }) {
     return CaseDecisionState(
       glucoseChecked: glucoseChecked ?? this.glucoseChecked,
@@ -239,6 +265,17 @@ class CaseDecisionState {
       pediatricSalvageableTissue: clearPediatricSalvageableTissue
           ? null
           : (pediatricSalvageableTissue ?? this.pediatricSalvageableTissue),
+      isHighRiskTiaAbcd2Ge4: clearIsHighRiskTiaAbcd2Ge4
+          ? null
+          : (isHighRiskTiaAbcd2Ge4 ?? this.isHighRiskTiaAbcd2Ge4),
+      atheroOver50Percent: clearAtheroOver50Percent
+          ? null
+          : (atheroOver50Percent ?? this.atheroOver50Percent),
+      lkn24To72Hours:
+          clearLkn24To72Hours ? null : (lkn24To72Hours ?? this.lkn24To72Hours),
+      cyp2c19LofCarrier: clearCyp2c19LofCarrier
+          ? null
+          : (cyp2c19LofCarrier ?? this.cyp2c19LofCarrier),
     );
   }
 
@@ -262,6 +299,10 @@ class CaseDecisionState {
         'pediatricAgeBand': pediatricAgeBand,
         'pediatricSickleCellAlert': pediatricSickleCellAlert,
         'pediatricSalvageableTissue': pediatricSalvageableTissue,
+        'isHighRiskTiaAbcd2Ge4': isHighRiskTiaAbcd2Ge4,
+        'atheroOver50Percent': atheroOver50Percent,
+        'lkn24To72Hours': lkn24To72Hours,
+        'cyp2c19LofCarrier': cyp2c19LofCarrier,
       };
 
   factory CaseDecisionState.fromJson(Map<String, dynamic> json) {
@@ -307,6 +348,10 @@ class CaseDecisionState {
           PediatricAgeBandIds.normalizeLegacy(json['pediatricAgeBand'] as String?),
       pediatricSickleCellAlert: json['pediatricSickleCellAlert'] as bool? ?? false,
       pediatricSalvageableTissue: json['pediatricSalvageableTissue'] as bool?,
+      isHighRiskTiaAbcd2Ge4: json['isHighRiskTiaAbcd2Ge4'] as bool?,
+      atheroOver50Percent: json['atheroOver50Percent'] as bool?,
+      lkn24To72Hours: json['lkn24To72Hours'] as bool?,
+      cyp2c19LofCarrier: json['cyp2c19LofCarrier'] as bool?,
     );
   }
 }
