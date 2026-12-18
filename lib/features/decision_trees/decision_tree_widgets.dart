@@ -200,7 +200,7 @@ class _LegendChip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w800,
                 color: fg,
               ),
@@ -556,6 +556,60 @@ class DecisionBranchSection extends StatelessWidget {
   }
 }
 
+/// Touch-target-safe (`>= 48pt` padded) filter chip wrapper for flowsheets.
+class FlowsheetFilterChip extends StatelessWidget {
+  const FlowsheetFilterChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+    this.selectedColor,
+  });
+
+  final String label;
+  final bool selected;
+  final ValueChanged<bool> onSelected;
+  final Color? selectedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      selectedColor: selectedColor,
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      onSelected: onSelected,
+    );
+  }
+}
+
+/// Independent non-affiliation footer note shared across all 5 Flowsheets.
+class FlowsheetIndependentFooterNote extends StatelessWidget {
+  const FlowsheetIndependentFooterNote({
+    super.key,
+    this.referenceLabel = 'AHA/ASA & ACC/AHA Guideline Reference',
+  });
+
+  final String referenceLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+    final theme = Theme.of(context);
+    return Text(
+      'Offline & Zero-PHI · $referenceLabel · '
+      'Independent educational reference — not affiliated with or endorsed by AHA/ASA or ACC',
+      textAlign: TextAlign.center,
+      style: theme.textTheme.labelSmall?.copyWith(
+        color: palette.mutedText,
+        height: 1.35,
+      ),
+    );
+  }
+}
+
 /// Offline guideline citation & clinical framing footer card.
 class GuidelineCitationsFooter extends StatelessWidget {
   const GuidelineCitationsFooter({
@@ -590,7 +644,7 @@ class GuidelineCitationsFooter extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Authoritative AHA/ASA Guideline Sources',
+                  'Authoritative AHA/ASA & ACC/AHA Guideline Sources',
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: palette.onSurface,
@@ -614,9 +668,10 @@ class GuidelineCitationsFooter extends StatelessWidget {
           ],
           const Divider(height: 14),
           Text(
-            'Educational & clinical reference only — not a medical device, '
-            'clinical service, diagnostic tool, or drug dosing calculator. '
-            'Independent clinical judgment and institutional protocols always supersede.',
+            'Independent educational reference — not affiliated with or endorsed '
+            'by AHA/ASA or ACC. Not a medical device, clinical service, '
+            'diagnostic tool, or drug dosing calculator. Independent clinical '
+            'judgment and institutional protocols always supersede.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: palette.mutedText,
               fontStyle: FontStyle.italic,

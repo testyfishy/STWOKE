@@ -14,30 +14,17 @@ enum _BpScenario {
   final String label;
 }
 
-/// Clinically verified Blood Pressure Goals Decision Tree across:
+/// AHA/ASA & AHA/ACC Blood Pressure Goals Decision Tree across:
 /// - Acute AIS (2026 AIS §4.3 & Table 7)
 /// - Acute Spontaneous ICH (2025 AHA/ACC HTN §5.3.9.1 upgrade + 2022 ICH §5.1)
 /// - Chronic Secondary Prevention (2025 AHA/ACC HTN §5.3.9.3 + 2021 SecPrev
 ///   §4.2 & §5.1.1.6 ICAS carve-out + 2022 ICH §9.1.2)
 /// - Primary Prevention (2024 PriPrev §4.6 + 2025 AHA/ACC HTN PREVENT/dual combo)
-class BloodPressureTreeScreen extends StatefulWidget {
+class BloodPressureTreeScreen extends StatelessWidget {
   const BloodPressureTreeScreen({super.key});
 
   @override
-  State<BloodPressureTreeScreen> createState() =>
-      _BloodPressureTreeScreenState();
-}
-
-class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
-  _BpScenario _selected = _BpScenario.all;
-
-  bool _show(_BpScenario s) => _selected == _BpScenario.all || _selected == s;
-
-  @override
   Widget build(BuildContext context) {
-    final palette = ClinicalPalette.of(context);
-    final theme = Theme.of(context);
-
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -45,42 +32,66 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              key: const Key('bp_tree_list'),
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+      body: const SafeArea(
+        child: BloodPressureTreeBody(),
+      ),
+    );
+  }
+}
+
+/// Embeddable body for the Blood Pressure Goals Decision Tree (used by
+/// [BloodPressureTreeScreen] and Dual-Screen Master–Detail layouts).
+class BloodPressureTreeBody extends StatefulWidget {
+  const BloodPressureTreeBody({super.key});
+
+  @override
+  State<BloodPressureTreeBody> createState() => _BloodPressureTreeBodyState();
+}
+
+class _BloodPressureTreeBodyState extends State<BloodPressureTreeBody> {
+  _BpScenario _selected = _BpScenario.all;
+
+  bool _show(_BpScenario s) => _selected == _BpScenario.all || _selected == s;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ClinicalPalette.of(context);
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          key: const Key('bp_tree_list'),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+          children: [
+            TreeRootBanner(
+              icon: Icons.speed_outlined,
+              title: 'Blood Pressure Goals Across Stroke Phases',
+              subtitle:
+                  'Integrates 2026 AIS §4.3, 2025 AHA/ACC High Blood Pressure '
+                  '(Acute ICH 130 to <140 mm Hg × ≥7 d COR 2a · LOE A; chronic '
+                  '<130/80 & <120 when tolerated with acute/ICAS carve-outs), '
+                  '2022 ICH, 2021 SecPrev, and 2024 PriPrev.',
+              accentColor: palette.caution,
+              surfaceColor: palette.cautionSurface,
+            ),
+            const SizedBox(height: 10),
+            const DecisionCorLegendBar(),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                TreeRootBanner(
-                  icon: Icons.speed_outlined,
-                  title: 'Blood Pressure Goals Across Stroke Phases',
-                  subtitle:
-                      'Integrates 2026 AIS §4.3, 2025 AHA/ACC High Blood Pressure '
-                      '(Acute ICH 130 to <140 COR 2a A; chronic <130/80 & <120 '
-                      'when tolerated with acute/ICAS carve-outs), 2022 ICH, '
-                      '2021 SecPrev, and 2024 PriPrev.',
-                  accentColor: palette.caution,
-                  surfaceColor: palette.cautionSurface,
-                ),
-                const SizedBox(height: 10),
-                const DecisionCorLegendBar(),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final scenario in _BpScenario.values)
-                      ChoiceChip(
-                        key: Key('bp_filter_${scenario.name}'),
-                        label: Text(scenario.label),
-                        selected: _selected == scenario,
-                        onSelected: (_) => setState(() => _selected = scenario),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
+                for (final scenario in _BpScenario.values)
+                  FlowsheetFilterChip(
+                    key: Key('bp_filter_${scenario.name}'),
+                    label: scenario.label,
+                    selected: _selected == scenario,
+                    onSelected: (_) => setState(() => _selected = scenario),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
 
                 // =============================================================
                 // BRANCH 1: ACUTE ISCHEMIC STROKE (2026 AIS §4.3 & TABLE 7)
@@ -113,6 +124,7 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                           'Table 7 Post-IVT Monitoring Cadence: q15 min × 2 h → q30 min × 6 h → q1 h until 24 h (increase frequency if >180/105 mm Hg).',
                           'Post-IVT intensive SBP <140 mm Hg in mild–moderate AIS: NOT recommended (2026 AIS §4.3.8, COR 3: No Benefit · LOE B-R; ENCHANTED — maintain SBP 140–180 mm Hg).',
                           'Obtain 24-hour follow-up CT/MRI post-IVT before starting antiplatelets or anticoagulants (Table 7).',
+                          'Post-IVT Complication Readiness (2026 Tables 5–6 · COR 1 B-NR): sICH → stop infusion, STAT NCCT, cryoprecipitate 10 U IV (target fibrinogen ≥150 mg/dL) + TXA 1000 mg IV (or ε-aminocaproic acid); Angioedema → protect airway, stop IVT/ACEi, methylprednisolone 125 mg IV + diphenhydramine 50 mg IV + famotidine 20 mg IV ± epinephrine / icatibant.',
                         ],
                       ),
                       TreeBranchConnector(
@@ -214,6 +226,9 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                             '(upgraded from 2022 ICH COR 2b B-R target 140 [130–150]). '
                             'Withhold/stop antihypertensives if SBP drops <130 mm Hg.',
                         trialTags: ['INTERACT2', 'ATACH-2', 'INTERACT3'],
+                        bullets: [
+                          'Presenting SBP <150 mm Hg: below the 150–220 mm Hg trial threshold for acute intensive BP lowering (2025 HTN §5.3.9.1; 2022 ICH §5.1) — hold further acute lowering, avoid <130 mm Hg (COR 3: Harm · LOE B-R), and avoid wide SBP variability (COR 2a · LOE B-NR).',
+                        ],
                       ),
                       const SizedBox(height: 8),
                       const RecommendationNodeCard(
@@ -380,7 +395,7 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                             'Treat Stage 2 HTN (≥140/≥90) or Stage 1 HTN (130–139/80–89) '
                             'with 10-year PREVENT CVD risk ≥7.5% to <130/80 mm Hg '
                             '(encouraging <120 mm Hg when tolerated). Most adults require '
-                            '≥2 Antihypertensive Agents (§4.6.4).',
+                            '≥2 antihypertensive agents (§4.6.4).',
                         trialTags: ['ALLHAT', 'SPRINT', 'ACCORD BP', 'PREVENT'],
                         bullets: [
                           '2025 HTN Paradigm Shifts: race-free PREVENT™ equations replace Pooled Cohort Equations; race-neutral initial drug selection removes 2017 race-based restrictions; single-pill fixed-dose dual combinations favored for Stage 2 HTN (≥140/90).',
@@ -402,18 +417,12 @@ class _BloodPressureTreeScreenState extends State<BloodPressureTreeScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  'Offline & Zero-PHI · AHA/ASA & AHA/ACC Verified Reference',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: palette.mutedText,
-                  ),
+                const FlowsheetIndependentFooterNote(
+                  referenceLabel: 'AHA/ASA & AHA/ACC Guideline Reference',
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
+        );
   }
 }

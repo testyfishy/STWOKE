@@ -37,6 +37,9 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
+    // Reset consumption state cleanly whenever a Flutter engine initializes.
+    AppDelegate.hasConsumedInitialTrigger = false
+
     let channel = FlutterMethodChannel(
       name: AppDelegate.channelName,
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
@@ -55,10 +58,24 @@ import UIKit
     AppDelegate.quickLaunchChannel = channel
   }
 
+  /// Resets trigger consumption state when a UIScene disconnects so a subsequent
+  /// scene reconnect in the same process lifetime buffers deep links safely.
+  static func handleSceneDisconnect() {
+    let resetWork = {
+      hasConsumedInitialTrigger = false
+      quickLaunchChannel = nil
+    }
+    if Thread.isMainThread {
+      resetWork()
+    } else {
+      DispatchQueue.main.async(execute: resetWork)
+    }
+  }
+
   /// Checks whether [url] is `stwoke://new-code-stroke`, stamps the exact
   /// millisecond epoch timestamp at receipt, and either buffers it for cold
   /// launch (`getInitialCodeStrokeTrigger`) or pushes it immediately on warm
-  /// launch (`onCodeStrokeTrigger`).
+  /// launch (`onCodeStrokeTrigger`), re-buffering if Dart isn't ready yet.
   @discardableResult
   static func handleIncomingDeepLink(_ url: URL) -> Bool {
     guard
@@ -69,12 +86,25 @@ import UIKit
     }
 
     let exactTapEpochMs = Int64(Date().timeIntervalSince1970 * 1000.0)
-    if hasConsumedInitialTrigger, let channel = quickLaunchChannel {
-      DispatchQueue.main.async {
-        channel.invokeMethod(methodOnTrigger, arguments: exactTapEpochMs)
+    let deliverWork = {
+      if hasConsumedInitialTrigger, let channel = quickLaunchChannel {
+        channel.invokeMethod(methodOnTrigger, arguments: exactTapEpochMs) { result in
+          let isNotImplemented = (result as? NSObject) == FlutterMethodNotImplemented
+          if result is FlutterError || isNotImplemented {
+            // Re-buffer so Dart picks it up on getInitialCodeStrokeTrigger.
+            hasConsumedInitialTrigger = false
+            pendingColdStartTriggerEpochMs = exactTapEpochMs
+          }
+        }
+      } else {
+        pendingColdStartTriggerEpochMs = exactTapEpochMs
       }
+    }
+
+    if Thread.isMainThread {
+      deliverWork()
     } else {
-      pendingColdStartTriggerEpochMs = exactTapEpochMs
+      DispatchQueue.main.async(execute: deliverWork)
     }
     return true
   }

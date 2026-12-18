@@ -4,23 +4,46 @@ import '../../domain/models/nihss_models.dart';
 typedef NihssExam = NihssAssessment;
 
 /// Generates a concise, attending-ready plain-English deficit summary from an
-/// NIHSS exam (e.g., `'No focal deficit'`,
-/// `'L hemibody weakness · visual/tactile neglect · dysarthria'`,
+/// NIHSS exam (e.g., `'Exam not started'`, `'No focal deficit'`,
+/// `'L hemibody weakness · profound neglect · dysarthria'`,
 /// `'R arm weakness · severe aphasia'`) instead of generic `'Minor'`/`'Moderate'`.
 String summarizeNihssDeficits(NihssExam exam) {
+  if (exam.completedItemCount == 0) {
+    return 'Exam not started';
+  }
+
+  int s(String code) {
+    if (exam.untestableItems.contains(code)) return 0;
+    final v = exam.scores[code] ?? 0;
+    return (v < 0 || v >= 99) ? 0 : v;
+  }
+
   if (exam.totalScore <= 0) {
+    if (exam.untestableItems.isNotEmpty) {
+      return 'No focal deficit (${exam.untestableItems.length} UN)';
+    }
     return 'No focal deficit';
   }
 
-  int s(String code) => exam.scores[code] ?? 0;
+  // 1. Level of consciousness (1a)
+  // Per NINDS March 2025 rules, coma (1a == 3) auto-populates default scores
+  // on 1b/1c/4/5a/5b/6a/6b/8/9/11. Do NOT report those mandatory coma defaults
+  // as focal findings such as "global aphasia" or "profound neglect".
+  final loc = s('1a');
+  if (loc >= 3) {
+    final comaParts = <String>['Comatose (LOC 3)'];
+    if (s('2') >= 2) {
+      comaParts.add('forced gaze deviation');
+    }
+    if (exam.untestableItems.contains('10')) {
+      comaParts.add('intubated/UN');
+    }
+    return comaParts.join(' · ');
+  }
 
   final deficits = <String>[];
 
-  // 1. Level of consciousness (1a / 1b / 1c)
-  final loc = s('1a');
-  if (loc >= 3) {
-    deficits.add('comatose');
-  } else if (loc == 2) {
+  if (loc == 2) {
     deficits.add('stuporous');
   } else if (loc == 1) {
     deficits.add('drowsy');
@@ -35,7 +58,15 @@ String summarizeNihssDeficits(NihssExam exam) {
   final hasRightMotor = rArm > 0 || rLeg > 0;
 
   if (hasLeftMotor && hasRightMotor) {
-    deficits.add('bilateral weakness');
+    final leftSum = lArm + lLeg;
+    final rightSum = rArm + rLeg;
+    if (leftSum - rightSum >= 2) {
+      deficits.add('bilateral weakness (L > R)');
+    } else if (rightSum - leftSum >= 2) {
+      deficits.add('bilateral weakness (R > L)');
+    } else {
+      deficits.add('bilateral weakness');
+    }
   } else if (lArm > 0 && lLeg > 0) {
     deficits.add('L hemibody weakness');
   } else if (rArm > 0 && rLeg > 0) {
@@ -63,7 +94,7 @@ String summarizeNihssDeficits(NihssExam exam) {
   // 4. Extinction & Inattention / Neglect (11)
   final neglect = s('11');
   if (neglect >= 2) {
-    deficits.add('visual/tactile neglect');
+    deficits.add('profound neglect');
   } else if (neglect == 1) {
     deficits.add('hemi-inattention');
   }
@@ -79,7 +110,7 @@ String summarizeNihssDeficits(NihssExam exam) {
   // 6. Visual Fields (3)
   final visual = s('3');
   if (visual >= 3) {
-    deficits.add('cortical blindness');
+    deficits.add('bilateral blindness');
   } else if (visual == 2) {
     deficits.add('complete hemianopia');
   } else if (visual == 1) {
@@ -129,6 +160,9 @@ String summarizeNihssDeficits(NihssExam exam) {
   }
 
   if (deficits.isEmpty) {
+    if (exam.untestableItems.isNotEmpty) {
+      return 'No focal deficit (${exam.untestableItems.length} UN)';
+    }
     return 'No focal deficit';
   }
 

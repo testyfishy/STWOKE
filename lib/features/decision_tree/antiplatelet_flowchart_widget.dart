@@ -4,6 +4,7 @@ import '../../app/theme/app_theme.dart';
 import '../../domain/models/case_package.dart';
 import '../../domain/models/clinical_enums.dart';
 import '../../guidelines/engine/stroke_decision_engine.dart';
+import '../decision_trees/decision_tree_widgets.dart';
 
 /// 100% native Flutter interactive visual flowchart implementing 2026 AHA/ASA
 /// Figure 4 ("DAPT for minor noncardioembolic AIS and TIA", p. e379).
@@ -54,12 +55,20 @@ class _AntiplateletFlowchartWidgetState
     final palette = ClinicalPalette.of(context);
     final theme = Theme.of(context);
     final ds = widget.decisionState;
+    // High-risk TIA (ABCD2 >= 4) applies strictly to TIA (no persistent stroke
+    // deficit, i.e., NIHSS null or 0). Guard against stale ABCD2 flags
+    // overriding NIHSS > 3 or NIHSS > 5.
+    final canApplyTiaAbcd2 =
+        widget.latestNihss == null || widget.latestNihss == 0;
+    final effectiveState = (!canApplyTiaAbcd2 && ds.isHighRiskTiaAbcd2Ge4 == true)
+        ? ds.copyWith(isHighRiskTiaAbcd2Ge4: false)
+        : ds;
 
     final result = _engine.evaluateAntiplateletFlowchart(
       eligibleForRevascularization: widget.eligibleForRevascularization,
       latestNihss: widget.latestNihss,
       window: widget.window,
-      state: ds,
+      state: effectiveState,
       lknUnder24HrOverride: _lknUnder24Override,
     );
 
@@ -76,8 +85,8 @@ class _AntiplateletFlowchartWidgetState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. COR Legend (Color + Icon + Border — color-blind & WCAG AAA safe)
-        _CorLegendBar(palette: palette),
+        // 1. Unified 5-tier COR Legend (Color + Icon + Border — color-blind & WCAG AAA safe)
+        const DecisionCorLegendBar(),
         const SizedBox(height: 12),
 
         // 2. Entry Node: Acute noncardioembolic ischemic stroke or TIA
@@ -185,6 +194,8 @@ class _AntiplateletFlowchartWidgetState
                   label: const Text('YES (< 24 hr)'),
                   selected: activeLknUnder24 == true,
                   selectedColor: palette.clearSurface,
+                  visualDensity: VisualDensity.standard,
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
                   onSelected: (_) => setState(() => _lknUnder24Override = true),
                 ),
                 ChoiceChip(
@@ -192,6 +203,8 @@ class _AntiplateletFlowchartWidgetState
                   label: const Text('NO (≥ 24 hr)'),
                   selected: activeLknUnder24 == false,
                   selectedColor: palette.accentSurface,
+                  visualDensity: VisualDensity.standard,
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
                   onSelected: (_) => setState(() => _lknUnder24Override = false),
                 ),
                 if (_lknUnder24Override != null &&
@@ -200,6 +213,8 @@ class _AntiplateletFlowchartWidgetState
                   ActionChip(
                     key: const Key('fig4_lkn24_reset'),
                     label: Text('Reset to ${widget.window!.shortLabel}'),
+                    visualDensity: VisualDensity.standard,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     onPressed: () => setState(() => _lknUnder24Override = null),
                   ),
               ],
@@ -226,10 +241,13 @@ class _AntiplateletFlowchartWidgetState
                 AntiplateletFlowchartNode.nihssLe3OrAbcd2Ge4,
               ),
               title: 'NIHSS ≤ 3  or  High-Risk TIA (ABCD2 ≥ 4)?',
-              subtitle: widget.latestNihss != null
-                  ? 'Auto-synced NIHSS: ${widget.latestNihss} '
-                      '(${widget.latestNihss! <= 3 ? "Meets NIHSS ≤ 3" : "NIHSS > 3"}) · Confirm TIA ABCD2 if applicable'
-                  : 'NIHSS not scored yet — tap ABCD2 ≥ 4 (or score NIHSS tab)',
+              subtitle: widget.latestNihss == null
+                  ? 'NIHSS not scored yet — tap High-Risk TIA (ABCD2 ≥ 4) or score NIHSS tab'
+                  : (widget.latestNihss == 0
+                      ? 'Auto-synced NIHSS: 0 (TIA / No persistent deficit) · Confirm ABCD2 ≥ 4 if TIA'
+                      : (widget.latestNihss! <= 3
+                          ? 'Auto-synced NIHSS: ${widget.latestNihss} (Meets Minor AIS NIHSS ≤ 3 · ABCD2 applies to TIA only)'
+                          : 'Auto-synced NIHSS: ${widget.latestNihss} (NIHSS > 3 — Persistent stroke deficit; TIA ABCD2 ≥ 4 does not apply)')),
               statusChipLabel: result.resolvedNihssLe3OrAbcd2Ge4 == null
                   ? 'Pending'
                   : (result.resolvedNihssLe3OrAbcd2Ge4! ? 'YES' : 'NO'),
@@ -243,30 +261,36 @@ class _AntiplateletFlowchartWidgetState
                   : (result.resolvedNihssLe3OrAbcd2Ge4 == false
                       ? palette.accentSurface
                       : palette.cautionSurface),
-              controls: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  ChoiceChip(
-                    key: const Key('fig4_abcd2_yes'),
-                    label: const Text('ABCD2 ≥ 4: YES'),
-                    selected: ds.isHighRiskTiaAbcd2Ge4 == true,
-                    selectedColor: palette.clearSurface,
-                    onSelected: (_) => widget.onUpdateDecision(
-                      ds.copyWith(isHighRiskTiaAbcd2Ge4: true),
-                    ),
-                  ),
-                  ChoiceChip(
-                    key: const Key('fig4_abcd2_no'),
-                    label: const Text('ABCD2 ≥ 4: NO'),
-                    selected: ds.isHighRiskTiaAbcd2Ge4 == false,
-                    selectedColor: palette.surface,
-                    onSelected: (_) => widget.onUpdateDecision(
-                      ds.copyWith(isHighRiskTiaAbcd2Ge4: false),
-                    ),
-                  ),
-                ],
-              ),
+              controls: canApplyTiaAbcd2
+                  ? Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        ChoiceChip(
+                          key: const Key('fig4_abcd2_yes'),
+                          label: const Text('ABCD2 ≥ 4: YES'),
+                          selected: ds.isHighRiskTiaAbcd2Ge4 == true,
+                          selectedColor: palette.clearSurface,
+                          visualDensity: VisualDensity.standard,
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onSelected: (_) => widget.onUpdateDecision(
+                            ds.copyWith(isHighRiskTiaAbcd2Ge4: true),
+                          ),
+                        ),
+                        ChoiceChip(
+                          key: const Key('fig4_abcd2_no'),
+                          label: const Text('ABCD2 ≥ 4: NO'),
+                          selected: ds.isHighRiskTiaAbcd2Ge4 == false,
+                          selectedColor: palette.surface,
+                          visualDensity: VisualDensity.standard,
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          onSelected: (_) => widget.onUpdateDecision(
+                            ds.copyWith(isHighRiskTiaAbcd2Ge4: false),
+                          ),
+                        ),
+                      ],
+                    )
+                  : null,
             ),
 
             // Sub-branch A1: NIHSS <= 3 or ABCD2 >= 4 == YES
@@ -320,6 +344,8 @@ class _AntiplateletFlowchartWidgetState
                           label: const Text('Not Tested'),
                           selected: ds.cyp2c19LofCarrier == null,
                           selectedColor: palette.clearSurface,
+                          visualDensity: VisualDensity.standard,
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
                           onSelected: (_) => widget.onUpdateDecision(
                             ds.copyWith(clearCyp2c19LofCarrier: true),
                           ),
@@ -329,6 +355,8 @@ class _AntiplateletFlowchartWidgetState
                           label: const Text('NO (Non-Carrier)'),
                           selected: ds.cyp2c19LofCarrier == false,
                           selectedColor: palette.clearSurface,
+                          visualDensity: VisualDensity.standard,
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
                           onSelected: (_) => widget.onUpdateDecision(
                             ds.copyWith(cyp2c19LofCarrier: false),
                           ),
@@ -338,6 +366,8 @@ class _AntiplateletFlowchartWidgetState
                           label: const Text('YES (LoF Carrier)'),
                           selected: ds.cyp2c19LofCarrier == true,
                           selectedColor: palette.cautionSurface,
+                          visualDensity: VisualDensity.standard,
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
                           onSelected: (_) => widget.onUpdateDecision(
                             ds.copyWith(cyp2c19LofCarrier: true),
                           ),
@@ -450,6 +480,8 @@ class _AntiplateletFlowchartWidgetState
                     label: const Text('YES (>50%)'),
                     selected: ds.atheroOver50Percent == true,
                     selectedColor: palette.clearSurface,
+                    visualDensity: VisualDensity.standard,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     onSelected: (_) => widget.onUpdateDecision(
                       ds.copyWith(atheroOver50Percent: true),
                     ),
@@ -459,6 +491,8 @@ class _AntiplateletFlowchartWidgetState
                     label: const Text('NO'),
                     selected: ds.atheroOver50Percent == false,
                     selectedColor: palette.surface,
+                    visualDensity: VisualDensity.standard,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     onSelected: (_) => widget.onUpdateDecision(
                       ds.copyWith(atheroOver50Percent: false),
                     ),
@@ -497,10 +531,11 @@ class _AntiplateletFlowchartWidgetState
                   AntiplateletFlowchartNode.lkn24To72AndMinor,
                 ),
                 title: 'LKN 24–72 hr + (NIHSS ≤ 5 or ABCD2 ≥ 4)?',
-                subtitle: widget.latestNihss != null
-                    ? 'Auto-synced NIHSS: ${widget.latestNihss} '
-                        '(${widget.latestNihss! <= 5 ? "Meets NIHSS ≤ 5" : "NIHSS > 5"}) · Confirm 24–72 hr window'
-                    : 'Confirm 24–72 hr window and NIHSS ≤ 5 or High-Risk TIA (ABCD2 ≥ 4)',
+                subtitle: widget.latestNihss == null
+                    ? 'Confirm 24–72 hr window and NIHSS ≤ 5 or High-Risk TIA (ABCD2 ≥ 4)'
+                    : (widget.latestNihss! <= 5
+                        ? 'Auto-synced NIHSS: ${widget.latestNihss} (Meets NIHSS ≤ 5) · Confirm 24–72 hr window'
+                        : 'Auto-synced NIHSS: ${widget.latestNihss} (NIHSS > 5 → SAPT; TIA ABCD2 ≥ 4 does not override NIHSS > 5)'),
                 controls: Wrap(
                   spacing: 8,
                   runSpacing: 6,
@@ -510,6 +545,8 @@ class _AntiplateletFlowchartWidgetState
                       label: const Text('LKN 24–72 hr: YES'),
                       selected: ds.lkn24To72Hours == true,
                       selectedColor: palette.clearSurface,
+                      visualDensity: VisualDensity.standard,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
                       onSelected: (_) => widget.onUpdateDecision(
                         ds.copyWith(lkn24To72Hours: true),
                       ),
@@ -519,16 +556,20 @@ class _AntiplateletFlowchartWidgetState
                       label: const Text('LKN > 72 hr: NO'),
                       selected: ds.lkn24To72Hours == false,
                       selectedColor: palette.surface,
+                      visualDensity: VisualDensity.standard,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
                       onSelected: (_) => widget.onUpdateDecision(
                         ds.copyWith(lkn24To72Hours: false),
                       ),
                     ),
-                    if (widget.latestNihss == null || widget.latestNihss! > 5) ...[
+                    if (canApplyTiaAbcd2) ...[
                       ChoiceChip(
                         key: const Key('fig4_late_abcd2_yes'),
                         label: const Text('ABCD2 ≥ 4: YES'),
                         selected: ds.isHighRiskTiaAbcd2Ge4 == true,
                         selectedColor: palette.clearSurface,
+                        visualDensity: VisualDensity.standard,
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
                         onSelected: (_) => widget.onUpdateDecision(
                           ds.copyWith(isHighRiskTiaAbcd2Ge4: true),
                         ),
@@ -538,6 +579,8 @@ class _AntiplateletFlowchartWidgetState
                         label: const Text('ABCD2 ≥ 4: NO'),
                         selected: ds.isHighRiskTiaAbcd2Ge4 == false,
                         selectedColor: palette.surface,
+                        visualDensity: VisualDensity.standard,
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
                         onSelected: (_) => widget.onUpdateDecision(
                           ds.copyWith(isHighRiskTiaAbcd2Ge4: false),
                         ),
@@ -577,7 +620,7 @@ class _AntiplateletFlowchartWidgetState
 
         const SizedBox(height: 12),
 
-        // Guardrail + Verified Figure 4 Source Citation Footer
+        // Guardrail + AHA/ASA Guideline Reference Source Citation Footer
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(10),
@@ -639,8 +682,9 @@ class _AntiplateletFlowchartWidgetState
               ),
               const SizedBox(height: 6),
               Text(
-                'Source: 2026 AHA/ASA Figure 4 — DAPT for minor noncardioembolic AIS and TIA (p. e379). '
-                'Prabhakaran et al., Stroke 2026;57:e316–e436 · DOI: 10.1161/STR.0000000000000513',
+                'AHA/ASA Guideline Reference: 2026 Figure 4 — DAPT for minor noncardioembolic AIS and TIA (p. e379). '
+                'Prabhakaran et al., Stroke 2026;57:e316–e436 · DOI: 10.1161/STR.0000000000000513. '
+                'Independent educational reference — not affiliated with or endorsed by AHA/ASA or ACC.',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: palette.mutedText,
                   height: 1.35,
@@ -650,77 +694,6 @@ class _AntiplateletFlowchartWidgetState
           ),
         ),
       ],
-    );
-  }
-}
-
-class _CorLegendBar extends StatelessWidget {
-  const _CorLegendBar({required this.palette});
-
-  final ClinicalPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: palette.isHighContrast ? palette.strongBorder : palette.border,
-          width: palette.borderWidth,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'CLASS OF RECOMMENDATION (COR) LEGEND',
-            style: theme.textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.5,
-              color: palette.mutedText,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              _CorBadge(
-                label: 'COR 1',
-                icon: Icons.check_circle_outline,
-                foreground: palette.clear,
-                background: palette.clearSurface,
-                borderWidth: palette.borderWidth,
-              ),
-              _CorBadge(
-                label: 'COR 2a',
-                icon: Icons.recommend_outlined,
-                foreground: palette.accent,
-                background: palette.accentSurface,
-                borderWidth: palette.borderWidth,
-              ),
-              _CorBadge(
-                label: 'COR 2b',
-                icon: Icons.tune_outlined,
-                foreground: palette.caution,
-                background: palette.cautionSurface,
-                borderWidth: palette.borderWidth,
-              ),
-              _CorBadge(
-                label: 'COR 3',
-                icon: Icons.dangerous_outlined,
-                foreground: palette.critical,
-                background: palette.criticalSurface,
-                borderWidth: palette.borderWidth,
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }
@@ -1082,6 +1055,10 @@ class _FlowTerminalBox extends StatelessWidget {
         ),
     };
 
+    final onAccent = ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
+        ? Colors.white
+        : const Color(0xFF001414);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -1113,9 +1090,7 @@ class _FlowTerminalBox extends StatelessWidget {
                     Icon(
                       icon,
                       size: 14,
-                      color: theme.brightness == Brightness.dark
-                          ? const Color(0xFF001414)
-                          : Colors.white,
+                      color: onAccent,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
@@ -1125,9 +1100,7 @@ class _FlowTerminalBox extends StatelessWidget {
                           fontSize: 11,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.5,
-                          color: theme.brightness == Brightness.dark
-                              ? const Color(0xFF001414)
-                              : Colors.white,
+                          color: onAccent,
                         ),
                       ),
                     ),

@@ -14,18 +14,39 @@ enum _GlycemicScenario {
   final String label;
 }
 
-/// Verbatim-verified AHA/ASA Diabetes & Glycemic Targets Decision Tree across
-/// Acute AIS (2026 AIS §4.5 & §4.6.1), Acute Spontaneous ICH (2022 ICH §5.3.5),
+/// AHA/ASA Diabetes & Glycemic Targets Decision Tree across Acute AIS
+/// (2026 AIS §4.5 & §4.6.1), Acute Spontaneous ICH (2022 ICH §5.3.5),
 /// Secondary Prevention (2021 SecPrev §3.5 & §4.4, all 8 recommendations), and
 /// Primary Prevention (2024 PriPrev §4.5).
-class GlycemicTreeScreen extends StatefulWidget {
+class GlycemicTreeScreen extends StatelessWidget {
   const GlycemicTreeScreen({super.key});
 
   @override
-  State<GlycemicTreeScreen> createState() => _GlycemicTreeScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Diabetes & Glycemic Targets',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: const SafeArea(
+        child: GlycemicTreeBody(),
+      ),
+    );
+  }
 }
 
-class _GlycemicTreeScreenState extends State<GlycemicTreeScreen> {
+/// Embeddable body for the Diabetes & Glycemic Targets Decision Tree (used by
+/// [GlycemicTreeScreen] and Dual-Screen Master–Detail layouts).
+class GlycemicTreeBody extends StatefulWidget {
+  const GlycemicTreeBody({super.key});
+
+  @override
+  State<GlycemicTreeBody> createState() => _GlycemicTreeBodyState();
+}
+
+class _GlycemicTreeBodyState extends State<GlycemicTreeBody> {
   _GlycemicScenario _selected = _GlycemicScenario.all;
 
   bool _show(_GlycemicScenario s) =>
@@ -34,51 +55,42 @@ class _GlycemicTreeScreenState extends State<GlycemicTreeScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = ClinicalPalette.of(context);
-    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Diabetes & Glycemic Targets',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              key: const Key('glycemic_tree_list'),
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          key: const Key('glycemic_tree_list'),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+          children: [
+            TreeRootBanner(
+              icon: Icons.monitor_heart_outlined,
+              title: 'Diabetes & Glycemic Targets Across Stroke Phases',
+              subtitle:
+                  'Acute AIS (140–180 mg/dL, SHINE 80–130 COR 3: No Benefit), '
+                  'Acute ICH (QASC / NICE-SUGAR), Secondary Prevention '
+                  '(HbA1c ≤7%, GLP-1 RA, SGLT2i, IRIS pioglitazone), and '
+                  'Primary Prevention (GLP-1 RA COR 1 A).',
+              accentColor: palette.accent,
+              surfaceColor: palette.accentSurface,
+            ),
+            const SizedBox(height: 10),
+            const DecisionCorLegendBar(),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                TreeRootBanner(
-                  icon: Icons.monitor_heart_outlined,
-                  title: 'Diabetes & Glycemic Targets Across Stroke Phases',
-                  subtitle:
-                      'Acute AIS (140–180 mg/dL, SHINE 80–130 COR 3: No Benefit), '
-                      'Acute ICH (QASC / NICE-SUGAR), Secondary Prevention '
-                      '(HbA1c ≤7%, GLP-1 RA, SGLT2i, IRIS pioglitazone), and '
-                      'Primary Prevention (GLP-1 RA COR 1 A).',
-                  accentColor: palette.accent,
-                  surfaceColor: palette.accentSurface,
-                ),
-                const SizedBox(height: 10),
-                const DecisionCorLegendBar(),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final scenario in _GlycemicScenario.values)
-                      ChoiceChip(
-                        key: Key('glycemic_filter_${scenario.name}'),
-                        label: Text(scenario.label),
-                        selected: _selected == scenario,
-                        onSelected: (_) => setState(() => _selected = scenario),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
+                for (final scenario in _GlycemicScenario.values)
+                  FlowsheetFilterChip(
+                    key: Key('glycemic_filter_${scenario.name}'),
+                    label: scenario.label,
+                    selected: _selected == scenario,
+                    onSelected: (_) => setState(() => _selected = scenario),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
 
                 // =============================================================
                 // BRANCH 1: ACUTE ISCHEMIC STROKE (2026 AIS §4.5 & §4.6.1)
@@ -103,13 +115,13 @@ class _GlycemicTreeScreenState extends State<GlycemicTreeScreen> {
                         targetHighlight:
                             'Pre-IVT Mandatory Glucose Check · Treat <50 or >400 mg/dL',
                         headline:
-                            'Rule Out Glycemic Stroke Mimics Before IVT; Give IVT If Disabling Deficits Persist',
+                            'Rule Out Glycemic Stroke Mimics Before IVT; IVT Criteria Apply If Disabling Deficits Persist',
                         summary:
                             'Determine blood glucose before IVT initiation to urgently '
                             'treat severe hypoglycemia (<50 mg/dL) or hyperglycemia '
                             '(>400 mg/dL) that may mimic acute stroke (§4.6.1.5, COR 1 · LOE B-NR). '
                             'If disabling stroke symptoms persist after correction to '
-                            'normoglycemia, administer IVT (§4.6.1.6, COR 1 · LOE C-LD).',
+                            'normoglycemia, standard IVT criteria apply (§4.6.1.6, COR 1 · LOE C-LD).',
                       ),
                       TreeBranchConnector(
                         label: 'In-Hospital AIS Hypoglycemia & Hyperglycemia Targets',
@@ -365,7 +377,7 @@ class _GlycemicTreeScreenState extends State<GlycemicTreeScreen> {
                             'Intensive HbA1c ≤6.5% Target: NOT Beneficial for Stroke Prevention',
                         headline: 'Do Not Target HbA1c ≤6.5% Specifically to Prevent Stroke',
                         summary:
-                            'In patients with type 1 diabetes or diabetes, intensive '
+                            'In patients with type 1 or type 2 diabetes, intensive '
                             'glycemic control targeting HbA1c ≤6.5% is not beneficial '
                             'for stroke prevention (no stroke advantage vs 7%–8%; '
                             'increases severe hypoglycemia, burden, and cost).',
@@ -384,18 +396,12 @@ class _GlycemicTreeScreenState extends State<GlycemicTreeScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  'Offline & Zero-PHI · AHA/ASA Verbatim Reference',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: palette.mutedText,
-                  ),
+                const FlowsheetIndependentFooterNote(
+                  referenceLabel: 'AHA/ASA Guideline Reference',
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
+        );
   }
 }

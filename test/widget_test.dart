@@ -90,7 +90,11 @@ void main() {
       await tester.tap(find.text('Read Terms of Service'));
       await tester.pumpAndSettle();
       expect(find.text('Terms of Service & Clinical Disclaimer'), findsOneWidget);
-      expect(find.textContaining('520(o)(1)(E)'), findsWidgets);
+      expect(
+        find.textContaining('Strictly for Healthcare Professionals Only'),
+        findsWidgets,
+      );
+      expect(find.textContaining('520(o)(1)(E)'), findsNothing);
       expect(find.text('Copy GitHub URL'), findsOneWidget);
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
@@ -692,10 +696,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Scroll to bottom BATHE card inside NIHSS at 1.3x scale
-      final pedsNihssScroll = find.descendant(
-        of: find.byKey(const Key('nihss_items_list')),
-        matching: find.byType(Scrollable),
-      );
+      final pedsNihssScroll = find
+          .descendant(
+            of: find.byKey(const Key('nihss_items_list')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await tester.scrollUntilVisible(
         find.byKey(const Key('nihss_bathe_card')),
         350,
@@ -780,10 +786,12 @@ void main() {
       );
 
       final nihssScroll = find.byKey(const Key('nihss_items_list'));
-      final nihssScrollable = find.descendant(
-        of: nihssScroll,
-        matching: find.byType(Scrollable),
-      );
+      final nihssScrollable = find
+          .descendant(
+            of: nihssScroll,
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await tester.scrollUntilVisible(
         find.text('Abra y cierre los ojos.'),
         200,
@@ -1477,10 +1485,12 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // 2. Scroll to bottom of NIHSS -> verify 2026 AHA Table 4 BATHE card & 2-way sync
-      final nihssScroll = find.descendant(
-        of: find.byKey(const Key('nihss_items_list')),
-        matching: find.byType(Scrollable),
-      );
+      final nihssScroll = find
+          .descendant(
+            of: find.byKey(const Key('nihss_items_list')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await tester.scrollUntilVisible(
         find.byKey(const Key('nihss_bathe_card')),
         350,
@@ -1720,10 +1730,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('NIHSS'));
       await tester.pumpAndSettle();
-      final nihssScroll = find.descendant(
-        of: find.byKey(const Key('nihss_items_list')),
-        matching: find.byType(Scrollable),
-      );
+      final nihssScroll = find
+          .descendant(
+            of: find.byKey(const Key('nihss_items_list')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await tester.scrollUntilVisible(
         find.byKey(const Key('nihss_bathe_yes_button')),
         350,
@@ -1797,6 +1809,9 @@ void main() {
 
       // Tap No -> exits ICH Stop-Gate and immediately brings Rapid IVT Exclusion Screen to the top
       await tester.tap(find.byKey(const Key('ct_bleed_no')));
+      await tester.pumpAndSettle();
+      // Confirm mandatory POC blood glucose check (§4.6.1 Rec 5)
+      await tester.tap(find.byKey(const Key('tree_poc_glucose_chip')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('rapid_exclusion_card')), findsOneWidget);
       expect(find.byKey(const Key('rapid_exclusion_row_a')), findsOneWidget);
@@ -1946,12 +1961,12 @@ void main() {
       }
 
       await tester.scrollUntilVisible(
-        find.textContaining('IVT ELIGIBLE — Unified 0–4.5h Window'),
+        find.textContaining('Unified 0–4.5h IVT'),
         250,
         scrollable: treeScrollable,
       );
       expect(
-        find.textContaining('IVT ELIGIBLE — Unified 0–4.5h Window'),
+        find.textContaining('Unified 0–4.5h IVT'),
         findsOneWidget,
       );
       expect(
@@ -2200,13 +2215,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(const Key('nihss_deficit_summary'))).data,
-        'No focal deficit',
+        'Exam not started',
       );
 
-      final nihssScroll = find.descendant(
-        of: find.byKey(const Key('nihss_items_list')),
-        matching: find.byType(Scrollable),
-      );
+      final nihssScroll = find
+          .descendant(
+            of: find.byKey(const Key('nihss_items_list')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
 
       // Score 5b (Motor — Right Arm) = 2 ('Some effort')
       await tester.scrollUntilVisible(
@@ -2260,7 +2277,7 @@ void main() {
       );
       expect(find.byKey(const Key('nihss_exam_complete_divider')), findsOneWidget);
       expect(
-        find.text('NIHSS 15-Item Exam Complete · Score 4'),
+        find.text('NIHSS Partial Score 4 (2/15 scored)'),
         findsOneWidget,
       );
       expect(
@@ -2335,6 +2352,13 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('anticoag_agent_doac')));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('anticoag_dose_lt_48h')),
+        180,
+        scrollable: treeScroll,
+      );
+      await tester.ensureVisible(find.byKey(const Key('anticoag_dose_lt_48h')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('anticoag_dose_lt_48h')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('anticoag_doac_lt48h_banner')), findsOneWidget);
@@ -2348,6 +2372,14 @@ void main() {
       await tester.enterText(find.byKey(const Key('anticoag_inr_input')), '2.1');
       await tester.pumpAndSettle();
       expect(find.text('INR > 1.7 · IVT Stop'), findsOneWidget);
+      // Dismiss numeric keypad via v1.3.0 Done button so lab edits flush & IVT wall collapses cleanly
+      final labsDoneBtn = find.byKey(const Key('anticoag_labs_done_button'));
+      if (labsDoneBtn.evaluate().isNotEmpty) {
+        await tester.ensureVisible(labsDoneBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(labsDoneBtn);
+        await tester.pumpAndSettle();
+      }
       await tester.scrollUntilVisible(
         find.textContaining('IVT CONTRAINDICATED'),
         220,

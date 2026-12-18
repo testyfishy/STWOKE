@@ -14,18 +14,39 @@ enum _AnticoagScenario {
   final String label;
 }
 
-/// Verbatim-verified AHA/ASA Anticoagulation Initiation & Reinitiation
-/// Decision Tree (2026 AIS §3.3, §4.8.7, §4.8.11, §4.9; 2022 ICH §9.1.1 &
-/// §9.1.3; 2021 SecPrev §3.1–3.13, §5.4–5.8, §5.11, §5.17–5.19; 2024 PriPrev).
-class AnticoagulationTreeScreen extends StatefulWidget {
+/// AHA/ASA Anticoagulation Initiation & Reinitiation Decision Tree
+/// (2026 AIS §3.3, §4.8.7, §4.8.11, §4.9; 2022 ICH §9.1.1 & §9.1.3;
+/// 2021 SecPrev §3.1–3.13, §5.4–5.8, §5.11, §5.17–5.19; 2024 PriPrev).
+class AnticoagulationTreeScreen extends StatelessWidget {
   const AnticoagulationTreeScreen({super.key});
 
   @override
-  State<AnticoagulationTreeScreen> createState() =>
-      _AnticoagulationTreeScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Anticoagulation Decision Tree',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: const SafeArea(
+        child: AnticoagulationTreeBody(),
+      ),
+    );
+  }
 }
 
-class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
+/// Embeddable body for the Anticoagulation Decision Tree (used by
+/// [AnticoagulationTreeScreen] and Dual-Screen Master–Detail layouts).
+class AnticoagulationTreeBody extends StatefulWidget {
+  const AnticoagulationTreeBody({super.key});
+
+  @override
+  State<AnticoagulationTreeBody> createState() =>
+      _AnticoagulationTreeBodyState();
+}
+
+class _AnticoagulationTreeBodyState extends State<AnticoagulationTreeBody> {
   _AnticoagScenario _selected = _AnticoagScenario.all;
 
   bool _show(_AnticoagScenario s) =>
@@ -34,49 +55,40 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = ClinicalPalette.of(context);
-    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Anticoagulation Decision Tree',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              key: const Key('anticoag_tree_list'),
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          key: const Key('anticoag_tree_list'),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+          children: [
+            const TreeRootBanner(
+              icon: Icons.bloodtype_outlined,
+              title: 'Anticoagulation Initiation & Reinitiation',
+              subtitle:
+                  'Post-AIS AFib early DOAC timing (ELAN/OPTIMAS/TIMING), '
+                  'AF+antiplatelet harm (§4.8.11), cryptogenic AF screening, '
+                  'valvular/LVT/LVAD/cancer/APS/dissection/thrombophilia, '
+                  'Post-ICH resumption, and Primary Prevention.',
+            ),
+            const SizedBox(height: 10),
+            const DecisionCorLegendBar(),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                const TreeRootBanner(
-                  icon: Icons.bloodtype_outlined,
-                  title: 'Anticoagulation Initiation & Reinitiation',
-                  subtitle:
-                      'Post-AIS AFib early DOAC timing (ELAN/OPTIMAS/TIMING), '
-                      'AF+antiplatelet harm (§4.8.11), cryptogenic AF screening, '
-                      'valvular/LVT/LVAD/cancer/APS/dissection/thrombophilia, '
-                      'Post-ICH resumption, and Primary Prevention.',
-                ),
-                const SizedBox(height: 10),
-                const DecisionCorLegendBar(),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final scenario in _AnticoagScenario.values)
-                      ChoiceChip(
-                        key: Key('anticoag_filter_${scenario.name}'),
-                        label: Text(scenario.label),
-                        selected: _selected == scenario,
-                        onSelected: (_) => setState(() => _selected = scenario),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
+                for (final scenario in _AnticoagScenario.values)
+                  FlowsheetFilterChip(
+                    key: Key('anticoag_filter_${scenario.name}'),
+                    label: scenario.label,
+                    selected: _selected == scenario,
+                    onSelected: (_) => setState(() => _selected = scenario),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
 
                 // =============================================================
                 // BRANCH 1: POST-AIS WITH AFIB, AF+AP HARM & SCREENING
@@ -251,9 +263,11 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                             'Warfarin Mandatory for Mod–Severe Mitral Stenosis or Mechanical Valves',
                         summary:
                             'Valvular AF = moderate-to-severe mitral stenosis or any '
-                            'mechanical heart valve. Bioprosthetic valves (beyond 3–6 mo, '
-                            'no other OAC need) or native nonrheumatic valve disease without '
-                            'AF → antiplatelet therapy (§5.4.2.3–5.4.2.4, COR 1 · LOE C-EO).',
+                            'mechanical heart valve. Bioprosthetic valve + history of '
+                            'ischemic stroke/TIA before valve replacement → warfarin '
+                            '(INR 2–3) for 3–6 mo, then long-term aspirin; native '
+                            'nonrheumatic valve disease without AF → antiplatelet '
+                            'therapy (§5.4.2.3–5.4.2.4, COR 1 · LOE C-EO).',
                         bullets: [
                           'Nonvalvular AF clarification (§5.4.2): AF with a bioprosthetic heart valve OR mild mitral stenosis is NONVALVULAR AF — DOACs are preferred over warfarin.',
                           'Mechanical mitral valve + prior stroke/TIA: warfarin INR 3.0 (2.5–3.5) + aspirin 75–100 mg/d (§5.4.2.2, COR 1 · LOE C-LD).',
@@ -531,18 +545,12 @@ class _AnticoagulationTreeScreenState extends State<AnticoagulationTreeScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  'Offline & Zero-PHI · AHA/ASA Verbatim Reference',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: palette.mutedText,
-                  ),
+                const FlowsheetIndependentFooterNote(
+                  referenceLabel: 'AHA/ASA Guideline Reference',
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
+        );
   }
 }

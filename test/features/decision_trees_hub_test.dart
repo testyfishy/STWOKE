@@ -5,7 +5,12 @@ import 'package:stwoke/core/legal/legal_documents.dart';
 import 'package:stwoke/core/widgets/stwoke_brain_mark.dart';
 import 'package:stwoke/domain/models/case_package.dart';
 import 'package:stwoke/domain/models/clinical_enums.dart';
+import 'package:stwoke/features/decision_trees/anticoagulation_tree_screen.dart';
+import 'package:stwoke/features/decision_trees/blood_pressure_tree_screen.dart';
+import 'package:stwoke/features/decision_trees/decision_tree_widgets.dart';
 import 'package:stwoke/features/decision_trees/decision_trees_hub_screen.dart';
+import 'package:stwoke/features/decision_trees/glycemic_tree_screen.dart';
+import 'package:stwoke/features/decision_trees/hyperlipidemia_tree_screen.dart';
 import 'package:stwoke/guidelines/aha_2026/guideline_metadata.dart';
 import 'package:stwoke/guidelines/engine/stroke_decision_engine.dart';
 
@@ -315,7 +320,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('PREVENT ≥7.5%'), findsOneWidget);
       expect(find.textContaining('Single-Pill Dual Combo'), findsOneWidget);
-      expect(find.textContaining('≥2 Antihypertensive Agents'), findsOneWidget);
+      expect(find.textContaining('≥2 antihypertensive agents'), findsOneWidget);
 
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -626,23 +631,295 @@ void main() {
     expect(glucoseCard.evidence.rationaleSummary, contains('SHINE'));
   });
 
-  test('Offline legal documents include consistent plain-fact framing and all 4 AHA/ASA DOIs', () {
+  test('Offline legal documents include all 6 guideline DOIs, non-affiliation, file_picker/URL disclosures, and no FDA 520(o) overclaim', () {
     final termsText = kTermsOfServiceDocument.sections
-        .expand((s) => [...s.bullets, ...s.paragraphs])
+        .expand((s) => [s.heading, ...s.bullets, ...s.paragraphs])
         .join(' ');
     expect(termsText, contains('not a medical device, clinical service, diagnostic tool, or drug dosing calculator'));
-    expect(termsText, contains('10.1161/STR.0000000000000513'));
-    expect(termsText, contains('10.1161/STR.0000000000000407'));
-    expect(termsText, contains('10.1161/STR.0000000000000375'));
-    expect(termsText, contains('10.1161/STR.0000000000000475'));
+    // All 6 authoritative guideline DOIs (P1-4)
+    expect(termsText, contains('10.1161/STR.0000000000000513')); // 2026 AIS
+    expect(termsText, contains('10.1161/CIR.0000000000001423')); // 2026 Dyslipidemia
+    expect(termsText, contains('10.1016/j.jacc.2025.11.016')); // 2026 Dyslipidemia JACC
+    expect(termsText, contains('10.1161/CIR.0000000000001356')); // 2025 HTN
+    expect(termsText, contains('10.1161/STR.0000000000000475')); // 2024 PriPrev
+    expect(termsText, contains('10.1161/STR.0000000000000407')); // 2022 ICH
+    expect(termsText, contains('10.1161/STR.0000000000000375')); // 2021 SecPrev
     expect(termsText, contains('GNU General Public License v3.0'));
+    // P0-9 explicit non-affiliation disclaimer
+    expect(termsText, contains('NOT affiliated with, sponsored by, verified by, or endorsed by'));
+    expect(termsText, contains('American College of Cardiology'));
+    // P1-3 removal of FDA § 520(o)(1)(E) statutory overclaim
+    expect(termsText, isNot(contains('520(o)(1)(E)')));
+    expect(termsText, contains('no formal FDA regulatory classification claim'));
 
     final privacyText = kPrivacyPolicyDocument.sections
-        .expand((s) => [...s.bullets, ...s.paragraphs])
+        .expand((s) => [s.heading, ...s.bullets, ...s.paragraphs])
         .join(' ');
     expect(privacyText, contains('not a medical device, clinical service, diagnostic tool, or drug dosing calculator'));
     expect(privacyText, contains('Zero Data Collected'));
+    // P0-10 file_picker local sandbox & external browser URL disclosures
+    expect(privacyText, contains('custom_nihss_plates/'));
+    expect(privacyText, contains('file_picker'));
+    expect(privacyText, contains('ninds.nih.gov'));
+    expect(privacyText, contains('github.com'));
   });
+
+  testWidgets(
+    'P0-7: Stale ABCD2 >= 4 never overrides NIHSS > 3 or NIHSS > 5 in AntiplateletTreeBody',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _wrapWithMediaQuery(
+          child: const Scaffold(body: AntiplateletTreeBody()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final scroll = find.descendant(
+        of: find.byKey(const Key('standalone_antiplatelet_scroll')),
+        matching: find.byType(Scrollable),
+      );
+
+      // 1. Switch to TIA / No NIHSS and set ABCD2 >= 4: YES -> CHANCE/POINT DAPT
+      await tester.tap(find.byKey(const Key('standalone_ap_nihss_tia')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_abcd2_yes')),
+        200,
+        scrollable: scroll,
+      );
+      await tester.tap(find.byKey(const Key('fig4_abcd2_yes')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fig4_terminal_chance_point')), findsOneWidget);
+
+      // 2. Switch to NIHSS > 5 -> must clear/ignore ABCD2 >= 4 and route to SAPT
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('standalone_ap_nihss_gt5')),
+        -300,
+        scrollable: scroll,
+      );
+      await tester.tap(find.byKey(const Key('standalone_ap_nihss_gt5')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fig4_abcd2_yes')), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_terminal_sapt_nihss_gt5')),
+        250,
+        scrollable: scroll,
+      );
+      expect(find.byKey(const Key('fig4_terminal_sapt_nihss_gt5')), findsOneWidget);
+      expect(find.byKey(const Key('fig4_terminal_chance_point')), findsNothing);
+
+      // 3. Switch to LKN >= 24 hr + Athero >50% + NIHSS > 5 -> ABCD2 chips hidden & SAPT
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('standalone_ap_lkn_over24')),
+        -300,
+        scrollable: scroll,
+      );
+      await tester.tap(find.byKey(const Key('standalone_ap_lkn_over24')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_athero_yes')),
+        250,
+        scrollable: scroll,
+      );
+      await tester.tap(find.byKey(const Key('fig4_athero_yes')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fig4_late_abcd2_yes')), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('fig4_terminal_sapt_late')),
+        250,
+        scrollable: scroll,
+      );
+      expect(find.byKey(const Key('fig4_terminal_sapt_late')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'P0-9, P1-11, P1-12, P2-3, P2-4: Zero endorsement/verbatim claims and clinical refinements verified across all 5 Flowsheets',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // Verify all 5 embeddable bodies have no "Verified Reference" / "Verbatim Reference"
+      // and include the independent non-affiliation notice.
+      final bodies = <(Widget, Key)>[
+        (const AntiplateletTreeBody(), const Key('standalone_antiplatelet_scroll')),
+        (const AnticoagulationTreeBody(), const Key('anticoag_tree_list')),
+        (const BloodPressureTreeBody(), const Key('bp_tree_list')),
+        (const HyperlipidemiaTreeBody(), const Key('lipid_tree_list')),
+        (const GlycemicTreeBody(), const Key('glycemic_tree_list')),
+      ];
+
+      for (final (body, scrollKey) in bodies) {
+        await tester.pumpWidget(_wrapWithMediaQuery(child: Scaffold(body: body)));
+        await tester.pumpAndSettle();
+        final scroll = find.descendant(
+          of: find.byKey(scrollKey),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(
+          find.byType(FlowsheetIndependentFooterNote),
+          350,
+          scrollable: scroll,
+        );
+        expect(
+          find.textContaining('not affiliated with or endorsed by AHA/ASA or ACC'),
+          findsWidgets,
+        );
+        expect(find.textContaining('Verified Reference'), findsNothing);
+        expect(find.textContaining('Verbatim Reference'), findsNothing);
+        expect(find.textContaining('2026 AHA/ASA Verified'), findsNothing);
+      }
+
+      // Verify Hyperlipidemia P1-11 (no bare LOE B, inclisiran LOE C-LD)
+      await tester.pumpWidget(
+        _wrapWithMediaQuery(child: const Scaffold(body: HyperlipidemiaTreeBody())),
+      );
+      await tester.pumpAndSettle();
+      final lipidScroll = find.descendant(
+        of: find.byKey(const Key('lipid_tree_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.textContaining('Inclisiran (PCSK9 siRNA'),
+        300,
+        scrollable: lipidScroll,
+      );
+      expect(find.text('COR 2a · LOE C-LD'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('lipid_filter_biomarkers')),
+        -400,
+        scrollable: lipidScroll,
+      );
+      await tester.tap(find.byKey(const Key('lipid_filter_biomarkers')));
+      await tester.pumpAndSettle();
+      expect(find.text('COR 1 · LOE B-NR'), findsOneWidget);
+      expect(find.text('COR 1 · LOE B'), findsNothing);
+
+      // Verify Glycemic P2-3 ("type 1 or type 2 diabetes")
+      await tester.pumpWidget(
+        _wrapWithMediaQuery(child: const Scaffold(body: GlycemicTreeBody())),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('glycemic_filter_primaryPrev')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('type 1 or type 2 diabetes'), findsOneWidget);
+
+      // Verify Anticoagulation P2-4 (bioprosthetic valve wording)
+      await tester.pumpWidget(
+        _wrapWithMediaQuery(child: const Scaffold(body: AnticoagulationTreeBody())),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('anticoag_filter_specificIndications')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('history of ischemic stroke/TIA before valve replacement'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('long-term aspirin'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Dual-Screen Master-Detail Flowsheets embedding & >= 44pt filter chip touch targets',
+    (tester) async {
+      tester.view.physicalSize = const Size(820, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      FlowsheetTopic activeTopic = FlowsheetTopic.antiplatelet;
+
+      await tester.pumpWidget(
+        _wrapWithMediaQuery(
+          child: StatefulBuilder(
+            builder: (context, setState) {
+              return Scaffold(
+                body: Row(
+                  children: [
+                    SizedBox(
+                      width: 340,
+                      child: DecisionTreesHubBody(
+                        selectedTopicId: activeTopic.id,
+                        onSelectTopic: (topic) =>
+                            setState(() => activeTopic = topic),
+                      ),
+                    ),
+                    const VerticalDivider(width: 1),
+                    Expanded(
+                      child: KeyedSubtree(
+                        key: ValueKey<String>(activeTopic.id),
+                        child: activeTopic.buildBody(),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Zero duplicate AppBars when embedding HubBody + *TreeBody side by side
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(AntiplateletTreeBody), findsOneWidget);
+
+      // Verify filter chip touch targets meet >= 44pt floor
+      final chipSize =
+          tester.getSize(find.byKey(const Key('standalone_ap_nihss_le3')));
+      expect(chipSize.height, greaterThanOrEqualTo(44.0));
+
+      // Switch across all remaining 4 FlowsheetTopic items live in right pane
+      await tester.tap(find.byKey(const Key('hub_tree_anticoagulation')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AnticoagulationTreeBody), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('anticoag_filter_all'))).height,
+        greaterThanOrEqualTo(44.0),
+      );
+
+      await tester.tap(find.byKey(const Key('hub_tree_blood_pressure')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BloodPressureTreeBody), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const Key('bp_filter_all'))).height,
+        greaterThanOrEqualTo(44.0),
+      );
+
+      final leftHubScroll = find.descendant(
+        of: find.byKey(const Key('decision_trees_hub_list')),
+        matching: find.byType(Scrollable),
+      );
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('hub_tree_hyperlipidemia')),
+        200,
+        scrollable: leftHubScroll,
+      );
+      await tester.tap(find.byKey(const Key('hub_tree_hyperlipidemia')));
+      await tester.pumpAndSettle();
+      expect(find.byType(HyperlipidemiaTreeBody), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('hub_tree_glycemic')),
+        200,
+        scrollable: leftHubScroll,
+      );
+      await tester.tap(find.byKey(const Key('hub_tree_glycemic')));
+      await tester.pumpAndSettle();
+      expect(find.byType(GlycemicTreeBody), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'StwokeBrainMark vector CustomPainter renders cleanly across Dark, Light, and High-Contrast AAA themes without raster assets',

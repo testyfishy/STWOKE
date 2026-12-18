@@ -1,3 +1,5 @@
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +12,7 @@ import '../../app/theme/app_theme.dart';
 const String kCurrentTosVersion = '1.0';
 
 /// Effective date matching repository `TERMS_OF_SERVICE.md` and `PRIVACY_POLICY.md`.
-const String kLegalEffectiveDate = 'December 3, 2026';
+const String kLegalEffectiveDate = 'December 18, 2026';
 
 /// Public repository URLs for copy/sharing alongside the 100% offline copies.
 const String kTermsOfServiceUrl =
@@ -93,9 +95,9 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
     LegalSection(
       heading: '2. Reference Tool Only — Does Not Replace Clinical Judgment',
       bullets: [
-        'No Substitute for Clinical Acumen: STWOKE is an offline AHA/ASA '
-            'stroke guideline reference and NIHSS educational companion for '
-            'healthcare professionals and trainees — not a medical device, '
+        'No Substitute for Clinical Acumen: STWOKE is an offline AHA/ASA & '
+            'ACC/AHA stroke guideline reference and NIHSS educational companion '
+            'for healthcare professionals and trainees — not a medical device, '
             'clinical service, diagnostic tool, or drug dosing calculator. '
             'It NEVER replaces your independent clinical judgment, clinical '
             'acumen, bedside physical examination, neuroimaging review, '
@@ -110,7 +112,7 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
       ],
     ),
     LegalSection(
-      heading: '3. Regulatory Status — FDA Non-Device Clinical Decision Support (CDS)',
+      heading: '3. Regulatory Status — Educational Guideline Reference Only',
       bullets: [
         'Not a Medical Device: STWOKE is NOT a medical device (Software as a '
             'Medical Device / SaMD), clinical service, diagnostic tool, or '
@@ -118,16 +120,15 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
             'approved by the U.S. Food and Drug Administration (FDA), EMA, or '
             'any other regulatory authority. STWOKE does not diagnose, treat, '
             'cure, mitigate, or prevent any disease or medical condition.',
-        'Transparent Non-Device CDS Architecture: Aligned with Section '
-            '520(o)(1)(E) of the Federal Food, Drug, and Cosmetic Act (21st '
-            'Century Cures Act § 3060(a)): (1) it does not acquire, process, or '
-            'analyze medical images or signals from in vitro diagnostic or '
-            'physiological devices; (2) it displays and organizes published '
-            'peer-reviewed guidelines, FDA prescribing information, and '
-            'clinician-entered parameters; (3) it supports qualified healthcare '
-            'professionals only; and (4) it surfaces inline citations (sections, '
-            'COR/LOE, DOIs, and FDA label divergence notes) so the clinician '
-            'independently reviews the clinical basis for every pathway.',
+        'Educational Reference Scope (No Regulatory Classification Claim): '
+            'STWOKE is intended solely as an offline, citation-linked '
+            'educational clinical guideline reference for qualified healthcare '
+            'professionals. It does not acquire, process, or analyze medical '
+            'images or physiological signals, and it surfaces inline source '
+            'citations (guideline sections, COR/LOE grades, DOIs, and FDA label '
+            'divergence notes) so clinicians always independently review '
+            'primary sources. The developer makes no formal FDA regulatory '
+            'classification claim.',
       ],
     ),
     LegalSection(
@@ -153,18 +154,23 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
             '02/2025 (Ref ID 5540622) — acute ischemic stroke indication and '
             'weight-tiered dosing (0.25 mg/kg IV bolus, max 25 mg). The '
             'superseded 02/2018 AMI-only label is excluded.',
+        '2026 ACC/AHA/Multisociety Dyslipidemia Guideline: Circulation / JACC '
+            '(March 2026). DOI: 10.1161/CIR.0000000000001423 / '
+            '10.1016/j.jacc.2025.11.016.',
+        '2025 AHA/ACC High Blood Pressure Guideline: Circulation. '
+            '2025;152(11):e114–e218. DOI: 10.1161/CIR.0000000000001356.',
+        '2024 AHA/ASA Primary Prevention of Stroke Guideline: Bushnell C, '
+            'et al. Stroke. 2024;55:e344–e424. '
+            'DOI: 10.1161/STR.0000000000000475.',
         '2022 AHA/ASA Spontaneous ICH Guideline: Greenberg SM, et al. '
             'Stroke. 2022;53:e282–e361. DOI: 10.1161/STR.0000000000000407.',
         '2021 AHA/ASA Secondary Prevention of Stroke and TIA Guideline: '
             'Kleindorfer DO, et al. Stroke. 2021;52:e364–e467. '
             'DOI: 10.1161/STR.0000000000000375.',
-        '2024 AHA/ASA Primary Prevention of Stroke Guideline: Bushnell C, '
-            'et al. Stroke. 2024;55:e344–e424. '
-            'DOI: 10.1161/STR.0000000000000475.',
         'NIH Stroke Scale & Pediatric NIHSS: NINDS / NIH Know Stroke Campaign '
-            '(Updated March 2025; scale text, reading sentences, and dysarthria '
-            'word list are U.S. Federal Government public-domain works) and '
-            'PedNIHSS (Ichord RN, et al. / TIPS).',
+            '(Updated March 2025; English scale text, reading sentences, and '
+            'dysarthria word list are U.S. Federal Government public-domain '
+            'works) and PedNIHSS (Ichord RN, et al. / TIPS).',
       ],
       paragraphs: [
         'Medical knowledge, clinical guidelines, and drug labels evolve '
@@ -200,8 +206,15 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
       ],
     ),
     LegalSection(
-      heading: '8. Intellectual Property & Open-Source License (GNU GPLv3)',
+      heading: '8. Intellectual Property, Non-Affiliation & Open-Source License (GNU GPLv3)',
       bullets: [
+        'No Affiliation or Endorsement: STWOKE is an independent open-source '
+            'educational project and is NOT affiliated with, sponsored by, '
+            'verified by, or endorsed by the American Heart Association (AHA), '
+            'American Stroke Association (ASA), American College of Cardiology '
+            '(ACC), National Institutes of Health (NIH/NINDS), U.S. Food and '
+            'Drug Administration (FDA), Genentech, Inc., or any hospital, '
+            'health system, or university.',
         'Source Code License: STWOKE\'s source code is copyright testyfishy '
             'and licensed under the GNU General Public License v3.0 (GNU GPLv3) '
             'at https://github.com/testyfishy/STWOKE.',
@@ -210,12 +223,16 @@ const LegalDocumentData kTermsOfServiceDocument = LegalDocumentData(
             'published by the sole copyright owner (testyfishy) alongside '
             'GNU GPLv3 source availability.',
         'Third-Party Materials & Bedside Illustrations: Referenced clinical '
-            'guidelines and trademarks (AHA/ASA, TNKase®/Genentech, NIH/NINDS) '
-            'remain the property of their respective owners. STWOKE (software '
-            'and custom illustrations) was built with AI assistance. Scene and '
-            'object-naming plates are original, non-validated line art created '
-            'for STWOKE; NIHSS scale text, reading sentences, and dysarthria '
-            'words are U.S. Government public-domain NINDS materials.',
+            'guidelines and trademarks (AHA/ASA, ACC, TNKase®/Genentech, '
+            'NIH/NINDS) remain the property of their respective owners. STWOKE '
+            '(software and custom illustrations) was built with AI assistance. '
+            'Built-in scene and object-naming plates are original, non-validated '
+            'line art created for STWOKE; English NIHSS scale text, reading '
+            'sentences, and dysarthria words are U.S. Government public-domain '
+            'NINDS materials. Translated NIHSS references remain subject to '
+            'their respective authors\' and publishers\' terms, and clinicians '
+            'may optionally import their own institutionally licensed bedside '
+            'stimulus images locally.',
       ],
     ),
     LegalSection(
@@ -284,12 +301,12 @@ const LegalDocumentData kPrivacyPolicyDocument = LegalDocumentData(
         '100% Offline Local Storage: Everything stays strictly on your device. '
             'Release builds of STWOKE do not request network or internet '
             'permissions.',
-        'Zero PHI by Design: Offline AHA/ASA stroke guideline reference and '
-            'NIHSS educational companion for healthcare professionals and '
-            'trainees — not a medical device, clinical service, diagnostic '
-            'tool, or drug dosing calculator. There are no fields for patient '
-            'names, MRNs, dates of birth, or other Protected Health '
-            'Information (PHI).',
+        'Zero PHI by Design: Offline AHA/ASA & ACC/AHA stroke guideline '
+            'reference and NIHSS educational companion for healthcare '
+            'professionals and trainees — not a medical device, clinical '
+            'service, diagnostic tool, or drug dosing calculator. There are no '
+            'fields for patient names, MRNs, dates of birth, or other Protected '
+            'Health Information (PHI).',
       ],
     ),
     LegalSection(
@@ -298,9 +315,10 @@ const LegalDocumentData kPrivacyPolicyDocument = LegalDocumentData(
         'STWOKE does not create user accounts, does not require login or '
             'registration, and does not connect to any remote server or cloud '
             'backend. STWOKE collects NO contact information, identifiable '
-            'health records, PHI, location/camera/microphone/photos/contacts, '
+            'health records, PHI, location/camera/microphone/contacts, '
             'analytics/telemetry/advertising IDs/cookies/crash logs, or inputs '
-            'sent to third-party AI or cloud services.',
+            'sent to third-party AI or cloud services, and never browses your '
+            'photo library.',
       ],
     ),
     LegalSection(
@@ -314,6 +332,15 @@ const LegalDocumentData kPrivacyPolicyDocument = LegalDocumentData(
             'Sequential local case numbers (e.g., Case #1, #2 — no patient '
             'identifiers) and de-identified stroke workflow metrics and serial '
             'NIHSS / PedNIHSS numerical scores.',
+        'Optional User-Imported NIHSS Stimulus Images (custom_nihss_plates/): '
+            'If you optionally import your own licensed bedside stimulus images '
+            '(e.g., action scene or naming sheet) via the operating system\'s '
+            'standard file/photo picker (file_picker), STWOKE copies ONLY the '
+            'specific image file(s) you select into app-private local sandbox '
+            'storage and records the local path in app preferences. STWOKE '
+            'never browses your photo library, never transmits imported images '
+            'off-device, and lets you delete or reset them anytime in Settings '
+            '& About.',
         'Developer Access: Because STWOKE has no servers, no backend, and no '
             'telemetry, the developer (testyfishy) has ZERO access to any data '
             'stored on your device.',
@@ -335,11 +362,19 @@ const LegalDocumentData kPrivacyPolicyDocument = LegalDocumentData(
       ],
     ),
     LegalSection(
-      heading: '5. Device Permissions & Third-Party SDKs',
+      heading: '5. Device Permissions, Optional External Links & Third-Party SDKs',
       bullets: [
         'Zero Unnecessary Permissions: Release builds request NO internet, '
             'camera, microphone, location, contacts, Bluetooth, HealthKit, or '
-            'sensor permissions.',
+            'sensor permissions. Optional custom NIHSS plate import uses the '
+            'operating system\'s standard single-file picker without requesting '
+            'broad photo-library access.',
+        'Optional External Reference Links: STWOKE itself makes zero network '
+            'requests. If you explicitly tap an external reference or support '
+            'link (such as "Open Official NINDS NIHSS PDF" to ninds.nih.gov or '
+            'repository/issue links to github.com), STWOKE hands that public '
+            'URL to your device\'s system web browser, where your browser\'s '
+            'network connection and the external site\'s privacy policy apply.',
         'Zero Third-Party Tracking SDKs: No advertising networks, analytics '
             'libraries, telemetry SDKs, social media SDKs, or cloud sync.',
         'Operating System Backups: Manage device-level encryption and backups '
@@ -374,9 +409,14 @@ const LegalDocumentData kPrivacyPolicyDocument = LegalDocumentData(
 
 /// Reusable, 100% offline, 1.3x-text-scale-safe modal viewer for STWOKE legal documents.
 class LegalDocumentSheet extends StatefulWidget {
-  const LegalDocumentSheet({super.key, required this.document});
+  const LegalDocumentSheet({
+    super.key,
+    required this.document,
+    this.isDialogPresentation = false,
+  });
 
   final LegalDocumentData document;
+  final bool isDialogPresentation;
 
   static Future<void> showTerms(BuildContext context) {
     return _show(context, kTermsOfServiceDocument);
@@ -390,6 +430,84 @@ class LegalDocumentSheet extends StatefulWidget {
     BuildContext context,
     LegalDocumentData document,
   ) {
+    final size = MediaQuery.sizeOf(context);
+    final features = MediaQuery.displayFeaturesOf(context);
+
+    Rect? verticalHinge;
+    for (final DisplayFeature f in features) {
+      final isFoldOrHinge = f.type == DisplayFeatureType.hinge ||
+          f.type == DisplayFeatureType.fold;
+      if (!isFoldOrHinge) continue;
+      final b = f.bounds;
+      final spansVertically =
+          b.height >= size.height * 0.80 && b.left > 0 && b.right < size.width;
+      if (spansVertically &&
+          (f.type == DisplayFeatureType.hinge ||
+              f.state == DisplayFeatureState.postureHalfOpened ||
+              f.state == DisplayFeatureState.postureFlat)) {
+        verticalHinge = b;
+        break;
+      }
+    }
+
+    if (size.width >= 640.0 || verticalHinge != null) {
+      return showDialog<void>(
+        context: context,
+        builder: (ctx) {
+          final rightPaneWidth = verticalHinge != null
+              ? (size.width - verticalHinge.right - 24).clamp(300.0, 680.0)
+              : 680.0;
+          final dialogContent = ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: rightPaneWidth,
+              maxHeight: size.height * 0.88,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Material(
+                color: Theme.of(ctx).colorScheme.surface,
+                child: LegalDocumentSheet(
+                  document: document,
+                  isDialogPresentation: true,
+                ),
+              ),
+            ),
+          );
+
+          if (verticalHinge != null) {
+            return SafeArea(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12, top: 12, bottom: 12),
+                  child: dialogContent,
+                ),
+              ),
+            );
+          }
+
+          return Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 680,
+                maxHeight: size.height * 0.88,
+              ),
+              child: LegalDocumentSheet(
+                document: document,
+                isDialogPresentation: true,
+              ),
+            ),
+          );
+        },
+      );
+    }
+
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -425,12 +543,11 @@ class _LegalDocumentSheetState extends State<LegalDocumentSheet> {
     final isTerms = doc.type == LegalDocumentType.termsOfService;
     final headerAccent = isTerms ? palette.caution : palette.clear;
 
-    return FractionallySizedBox(
-      heightFactor: 0.90,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Drag handle
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Drag handle (compact bottom sheet only)
+        if (!widget.isDialogPresentation)
           Center(
             child: Container(
               margin: const EdgeInsets.only(top: 10, bottom: 6),
@@ -441,7 +558,9 @@ class _LegalDocumentSheetState extends State<LegalDocumentSheet> {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-          ),
+          )
+        else
+          const SizedBox(height: 10),
           // Header
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 8, 10),
@@ -618,7 +737,15 @@ class _LegalDocumentSheetState extends State<LegalDocumentSheet> {
             ),
           ),
         ],
-      ),
+      );
+
+    if (widget.isDialogPresentation) {
+      return body;
+    }
+
+    return FractionallySizedBox(
+      heightFactor: 0.90,
+      child: body,
     );
   }
 }

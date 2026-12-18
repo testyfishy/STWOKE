@@ -47,7 +47,8 @@ class StwokeApp extends ConsumerStatefulWidget {
   ConsumerState<StwokeApp> createState() => _StwokeAppState();
 }
 
-class _StwokeAppState extends ConsumerState<StwokeApp> {
+class _StwokeAppState extends ConsumerState<StwokeApp>
+    with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   StreamSubscription<DateTime>? _quickLaunchSub;
   DateTime? _pendingTriggerTime;
@@ -56,6 +57,7 @@ class _StwokeAppState extends ConsumerState<StwokeApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final quickLaunch = ref.read(quickLaunchServiceProvider);
     quickLaunch.startListening();
     _quickLaunchSub = quickLaunch.onTrigger.listen(_enqueueQuickLaunchTrigger);
@@ -67,8 +69,16 @@ class _StwokeAppState extends ConsumerState<StwokeApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _quickLaunchSub?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(casesProvider.notifier).runPrivacySweep());
+    }
   }
 
   Future<void> _checkInitialQuickLaunch() async {
@@ -120,9 +130,10 @@ class _StwokeAppState extends ConsumerState<StwokeApp> {
       if (!mounted) return;
       final nav = _navigatorKey.currentState;
       if (nav == null) return;
-      // Ensure the root Home shell is positioned on Code Stroke (Tab 0) behind
-      // the newly launched CaseWorkspaceScreen.
+      // Ensure the root Home shell is positioned on Code Stroke (Tab 0) with the
+      // newly launched case selected in Dual-Screen Master–Detail mode behind it.
       ref.read(homeTabIndexProvider.notifier).selectTab(0);
+      ref.read(selectedHomeCaseIdProvider.notifier).select(caseId);
       nav.popUntil((route) => route.isFirst);
       nav.push(
         MaterialPageRoute<void>(
@@ -173,9 +184,12 @@ class _StwokeAppState extends ConsumerState<StwokeApp> {
       themeMode: settings.themeMode,
       builder: (context, child) {
         final mediaQuery = MediaQuery.of(context);
+        final osScale = mediaQuery.textScaler.scale(1.0);
+        final effectiveScale =
+            (osScale * settings.textScaleFactor).clamp(0.85, 1.5);
         return MediaQuery(
           data: mediaQuery.copyWith(
-            textScaler: TextScaler.linear(settings.textScaleFactor),
+            textScaler: TextScaler.linear(effectiveScale),
           ),
           child: child ?? const SizedBox.shrink(),
         );

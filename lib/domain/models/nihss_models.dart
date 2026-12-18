@@ -416,9 +416,27 @@ const List<NihssItemDefinition> kNihssItems = [
       ],
     },
     options: [
-      NihssScoreOption(score: 0, shortLabel: 'Both right', detail: 'Answers both questions correctly'),
-      NihssScoreOption(score: 1, shortLabel: 'One right', detail: 'Answers one correctly (or intubated/severe dysarthria)'),
-      NihssScoreOption(score: 2, shortLabel: 'Neither', detail: 'Answers neither correctly (or aphasic/stuporous)'),
+      NihssScoreOption(
+        score: 0,
+        shortLabel: 'Both right',
+        detail: 'Answers both questions correctly',
+        pediatricDetail:
+            'PedNIHSS (ages 2–18 y): Answers both age-appropriate questions correctly (e.g., age & parent/sibling name)',
+      ),
+      NihssScoreOption(
+        score: 1,
+        shortLabel: 'One right',
+        detail: 'Answers one correctly (or intubated/severe dysarthria)',
+        pediatricDetail:
+            'PedNIHSS: Answers one age-appropriate question correctly (or intubated / severe dysarthria)',
+      ),
+      NihssScoreOption(
+        score: 2,
+        shortLabel: 'Neither',
+        detail: 'Answers neither correctly (or aphasic/stuporous)',
+        pediatricDetail:
+            'PedNIHSS: Answers neither correctly (or aphasic / stuporous; limited reliability <2 y)',
+      ),
     ],
   ),
   NihssItemDefinition(
@@ -438,7 +456,7 @@ const List<NihssItemDefinition> kNihssItems = [
         ),
         NihssBedsidePrompt(
           text: 'Levante el pulgar.',
-          englishGloss: 'Raise your thumb.',
+          englishGloss: 'Raise your thumb. (Alternative if hand cannot be used)',
         ),
       ],
       NihssBedsideLanguage.hi: [
@@ -452,7 +470,7 @@ const List<NihssItemDefinition> kNihssItems = [
         ),
         NihssBedsidePrompt(
           text: 'अपना अंगूठा ऊपर उठाइए।',
-          englishGloss: 'Raise your thumb.',
+          englishGloss: 'Raise your thumb. (Alternative if hand cannot be used)',
         ),
       ],
       NihssBedsideLanguage.pl: [
@@ -466,7 +484,7 @@ const List<NihssItemDefinition> kNihssItems = [
         ),
         NihssBedsidePrompt(
           text: 'Proszę podnieść kciuk.',
-          englishGloss: 'Please raise your thumb.',
+          englishGloss: 'Please raise your thumb. (Alternative if hand cannot be used)',
         ),
       ],
       NihssBedsideLanguage.no: [
@@ -946,11 +964,19 @@ const List<NihssItemDefinition> kNihssItems = [
     bedsidePrompts: {
       NihssBedsideLanguage.es: [
         NihssBedsidePrompt(
+          text: 'Describa lo que ve en esta imagen y nombre estos objetos.',
+          englishGloss: 'Describe what you see in this picture and name these objects.',
+        ),
+        NihssBedsidePrompt(
           text: 'Por favor, lea estas frases en voz alta.',
           englishGloss: 'Please read these sentences aloud.',
         ),
       ],
       NihssBedsideLanguage.hi: [
+        NihssBedsidePrompt(
+          text: 'इस चित्र में आप क्या देख रहे हैं बताइए और इन वस्तुओं के नाम बताइए।',
+          englishGloss: 'Describe what you see in this picture and name these objects.',
+        ),
         NihssBedsidePrompt(
           text: 'कृपया इन वाक्यों को ज़ोर से पढ़िए।',
           englishGloss: 'Please read these sentences aloud.',
@@ -958,11 +984,19 @@ const List<NihssItemDefinition> kNihssItems = [
       ],
       NihssBedsideLanguage.pl: [
         NihssBedsidePrompt(
+          text: 'Proszę opisać, co widać na tym obrazku i nazwać te przedmioty.',
+          englishGloss: 'Please describe what you see in this picture and name these objects.',
+        ),
+        NihssBedsidePrompt(
           text: 'Proszę przeczytać te zdania na głos.',
           englishGloss: 'Please read these sentences aloud.',
         ),
       ],
       NihssBedsideLanguage.no: [
+        NihssBedsidePrompt(
+          text: 'Beskriv hva du ser på dette bildet og nevn disse gjenstandene.',
+          englishGloss: 'Describe what you see in this picture and name these objects.',
+        ),
         NihssBedsidePrompt(
           text: 'Vennligst les disse setningene høyt.',
           englishGloss: 'Please read these sentences aloud.',
@@ -976,10 +1010,34 @@ const List<NihssItemDefinition> kNihssItems = [
       ],
     },
     options: [
-      NihssScoreOption(score: 0, shortLabel: 'Normal', detail: 'No aphasia'),
-      NihssScoreOption(score: 1, shortLabel: 'Mild-Mod', detail: 'Mild-moderate loss of fluency/comprehension; ideas identifiable'),
-      NihssScoreOption(score: 2, shortLabel: 'Severe', detail: 'Fragmentary expression; listener carries burden of communication'),
-      NihssScoreOption(score: 3, shortLabel: 'Mute/Global', detail: 'No usable speech or auditory comprehension (or coma)'),
+      NihssScoreOption(
+        score: 0,
+        shortLabel: 'Normal',
+        detail: 'No aphasia',
+        pediatricDetail:
+            'PedNIHSS (2–18 y): Normal age-appropriate language; skip reading sentences without penalty in pre-literate children (2–5 y)',
+      ),
+      NihssScoreOption(
+        score: 1,
+        shortLabel: 'Mild-Mod',
+        detail: 'Mild-moderate loss of fluency/comprehension; ideas identifiable',
+        pediatricDetail:
+            'PedNIHSS: Mild-moderate loss of fluency/comprehension for developmental age (use picture description & object naming if pre-literate)',
+      ),
+      NihssScoreOption(
+        score: 2,
+        shortLabel: 'Severe',
+        detail: 'Fragmentary expression; listener carries burden of communication',
+        pediatricDetail:
+            'PedNIHSS: Fragmentary expression; examiner carries burden of communication',
+      ),
+      NihssScoreOption(
+        score: 3,
+        shortLabel: 'Mute/Global',
+        detail: 'No usable speech or auditory comprehension (or coma)',
+        pediatricDetail:
+            'PedNIHSS: No usable speech or comprehension (or coma; limited validity <2 y)',
+      ),
     ],
   ),
   NihssItemDefinition(
@@ -1016,15 +1074,33 @@ const List<NihssItemDefinition> kNihssItems = [
       ],
       NihssBedsideLanguage.ar: [
         NihssBedsidePrompt(
-          text: 'كرر هذه الكلمات من بعدي.',
-          englishGloss: 'Repeat these words after me.',
+          text: 'تحدث معي بوضوح أو اقرأ الجمل من بطاقة التقييم العربية المعتمدة.',
+          englishGloss:
+              'Speak clearly with me or read from the validated Arabic assessment card.',
         ),
       ],
     },
     options: [
-      NihssScoreOption(score: 0, shortLabel: 'Normal', detail: 'Normal articulation'),
-      NihssScoreOption(score: 1, shortLabel: 'Mild-Mod', detail: 'Slurs at least some words, still understandable'),
-      NihssScoreOption(score: 2, shortLabel: 'Severe', detail: 'Unintelligible speech or mute/anarthric (out of proportion to aphasia)'),
+      NihssScoreOption(
+        score: 0,
+        shortLabel: 'Normal',
+        detail: 'Normal articulation',
+        pediatricDetail: 'PedNIHSS: Normal articulation for developmental age',
+      ),
+      NihssScoreOption(
+        score: 1,
+        shortLabel: 'Mild-Mod',
+        detail: 'Slurs at least some words, still understandable',
+        pediatricDetail:
+            'PedNIHSS: Slurs some age-appropriate words, still understandable',
+      ),
+      NihssScoreOption(
+        score: 2,
+        shortLabel: 'Severe',
+        detail: 'Unintelligible speech or mute/anarthric (out of proportion to aphasia)',
+        pediatricDetail:
+            'PedNIHSS: Unintelligible speech or mute/anarthric (out of proportion to aphasia; mark UN if intubated)',
+      ),
     ],
   ),
   NihssItemDefinition(
@@ -1103,7 +1179,16 @@ class NihssAssessment {
   final int relativeMinutesFromStart;
   final bool isPediatric;
 
-  int get totalScore => scores.values.fold(0, (sum, v) => sum + v);
+  static int _sanitizeScore(int? raw, {required bool isUntestable}) {
+    if (isUntestable || raw == null || raw <= 0 || raw >= 99) return 0;
+    return raw;
+  }
+
+  /// Sum of valid numeric item scores, excluding untestable (`UN`) items and
+  /// sentinel values (`< 0` or `>= 99`).
+  int get totalScore => scores.entries
+      .where((e) => !untestableItems.contains(e.key) && e.value > 0 && e.value < 99)
+      .fold<int>(0, (sum, e) => sum + e.value);
 
   int get completedItemCount =>
       kNihssItems.where((item) => scores.containsKey(item.code) || untestableItems.contains(item.code)).length;
@@ -1122,8 +1207,14 @@ class NihssAssessment {
   NihssDiff diffAgainst(NihssAssessment previous) {
     final deltas = <String, int>{};
     for (final item in kNihssItems) {
-      final curr = scores[item.code] ?? 0;
-      final prev = previous.scores[item.code] ?? 0;
+      final curr = _sanitizeScore(
+        scores[item.code],
+        isUntestable: untestableItems.contains(item.code),
+      );
+      final prev = _sanitizeScore(
+        previous.scores[item.code],
+        isUntestable: previous.untestableItems.contains(item.code),
+      );
       final d = curr - prev;
       if (d != 0) deltas[item.code] = d;
     }

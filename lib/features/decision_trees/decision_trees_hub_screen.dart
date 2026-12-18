@@ -10,6 +10,111 @@ import 'decision_tree_widgets.dart';
 import 'glycemic_tree_screen.dart';
 import 'hyperlipidemia_tree_screen.dart';
 
+/// Canonical catalog of the 5 offline Stroke Flowsheet topics for both compact
+/// push navigation and Dual-Screen / Foldable Master–Detail embedding.
+enum FlowsheetTopic {
+  antiplatelet(
+    id: 'antiplatelet',
+    cardKeyName: 'hub_tree_antiplatelet',
+    title: 'Antiplatelet Therapy (DAPT vs SAPT)',
+    shortTitle: 'Antiplatelet',
+    badgeLabel: 'Interactive · 2026 AIS §4.8 · 2021 SecPrev · 2024 PriPrev',
+    subtitle: '2026 Fig. 4 acute DAPT, ICAS 90-d DAPT, carotid CEA & PFO.',
+    icon: Icons.medication_outlined,
+  ),
+  anticoagulation(
+    id: 'anticoagulation',
+    cardKeyName: 'hub_tree_anticoagulation',
+    title: 'Anticoagulation Reinitiation',
+    shortTitle: 'Anticoagulation',
+    badgeLabel: '2026 AIS §4.8.11/§4.9 · 2022 ICH · 2021 SecPrev',
+    subtitle: 'Post-AIS AF early DOAC, valvular/LVT/APS, Post-ICH restart & LAAO.',
+    icon: Icons.bloodtype_outlined,
+  ),
+  bloodPressure(
+    id: 'blood_pressure',
+    cardKeyName: 'hub_tree_blood_pressure',
+    title: 'Blood Pressure Goals',
+    shortTitle: 'Blood Pressure',
+    badgeLabel: '2026 AIS §4.3 · 2025 HTN · 2022 ICH · 2021 SecPrev',
+    subtitle: 'IVT/EVT <140 harm, 2025 ICH 130 to <140, outpatient & ICAS <140.',
+    icon: Icons.speed_outlined,
+  ),
+  hyperlipidemia(
+    id: 'hyperlipidemia',
+    cardKeyName: 'hub_tree_hyperlipidemia',
+    title: 'Hyperlipidemia & Dyslipidemia Therapy',
+    shortTitle: 'Lipids',
+    badgeLabel: '2026 Dyslipidemia · 2021 SecPrev · 2022 ICH · 2024 PriPrev',
+    subtitle: '2026 LDL-C <55 vs <70, flexible non-statins, Lp(a), TG & Post-ICH.',
+    icon: Icons.science_outlined,
+  ),
+  glycemic(
+    id: 'glycemic',
+    cardKeyName: 'hub_tree_glycemic',
+    title: 'Diabetes & Glycemic Targets',
+    shortTitle: 'Glycemic',
+    badgeLabel: '2026 AIS §4.5 · 2022 ICH §5.3.5 · 2021 §4.4 · 2024 §4.5',
+    subtitle: 'Acute AIS 140–180 & SHINE, ICH, HbA1c ≤7%, GLP-1 RA & IRIS.',
+    icon: Icons.monitor_heart_outlined,
+  );
+
+  const FlowsheetTopic({
+    required this.id,
+    required this.cardKeyName,
+    required this.title,
+    required this.shortTitle,
+    required this.badgeLabel,
+    required this.subtitle,
+    required this.icon,
+  });
+
+  final String id;
+  final String cardKeyName;
+  final String title;
+  final String shortTitle;
+  final String badgeLabel;
+  final String subtitle;
+  final IconData icon;
+
+  /// Resolves a [FlowsheetTopic] from its stable string [id], falling back to
+  /// [FlowsheetTopic.antiplatelet] if null or unrecognized.
+  static FlowsheetTopic fromId(String? id) {
+    for (final topic in values) {
+      if (topic.id == id) return topic;
+    }
+    return FlowsheetTopic.antiplatelet;
+  }
+
+  (Color accent, Color surface) colors(ClinicalPalette palette) => switch (this) {
+        FlowsheetTopic.antiplatelet => (palette.clear, palette.clearSurface),
+        FlowsheetTopic.anticoagulation => (palette.accent, palette.accentSurface),
+        FlowsheetTopic.bloodPressure => (palette.caution, palette.cautionSurface),
+        FlowsheetTopic.hyperlipidemia => (palette.pediatric, palette.pediatricSurface),
+        FlowsheetTopic.glycemic => (palette.critical, palette.criticalSurface),
+      };
+
+  /// Returns the embeddable `*TreeBody` widget (without an outer `Scaffold` or
+  /// `AppBar`) for live Dual-Screen / Foldable right-pane rendering.
+  Widget buildBody() => switch (this) {
+        FlowsheetTopic.antiplatelet => const AntiplateletTreeBody(),
+        FlowsheetTopic.anticoagulation => const AnticoagulationTreeBody(),
+        FlowsheetTopic.bloodPressure => const BloodPressureTreeBody(),
+        FlowsheetTopic.hyperlipidemia => const HyperlipidemiaTreeBody(),
+        FlowsheetTopic.glycemic => const GlycemicTreeBody(),
+      };
+
+  /// Returns the standalone `*TreeScreen` widget (with `Scaffold` + `AppBar`)
+  /// for compact single-pane push navigation.
+  Widget buildScreen() => switch (this) {
+        FlowsheetTopic.antiplatelet => const StandaloneAntiplateletTreeScreen(),
+        FlowsheetTopic.anticoagulation => const AnticoagulationTreeScreen(),
+        FlowsheetTopic.bloodPressure => const BloodPressureTreeScreen(),
+        FlowsheetTopic.hyperlipidemia => const HyperlipidemiaTreeScreen(),
+        FlowsheetTopic.glycemic => const GlycemicTreeScreen(),
+      };
+}
+
 /// Standalone Stroke Decision Trees Hub screen.
 ///
 /// Wraps [DecisionTreesHubBody] with its own [AppBar] for direct push routes,
@@ -37,18 +142,27 @@ class DecisionTreesHubScreen extends StatelessWidget {
 /// Embeddable body hosting the 5 AHA/ASA & ACC/AHA Flowsheets (Antiplatelet
 /// Figure 4 + Secondary Pathways, Anticoagulation Reinitiation, Blood Pressure
 /// Goals, Hyperlipidemia & Dyslipidemia, and Diabetes & Glycemic Targets).
+///
+/// Pass [selectedTopicId] and [onSelectTopic] on Dual-Screen / Foldable layouts
+/// to render a selectable left topic rail synced to a live right-pane `*TreeBody`
+/// without pushing new routes or duplicating `AppBar`s.
 class DecisionTreesHubBody extends StatelessWidget {
   const DecisionTreesHubBody({
     super.key,
     this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 36),
+    this.selectedTopicId,
+    this.onSelectTopic,
   });
 
   final EdgeInsetsGeometry padding;
+  final String? selectedTopicId;
+  final ValueChanged<FlowsheetTopic>? onSelectTopic;
 
   @override
   Widget build(BuildContext context) {
     final palette = ClinicalPalette.of(context);
     final theme = Theme.of(context);
+    final isMasterDetail = onSelectTopic != null;
 
     return Center(
       child: ConstrainedBox(
@@ -82,7 +196,7 @@ class DecisionTreesHubBody extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Offline AHA/ASA & ACC/AHA Reference · Not a medical device or dosing calculator · Zero-PHI',
+                      'Offline AHA/ASA & ACC/AHA Guideline Reference · Independent educational tool (not affiliated with or endorsed by AHA/ASA or ACC) · Not a medical device or dosing calculator · Zero-PHI',
                       style: theme.textTheme.bodySmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: palette.onSurface,
@@ -94,103 +208,43 @@ class DecisionTreesHubBody extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            _DecisionTreeHubCard(
-              key: const Key('hub_tree_antiplatelet'),
-              icon: Icons.medication_outlined,
-              accentColor: palette.clear,
-              surfaceColor: palette.clearSurface,
-              badgeLabel: 'Interactive · 2026 AIS §4.8 · 2021 SecPrev · 2024 PriPrev',
-              title: 'Antiplatelet Therapy (DAPT vs SAPT)',
-              subtitle:
-                  'Interactive 2026 Figure 4 acute flowchart plus AF+OAC harm (§4.8.11), severe ICAS 90-d DAPT & PTAS harm, Carotid CEA ≤2 wk, PFO closure, Dissection, IV agents, and Primary Prev.',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const StandaloneAntiplateletTreeScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _DecisionTreeHubCard(
-              key: const Key('hub_tree_anticoagulation'),
-              icon: Icons.bloodtype_outlined,
-              accentColor: palette.accent,
-              surfaceColor: palette.accentSurface,
-              badgeLabel: '2026 AIS §4.8.11/§4.9 · 2022 ICH · 2021 SecPrev',
-              title: 'Anticoagulation Reinitiation',
-              subtitle:
-                  'Post-AIS AFib early DOAC (ELAN/OPTIMAS/TIMING), AF+AP harm, cryptogenic AF screening (MCOT/ILR), valvular/LVT/LVAD/cancer/APS/dissection, Post-ICH restart (≈7–8 wk), and Primary Prev.',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AnticoagulationTreeScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _DecisionTreeHubCard(
-              key: const Key('hub_tree_blood_pressure'),
-              icon: Icons.speed_outlined,
-              accentColor: palette.caution,
-              surfaceColor: palette.cautionSurface,
-              badgeLabel: '2026 AIS §4.3 · 2025 HTN · 2022 ICH · 2021 SecPrev',
-              title: 'Blood Pressure Goals',
-              subtitle:
-                  'IVT/EVT (COR 3: Harm <140), 2025 Acute ICH upgrade (130 to <140 COR 2a A), outpatient <130/80 & <120 nuance with ICAS <140 carve-out, and PREVENT.',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const BloodPressureTreeScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _DecisionTreeHubCard(
-              key: const Key('hub_tree_hyperlipidemia'),
-              icon: Icons.science_outlined,
-              accentColor: palette.pediatric,
-              surfaceColor: palette.pediatricSurface,
-              badgeLabel: '2026 Dyslipidemia · 2021 SecPrev · 2022 ICH · 2024 PriPrev',
-              title: 'Hyperlipidemia & Dyslipidemia Therapy',
-              subtitle:
-                  'Very High-Risk ASCVD LDL-C <55 mg/dL (non-HDL <85) vs <70, flexible ezetimibe/PCSK9 mAb/bempedoic acid/inclisiran, universal Lp(a), High TG, Post-ICH, and PREVENT-ASCVD.',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const HyperlipidemiaTreeScreen(),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _DecisionTreeHubCard(
-              key: const Key('hub_tree_glycemic'),
-              icon: Icons.monitor_heart_outlined,
-              accentColor: palette.critical,
-              surfaceColor: palette.criticalSurface,
-              badgeLabel: '2026 AIS §4.5 · 2022 ICH §5.3.5 · 2021 §4.4 · 2024 §4.5',
-              title: 'Diabetes & Glycemic Targets',
-              subtitle:
-                  'Acute AIS (140–180, <60 rescue, SHINE 80–130 COR 3: No Benefit), Acute ICH (QASC/NICE-SUGAR), Secondary Prev (HbA1c ≤7%, GLP-1 RA/SGLT2i, IRIS pioglitazone), and Primary Prev (GLP-1 RA COR 1 A).',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => const GlycemicTreeScreen(),
-                  ),
-                );
-              },
-            ),
+            for (int i = 0; i < FlowsheetTopic.values.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              Builder(
+                builder: (context) {
+                  final topic = FlowsheetTopic.values[i];
+                  final (accent, surface) = topic.colors(palette);
+                  final isSelected =
+                      isMasterDetail && selectedTopicId == topic.id;
+                  return _DecisionTreeHubCard(
+                    key: Key(topic.cardKeyName),
+                    icon: topic.icon,
+                    accentColor: accent,
+                    surfaceColor: surface,
+                    badgeLabel: topic.badgeLabel,
+                    title: topic.title,
+                    subtitle: topic.subtitle,
+                    isSelected: isSelected,
+                    showChevron: !isMasterDetail,
+                    onTap: () {
+                      if (onSelectTopic != null) {
+                        onSelectTopic!(topic);
+                      } else {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => topic.buildScreen(),
+                          ),
+                        );
+                      }
+                    },
+                  );
+                },
+              ),
+            ],
             const SizedBox(height: 14),
             Text(
-              'Educational AHA/ASA & ACC/AHA guideline reference for healthcare professionals & trainees — not a medical device, clinical service, diagnostic tool, or drug dosing calculator. Zero PHI collected; provided AS-IS under GNU GPLv3. Independent clinical judgment and institutional protocols always supersede.',
+              'Independent educational AHA/ASA & ACC/AHA guideline reference for healthcare professionals & trainees — not affiliated with or endorsed by AHA/ASA or ACC, and not a medical device, clinical service, diagnostic tool, or drug dosing calculator. Zero PHI collected; provided AS-IS under GNU GPLv3. Independent clinical judgment and institutional protocols always supersede.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: palette.mutedText,
                 height: 1.35,
@@ -213,6 +267,8 @@ class _DecisionTreeHubCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.isSelected = false,
+    this.showChevron = true,
   });
 
   final IconData icon;
@@ -222,6 +278,8 @@ class _DecisionTreeHubCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final bool isSelected;
+  final bool showChevron;
 
   @override
   Widget build(BuildContext context) {
@@ -230,94 +288,115 @@ class _DecisionTreeHubCard extends StatelessWidget {
 
     return Card(
       clipBehavior: Clip.antiAlias,
+      color: isSelected ? surfaceColor.withValues(alpha: 0.45) : null,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: palette.isHighContrast
+          color: isSelected
               ? accentColor
-              : accentColor.withValues(alpha: 0.45),
-          width: palette.borderWidth,
+              : (palette.isHighContrast
+                  ? accentColor
+                  : accentColor.withValues(alpha: 0.45)),
+          width: isSelected
+              ? (palette.isHighContrast ? 2.5 : 2.0)
+              : palette.borderWidth,
         ),
       ),
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
+        child: IntrinsicHeight(
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: surfaceColor,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: accentColor,
-                    width: palette.borderWidth,
-                  ),
+              if (isSelected)
+                Container(
+                  width: 4,
+                  color: accentColor,
                 ),
-                child: Icon(icon, color: accentColor, size: 22),
-              ),
-              const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: surfaceColor,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: accentColor,
+                            width: palette.borderWidth,
                           ),
-                          decoration: BoxDecoration(
-                            color: surfaceColor,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: accentColor,
-                              width: palette.borderWidth,
+                        ),
+                        child: Icon(icon, color: accentColor, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: surfaceColor,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: accentColor,
+                                      width: palette.borderWidth,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    badgeLabel,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: accentColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          child: Text(
-                            badgeLabel,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: accentColor,
+                            const SizedBox(height: 6),
+                            Text(
+                              title,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: palette.onSurface,
+                              ),
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              subtitle,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: palette.mutedText,
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (showChevron) ...[
+                        const SizedBox(width: 6),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Icon(
+                            Icons.chevron_right_rounded,
+                            color: palette.mutedText,
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: palette.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: palette.mutedText,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  color: palette.mutedText,
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -342,16 +421,36 @@ enum _AntiplateletSecondaryFilter {
 /// Standalone interactive screen for the 2026 AHA/ASA Figure 4 Antiplatelet
 /// Decision Tree PLUS Secondary Prevention & Structural Antiplatelet Pathways
 /// (2026 AIS §4.8 & §4.12.1, 2021 SecPrev §5.1–§5.19, 2024 PriPrev §8).
-class StandaloneAntiplateletTreeScreen extends StatefulWidget {
+class StandaloneAntiplateletTreeScreen extends StatelessWidget {
   const StandaloneAntiplateletTreeScreen({super.key});
 
   @override
-  State<StandaloneAntiplateletTreeScreen> createState() =>
-      _StandaloneAntiplateletTreeScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Antiplatelet Decision Tree',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: const SafeArea(
+        child: AntiplateletTreeBody(),
+      ),
+    );
+  }
 }
 
-class _StandaloneAntiplateletTreeScreenState
-    extends State<StandaloneAntiplateletTreeScreen> {
+/// Embeddable body for the interactive Antiplatelet Decision Tree & Secondary
+/// Prevention pathways (used by [StandaloneAntiplateletTreeScreen] and Dual-Screen
+/// Master–Detail Flowsheets pane without a duplicate AppBar).
+class AntiplateletTreeBody extends StatefulWidget {
+  const AntiplateletTreeBody({super.key});
+
+  @override
+  State<AntiplateletTreeBody> createState() => _AntiplateletTreeBodyState();
+}
+
+class _AntiplateletTreeBodyState extends State<AntiplateletTreeBody> {
   bool _eligibleForRevasc = false;
   int? _nihssTierScore = 2; // 2 (<=3), 4 (4-5), 8 (>5), null (TIA / unset)
   LkwWindowCategory? _window = LkwWindowCategory.under4_5h;
@@ -363,177 +462,176 @@ class _StandaloneAntiplateletTreeScreenState
       _secondaryFilter == _AntiplateletSecondaryFilter.all ||
       _secondaryFilter == f;
 
+  void _selectStrokeNihssTier(int score) {
+    setState(() {
+      _nihssTierScore = score;
+      // Clear TIA ABCD2 flag whenever selecting a persistent-stroke NIHSS band
+      // so stale ABCD2 >= 4 can never override NIHSS > 3 / > 5.
+      if (_decisionState.isHighRiskTiaAbcd2Ge4 == true) {
+        _decisionState = _decisionState.copyWith(isHighRiskTiaAbcd2Ge4: false);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = ClinicalPalette.of(context);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Antiplatelet Decision Tree',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: SingleChildScrollView(
-              key: const Key('standalone_antiplatelet_scroll'),
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: SingleChildScrollView(
+          key: const Key('standalone_antiplatelet_scroll'),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Quick Clinical Inputs (2026 AHA Fig. 4)',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        key: const Key('standalone_ap_revasc_switch'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Eligible for Acute IVT / EVT Revascularization?',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        value: _eligibleForRevasc,
+                        onChanged: (v) =>
+                            setState(() => _eligibleForRevasc = v),
+                      ),
+                      const Divider(height: 16),
+                      Text(
+                        'Baseline NIHSS Band (TIA ABCD2 ≥ 4 applies only to TIA / NIHSS 0)',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: palette.mutedText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          Text(
-                            'Quick Clinical Inputs (2026 AHA Fig. 4)',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                          FlowsheetFilterChip(
+                            key: const Key('standalone_ap_nihss_le3'),
+                            label: 'NIHSS 0–3',
+                            selected: _nihssTierScore == 2,
+                            onSelected: (_) => _selectStrokeNihssTier(2),
                           ),
-                          const SizedBox(height: 8),
-                          SwitchListTile(
-                            key: const Key('standalone_ap_revasc_switch'),
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text(
-                              'Eligible for Acute IVT / EVT Revascularization?',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            value: _eligibleForRevasc,
-                            onChanged: (v) =>
-                                setState(() => _eligibleForRevasc = v),
+                          FlowsheetFilterChip(
+                            key: const Key('standalone_ap_nihss_4to5'),
+                            label: 'NIHSS 4–5',
+                            selected: _nihssTierScore == 4,
+                            onSelected: (_) => _selectStrokeNihssTier(4),
                           ),
-                          const Divider(height: 16),
-                          Text(
-                            'Baseline NIHSS Band',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: palette.mutedText,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          FlowsheetFilterChip(
+                            key: const Key('standalone_ap_nihss_gt5'),
+                            label: 'NIHSS > 5',
+                            selected: _nihssTierScore == 8,
+                            onSelected: (_) => _selectStrokeNihssTier(8),
                           ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              ChoiceChip(
-                                key: const Key('standalone_ap_nihss_le3'),
-                                label: const Text('NIHSS 0–3'),
-                                selected: _nihssTierScore == 2,
-                                onSelected: (_) =>
-                                    setState(() => _nihssTierScore = 2),
-                              ),
-                              ChoiceChip(
-                                key: const Key('standalone_ap_nihss_4to5'),
-                                label: const Text('NIHSS 4–5'),
-                                selected: _nihssTierScore == 4,
-                                onSelected: (_) =>
-                                    setState(() => _nihssTierScore = 4),
-                              ),
-                              ChoiceChip(
-                                key: const Key('standalone_ap_nihss_gt5'),
-                                label: const Text('NIHSS > 5'),
-                                selected: _nihssTierScore == 8,
-                                onSelected: (_) =>
-                                    setState(() => _nihssTierScore = 8),
-                              ),
-                              ChoiceChip(
-                                key: const Key('standalone_ap_nihss_tia'),
-                                label: const Text('TIA / No NIHSS'),
-                                selected: _nihssTierScore == null,
-                                onSelected: (_) =>
-                                    setState(() => _nihssTierScore = null),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Time From Last Known Normal (LKN)',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: palette.mutedText,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              ChoiceChip(
-                                key: const Key('standalone_ap_lkn_under24'),
-                                label: const Text('LKN < 24 hr'),
-                                selected:
-                                    _window == LkwWindowCategory.under4_5h,
-                                onSelected: (_) => setState(
-                                  () => _window = LkwWindowCategory.under4_5h,
-                                ),
-                              ),
-                              ChoiceChip(
-                                key: const Key('standalone_ap_lkn_over24'),
-                                label: const Text('LKN ≥ 24 hr'),
-                                selected: _window == LkwWindowCategory.over24h,
-                                onSelected: (_) => setState(
-                                  () => _window = LkwWindowCategory.over24h,
-                                ),
-                              ),
-                            ],
+                          FlowsheetFilterChip(
+                            key: const Key('standalone_ap_nihss_tia'),
+                            label: 'TIA (ABCD2) / No NIHSS',
+                            selected: _nihssTierScore == null,
+                            onSelected: (_) =>
+                                setState(() => _nihssTierScore = null),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: AntiplateletFlowchartWidget(
-                        eligibleForRevascularization: _eligibleForRevasc,
-                        latestNihss: _nihssTierScore,
-                        window: _window,
-                        decisionState: _decisionState,
-                        onUpdateDecision: (next) =>
-                            setState(() => _decisionState = next),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // ===========================================================
-                  // SECONDARY PREVENTION & STRUCTURAL ANTIPLATELET PATHWAYS (G6)
-                  // ===========================================================
-                  TreeRootBanner(
-                    icon: Icons.layers_outlined,
-                    title: 'Secondary Prevention & Structural Pathways',
-                    subtitle:
-                        'Long-term SAPT, >90-d DAPT & AF+OAC harms, severe ICAS '
-                        '90-d DAPT / PTAS, Carotid CEA ≤2 wk, PFO closure, '
-                        'Dissection, Aortic Arch, Cilostazol, IV agents, and Primary Prev.',
-                    accentColor: palette.clear,
-                    surfaceColor: palette.clearSurface,
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final f in _AntiplateletSecondaryFilter.values)
-                        ChoiceChip(
-                          key: Key('ap_sec_filter_${f.name}'),
-                          label: Text(f.label),
-                          selected: _secondaryFilter == f,
-                          onSelected: (_) =>
-                              setState(() => _secondaryFilter = f),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Time From Last Known Normal (LKN)',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: palette.mutedText,
+                          fontWeight: FontWeight.w700,
                         ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          FlowsheetFilterChip(
+                            key: const Key('standalone_ap_lkn_under24'),
+                            label: 'LKN < 24 hr',
+                            selected: _window == LkwWindowCategory.under4_5h,
+                            onSelected: (_) => setState(
+                              () => _window = LkwWindowCategory.under4_5h,
+                            ),
+                          ),
+                          FlowsheetFilterChip(
+                            key: const Key('standalone_ap_lkn_over24'),
+                            label: 'LKN ≥ 24 hr',
+                            selected: _window == LkwWindowCategory.over24h,
+                            onSelected: (_) => setState(
+                              () => _window = LkwWindowCategory.over24h,
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: AntiplateletFlowchartWidget(
+                    eligibleForRevascularization: _eligibleForRevasc,
+                    latestNihss: _nihssTierScore,
+                    window: _window,
+                    decisionState: _decisionState,
+                    onUpdateDecision: (next) =>
+                        setState(() => _decisionState = next),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // ===============================================================
+              // SECONDARY PREVENTION & STRUCTURAL ANTIPLATELET PATHWAYS (G6)
+              // ===============================================================
+              TreeRootBanner(
+                icon: Icons.layers_outlined,
+                title: 'Secondary Prevention & Structural Pathways',
+                subtitle:
+                    'Long-term SAPT, >90-d DAPT & AF+OAC harms, severe ICAS '
+                    '90-d DAPT / PTAS, Carotid CEA ≤2 wk, PFO closure, '
+                    'Dissection, Aortic Arch, Cilostazol, IV agents, and Primary Prev.',
+                accentColor: palette.clear,
+                surfaceColor: palette.clearSurface,
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final f in _AntiplateletSecondaryFilter.values)
+                    FlowsheetFilterChip(
+                      key: Key('ap_sec_filter_${f.name}'),
+                      label: f.label,
+                      selected: _secondaryFilter == f,
+                      onSelected: (_) =>
+                          setState(() => _secondaryFilter = f),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
 
                   if (_showSec(_AntiplateletSecondaryFilter.secPrevAndHarm)) ...[
                     DecisionBranchSection(
@@ -614,7 +712,7 @@ class _StandaloneAntiplateletTreeScreenState
                           bullets: [
                             'SAMMPRIS medical arm (90-d DAPT + SBP <140 + high-intensity statin + exercise): 1-y stroke 12.2% vs WASID 25%.',
                             'Minor AIS/high-risk TIA <24 h + ipsilateral >30% ICAS: ticagrelor 90 mg BID + ASA × 30 d (§5.1.1.3, COR 2b B-NR; THALES ICAS HR 0.66).',
-                            'Cilostazol: adding 200 mg/d to ASA/clopidogrel in 50%–99% ICAS (§5.1.1.4, COR 2b C-LD) or lacunar stroke (§5.3.1, COR 2b B-R; CSPS/CSPS II Asian cohorts — higher headache/palpitations/tachycardia).',
+                            'Cilostazol (COR 2b): adding 200 mg/d to aspirin or clopidogrel in 50%–99% ICAS (§5.1.1.4 · LOE C-LD), or cilostazol monotherapy in small-vessel/lacunar stroke (§5.3.1 · LOE B-R; CSPS/CSPS II Asian cohorts — avoid in heart failure; watch for headache/palpitations/tachycardia).',
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -724,28 +822,48 @@ class _StandaloneAntiplateletTreeScreenState
                         const RecommendationNodeCard(
                           cor: GuidelineCor.cor3Harm,
                           loe: 'B-R',
-                          sectionTag: '2026 AIS §4.8.4, §4.8.16–4.8.18, §4.8.3, §4.8.9',
+                          sectionTag: '2026 AIS §4.8.4 & §4.8.17',
                           targetHighlight:
-                              'HARM: IV Abciximab & Early IV ASA ≤90m Post-IVT · NO Benefit: Eptifibatide / Ticagrelor Mono',
-                          headline: 'Acute IV Antiplatelet Guardrails & Monotherapy Rules',
+                              'HARM: IV Abciximab & Early IV Aspirin ≤90 min Post-IVT',
+                          headline: 'Acute IV Antiplatelet Harm Guardrails',
                           summary:
                               'IV abciximab is NOT recommended due to sICH/fatal ICH '
-                              '(§4.8.4, COR 3: Harm B-R; AbESTT-II 5.5% vs 0.5%). IV '
-                              'aspirin concurrently or ≤90 min post-IVT is harmful '
-                              '(§4.8.17, COR 3: Harm B-R; ARTIS 4.3% vs 1.6%).',
-                          trialTags: [
-                            'AbESTT-II',
-                            'ARTIS',
-                            'MOST',
-                            'SOCRATES',
-                            'SaTIS',
-                            'TREND',
-                          ],
-                          bullets: [
-                            'Adjunctive IV eptifibatide with IVT ≤3 h: COR 3: No Benefit · LOE B-R (§4.8.18, MOST/CLEAR).',
-                            'Ticagrelor monotherapy vs aspirin in minor AIS/TIA: COR 3: No Benefit · LOE B-R (§4.8.9, SOCRATES; alternative only if ASA contraindicated).',
-                            'IV tirofiban: efficacy not well established (§4.8.3, COR 2b B-R; SaTIS/TREND). Antiplatelet ≤24 h post-IVT: uncertain (§4.8.2, COR 2b B-NR; otherwise hold 24 h until CT/MRI).',
-                          ],
+                              '(§4.8.4, COR 3: Harm · LOE B-R; AbESTT-II 5.5% vs 0.5%). '
+                              'IV aspirin concurrently or ≤90 min post-IVT is harmful '
+                              '(§4.8.17, COR 3: Harm · LOE B-R; ARTIS 4.3% vs 1.6%).',
+                          trialTags: ['AbESTT-II', 'ARTIS'],
+                        ),
+                        const SizedBox(height: 8),
+                        const RecommendationNodeCard(
+                          cor: GuidelineCor.cor3NoBenefit,
+                          loe: 'B-R',
+                          sectionTag: '2026 AIS §4.8.18 & §4.8.9',
+                          targetHighlight:
+                              'NO Benefit: Adjunctive IV Eptifibatide With IVT & Ticagrelor Monotherapy',
+                          headline: 'Acute Antiplatelet Agents Without Demonstrated Benefit',
+                          summary:
+                              'Adjunctive IV eptifibatide with IVT ≤3 h shows no benefit '
+                              '(§4.8.18, COR 3: No Benefit · LOE B-R; MOST/CLEAR). '
+                              'Ticagrelor monotherapy is not superior to aspirin in minor '
+                              'AIS/TIA (§4.8.9, COR 3: No Benefit · LOE B-R; SOCRATES — '
+                              'alternative only when aspirin is contraindicated).',
+                          trialTags: ['MOST', 'CLEAR', 'SOCRATES'],
+                        ),
+                        const SizedBox(height: 8),
+                        const RecommendationNodeCard(
+                          cor: GuidelineCor.cor2b,
+                          loe: 'B-R / B-NR',
+                          sectionTag: '2026 AIS §4.8.3 & §4.8.2',
+                          targetHighlight:
+                              'Special Circumstances (COR 2b): IV Tirofiban & Antiplatelet ≤24 h Post-IVT',
+                          headline: 'Uncertain Efficacy — Individualized Specialist Use Only',
+                          summary:
+                              'IV tirofiban efficacy is not well established (§4.8.3, '
+                              'COR 2b · LOE B-R; SaTIS/TREND). Initiating antiplatelet '
+                              'therapy ≤24 h after IVT has uncertain benefit (§4.8.2, '
+                              'COR 2b · LOE B-NR; standard practice holds 24 h until '
+                              'follow-up CT/MRI excludes hemorrhage).',
+                          trialTags: ['SaTIS', 'TREND'],
                         ),
                         const SizedBox(height: 8),
                         const RecommendationNodeCard(
@@ -776,12 +894,14 @@ class _StandaloneAntiplateletTreeScreenState
                       '2024 AHA/ASA Primary Prevention Guideline: Bushnell C, et al. Stroke. 2024;55:e344–e424. DOI: 10.1161/STR.0000000000000475 (§8).',
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  const FlowsheetIndependentFooterNote(
+                    referenceLabel: 'AHA/ASA Guideline Reference',
+                  ),
                 ],
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
   }
 }

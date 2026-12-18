@@ -356,6 +356,7 @@ void main() {
           ncctShowsIch: false,
           contraindicationsCleared: true,
           vesselOcclusion: VesselOcclusionType.anteriorLvo,
+          aspectsBand: AspectsBand.high6To10,
           evtAvailable: true,
           advancedImaging: AdvancedImagingResult.ctpFavorable,
         ),
@@ -753,17 +754,19 @@ void main() {
     test('evaluateIchPeakBp & adult ICH stop-gate tailor BP targets for all 4 Peak SBP bands + default', () {
       final unknown = engine.evaluateIchPeakBp(IchPeakSbpRange.unknown);
       expect(unknown.headline, contains('Tap Peak Observed SBP'));
-      expect(unknown.detail, contains('130–140 mm Hg'));
+      expect(unknown.detail, contains('130 to <140 mm Hg'));
       expect(unknown.detail, contains('COR 2a'));
       expect(unknown.detail, contains('<130 mm Hg'));
 
       final under150 = engine.evaluateIchPeakBp(IchPeakSbpRange.under150);
       expect(under150.headline, contains('Hold Further Acute BP Lowering'));
+      expect(under150.detail, isNot(contains('Already at or below')));
+      expect(under150.detail, contains('150–220 mm Hg'));
       expect(under150.detail, contains('<130 mm Hg'));
       expect(under150.detail, contains('COR 3: Harm'));
 
       final r150To180 = engine.evaluateIchPeakBp(IchPeakSbpRange.range150To180);
-      expect(r150To180.headline, contains('130–140 mm Hg'));
+      expect(r150To180.headline, contains('130 to <140 mm Hg'));
       expect(r150To180.detail, contains('≤2 h'));
       expect(r150To180.detail, contains('≤1 h'));
       expect(r150To180.detail, contains('≥7 days'));
@@ -774,7 +777,7 @@ void main() {
 
       final r181To220 = engine.evaluateIchPeakBp(IchPeakSbpRange.range181To220);
       expect(r181To220.headline, contains('>60 mm Hg/1 h'));
-      expect(r181To220.detail, contains('130–140 mm Hg'));
+      expect(r181To220.detail, contains('130 to <140 mm Hg'));
       expect(r181To220.detail, contains('~20%'));
       expect(r181To220.detail, contains('arterial line'));
       expect(r181To220.detail, contains('<130 mm Hg'));
@@ -823,7 +826,9 @@ void main() {
         latestNihss: 10,
         window: LkwWindowCategory.under4_5h,
         state: const CaseDecisionState(
+          glucoseChecked: true,
           ncctShowsIch: false,
+          contraindicationsCleared: true,
           pediatricAgeBand: PediatricAgeBandIds.youngChild28dTo5y,
           vesselOcclusion: VesselOcclusionType.anteriorLvo,
           pediatricSalvageableTissue: true,
@@ -1307,13 +1312,21 @@ void main() {
 
   group('STWOKE v1.1 — Plain-English NIHSS Summary, Anticoag Auto-Wiring, ASPECTS & Bilateral Multi-Vessel CTA', () {
     test('summarizeNihssDeficits generates concise attending-ready plain-English summaries', () {
-      const zeroExam = NihssAssessment(
+      const unstartedExam = NihssAssessment(
         id: 'e0',
         caseId: 'c1',
         stageLabel: 'Baseline',
         scores: {},
       );
-      expect(summarizeNihssDeficits(zeroExam), 'No focal deficit');
+      expect(summarizeNihssDeficits(unstartedExam), 'Exam not started');
+
+      const normalScoredExam = NihssAssessment(
+        id: 'e0b',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'1a': 0, '4': 0},
+      );
+      expect(summarizeNihssDeficits(normalScoredExam), 'No focal deficit');
 
       const leftHemiExam = NihssAssessment(
         id: 'e1',
@@ -1323,7 +1336,7 @@ void main() {
       );
       expect(
         summarizeNihssDeficits(leftHemiExam),
-        'L hemibody weakness · visual/tactile neglect · dysarthria',
+        'L hemibody weakness · profound neglect · dysarthria',
       );
 
       const rightArmAphasia = NihssAssessment(
@@ -1337,15 +1350,16 @@ void main() {
         'R arm weakness · severe aphasia',
       );
 
-      const bilateralExam = NihssAssessment(
+      const comaExam = NihssAssessment(
         id: 'e3',
         caseId: 'c1',
         stageLabel: 'Baseline',
-        scores: {'1a': 3, '5a': 4, '5b': 4, '3': 2},
+        scores: {'1a': 3, '5a': 4, '5b': 4, '9': 3, '3': 2},
+        untestableItems: {'10'},
       );
       expect(
-        summarizeNihssDeficits(bilateralExam),
-        'Comatose · bilateral weakness · complete hemianopia',
+        summarizeNihssDeficits(comaExam),
+        'Comatose (LOC 3) · intubated/UN',
       );
 
       const isolatedFace = NihssAssessment(
@@ -1371,6 +1385,7 @@ void main() {
           anticoagAgent: 'warfarin',
           labInr: 1.9,
           ctaOcclusions: {'L_M1'},
+          aspectsBand: AspectsBand.high6To10,
         ),
       );
       expect(highInr.isIvtShortCircuited, isTrue);
@@ -1530,6 +1545,502 @@ void main() {
         ),
       );
       expect(nondominantM2.evtStatus, EvtDecisionStatus.notRecommendedNoBenefit);
+    });
+  });
+
+  group('v1.3.0 Clinical Safety & Adversarial Audit Regression Suite (P0-1 through P1-15)', () {
+    test('P0-1: Adult IVT NEVER declares eligible before NCCT excludes ICH AND POC glucose is checked', () {
+      // Missing NCCT (null) even with glucoseChecked + contraindicationsCleared
+      final noCt = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 12,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: null,
+          glucoseChecked: true,
+          contraindicationsCleared: true,
+        ),
+      );
+      expect(noCt.ivtStatus, IvtDecisionStatus.pendingInputs);
+      expect(noCt.isIvtEligible, isFalse);
+      expect(noCt.ivtHeadline, contains('Prerequisites Pending'));
+
+      // Missing POC glucose even with ncctShowsIch == false + contraindicationsCleared
+      final noGlucose = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 12,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          glucoseChecked: false,
+          contraindicationsCleared: true,
+        ),
+      );
+      expect(noGlucose.ivtStatus, IvtDecisionStatus.pendingInputs);
+      expect(noGlucose.isIvtEligible, isFalse);
+      expect(noGlucose.ivtDetail, contains('glucose'));
+
+      // Also enforced on wake-up DWI-FLAIR and extended perfusion windows
+      final wakeUpNoGlucose = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 10,
+        window: LkwWindowCategory.wakeUpUnknown,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          glucoseChecked: false,
+          contraindicationsCleared: true,
+          advancedImaging: AdvancedImagingResult.mriDwiFlairMismatch,
+        ),
+      );
+      expect(wakeUpNoGlucose.ivtStatus, IvtDecisionStatus.pendingInputs);
+      expect(wakeUpNoGlucose.isIvtEligible, isFalse);
+
+      final traceIiiNoCt = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 15,
+        window: LkwWindowCategory.h9To24,
+        state: const CaseDecisionState(
+          ncctShowsIch: null,
+          glucoseChecked: true,
+          contraindicationsCleared: true,
+          vesselOcclusion: VesselOcclusionType.anteriorLvo,
+          evtAvailable: false,
+          advancedImaging: AdvancedImagingResult.ctpFavorable,
+        ),
+      );
+      expect(traceIiiNoCt.ivtStatus, IvtDecisionStatus.pendingInputs);
+      expect(traceIiiNoCt.isIvtEligible, isFalse);
+    });
+
+    test('P0-2: Pediatric IVT enforces LKW window, imaging/glucose, disabling gate, and contraindications', () {
+      // Blank 6-17y pediatric case (window == null) -> pendingInputs, NOT COR 2b!
+      final blankPeds = engine.evaluate(
+        pathwayMode: PathwayMode.pediatric,
+        latestNihss: 8,
+        window: null,
+        state: const CaseDecisionState(
+          pediatricAgeBand: PediatricAgeBandIds.child6To17y,
+        ),
+      );
+      expect(blankPeds.ivtStatus, IvtDecisionStatus.pendingInputs);
+
+      // Missing imaging or glucose -> pendingInputs
+      final pedsNoImaging = engine.evaluate(
+        pathwayMode: PathwayMode.pediatric,
+        latestNihss: 8,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          pediatricAgeBand: PediatricAgeBandIds.child6To17y,
+          ncctShowsIch: null,
+          glucoseChecked: false,
+          contraindicationsCleared: true,
+        ),
+      );
+      expect(pedsNoImaging.ivtStatus, IvtDecisionStatus.pendingInputs);
+
+      // PedNIHSS < 6 with disablingDeficit == null -> pendingInputs
+      final pedsPendingDisabling = engine.evaluate(
+        pathwayMode: PathwayMode.pediatric,
+        latestNihss: 4,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          pediatricAgeBand: PediatricAgeBandIds.child6To17y,
+          ncctShowsIch: false,
+          glucoseChecked: true,
+          contraindicationsCleared: true,
+        ),
+      );
+      expect(pedsPendingDisabling.ivtStatus, IvtDecisionStatus.pendingInputs);
+      expect(pedsPendingDisabling.ivtHeadline, contains('Disabling'));
+
+      // Missing contraindicationsCleared -> pendingInputs
+      final pedsNoContra = engine.evaluate(
+        pathwayMode: PathwayMode.pediatric,
+        latestNihss: 8,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          pediatricAgeBand: PediatricAgeBandIds.child6To17y,
+          ncctShowsIch: false,
+          glucoseChecked: true,
+          contraindicationsCleared: false,
+        ),
+      );
+      expect(pedsNoContra.ivtStatus, IvtDecisionStatus.pendingInputs);
+      expect(pedsNoContra.ivtHeadline, contains('Contraindication'));
+    });
+
+    test('P0-3: Pediatric ICH stop-gate uses pediatric ICH metadata & PICU/Neurosurgery cards (never adult SBP 130-140 or AIS cards)', () {
+      final pedsIch = engine.evaluate(
+        pathwayMode: PathwayMode.pediatric,
+        latestNihss: 12,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: true,
+          pediatricAgeBand: PediatricAgeBandIds.child6To17y,
+        ),
+      );
+      expect(pedsIch.metadata, kPediatricIchMetadata);
+      expect(pedsIch.metadata, isNot(kAha2026Metadata));
+      expect(pedsIch.ivtStatus, IvtDecisionStatus.hemorrhageStop);
+      expect(pedsIch.evtStatus, EvtDecisionStatus.hemorrhageStop);
+      expect(pedsIch.ivtEvidence.cor, 'Absolute Contraindication');
+      expect(pedsIch.ivtEvidence.loe, 'Table 8');
+      expect(pedsIch.evtEvidence.cor, 'Clinical Transition');
+      expect(pedsIch.evtEvidence.loe, 'Pediatric ICH');
+
+      final combined = [
+        ...pedsIch.imagingActions.map((e) => '${e.title} ${e.detail}'),
+        ...pedsIch.nextSteps.map((e) => '${e.title} ${e.detail}'),
+      ].join(' ');
+      expect(combined, contains('AVM'));
+      expect(combined, contains('PICU'));
+      expect(combined, contains('do NOT apply to children'));
+      expect(combined, isNot(contains('Dose-Reduced Cervical')));
+    });
+
+    test('P0-4: Basilar occlusion NEVER triggers Pediatric EVT COR 2a/2b or Adult TRACE-III COR 2b', () {
+      // Pediatric Basilar (6-17y) -> IDD, NOT pediatricEvtConsult!
+      final pedsBasilar = engine.evaluate(
+        pathwayMode: PathwayMode.pediatric,
+        latestNihss: 18,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          pediatricAgeBand: PediatricAgeBandIds.child6To17y,
+          ctaOcclusions: {'BASILAR'},
+        ),
+      );
+      expect(pedsBasilar.evtStatus, EvtDecisionStatus.insufficientDataIdd);
+      expect(pedsBasilar.isEvtCandidate, isFalse);
+      expect(pedsBasilar.evtDetail, contains('anterior circulation LVO'));
+
+      // Adult Basilar 9-24h with EVT unavailable + CTP favorable -> NOT TRACE-III!
+      final adultBasilarNoEvt = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 18,
+        window: LkwWindowCategory.h9To24,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          glucoseChecked: true,
+          contraindicationsCleared: true,
+          ctaOcclusions: {'BASILAR'},
+          evtAvailable: false,
+          advancedImaging: AdvancedImagingResult.ctpFavorable,
+          pcAspectsGe6: true,
+        ),
+      );
+      expect(adultBasilarNoEvt.ivtStatus, IvtDecisionStatus.outsideIvtWindow);
+      expect(adultBasilarNoEvt.isIvtEligible, isFalse);
+      expect(adultBasilarNoEvt.ivtDetail, contains('does not apply to basilar'));
+    });
+
+    test('P0-5: Adult EVT NEVER declares COR 1 A when window, NIHSS, or ASPECTS is unset', () {
+      // Basilar with window == null -> pendingSelectionCriteria
+      final basilarNoWindow = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 20,
+        window: null,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          vesselOcclusion: VesselOcclusionType.basilarPosterior,
+          pcAspectsGe6: true,
+        ),
+      );
+      expect(basilarNoWindow.evtStatus, EvtDecisionStatus.pendingSelectionCriteria);
+      expect(basilarNoWindow.isEvtCandidate, isFalse);
+
+      // Basilar with latestNihss == null -> pendingSelectionCriteria
+      final basilarNoNihss = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: null,
+        window: LkwWindowCategory.h6To9,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          vesselOcclusion: VesselOcclusionType.basilarPosterior,
+          pcAspectsGe6: true,
+        ),
+      );
+      expect(basilarNoNihss.evtStatus, EvtDecisionStatus.pendingSelectionCriteria);
+
+      // Anterior LVO 6-24h with AspectsBand.unknown -> pendingSelectionCriteria
+      final lvoLateNoAspects = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 16,
+        window: LkwWindowCategory.h9To24,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          vesselOcclusion: VesselOcclusionType.anteriorLvo,
+          aspectsBand: AspectsBand.unknown,
+        ),
+      );
+      expect(lvoLateNoAspects.evtStatus, EvtDecisionStatus.pendingSelectionCriteria);
+      expect(lvoLateNoAspects.isEvtCandidate, isFalse);
+
+      // Anterior LVO 0-6h mRS 2 with AspectsBand.unknown -> pendingSelectionCriteria
+      final lvoMrs2NoAspects = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 14,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          vesselOcclusion: VesselOcclusionType.anteriorLvo,
+          preStrokeMrs: PreStrokeMrsBand.mrs2,
+          aspectsBand: AspectsBand.unknown,
+        ),
+      );
+      expect(lvoMrs2NoAspects.evtStatus, EvtDecisionStatus.pendingSelectionCriteria);
+
+      // Dominant M2 with AspectsBand.unknown -> pendingSelectionCriteria
+      final domM2NoAspects = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 12,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          vesselOcclusion: VesselOcclusionType.dominantProxM2,
+          aspectsBand: AspectsBand.unknown,
+        ),
+      );
+      expect(domM2NoAspects.evtStatus, EvtDecisionStatus.pendingSelectionCriteria);
+    });
+
+    test('P0-6: Zero fabricated COR/LOE tags on >24h, extended no-mismatch, Adult ICH, and Pediatric ICH', () {
+      final over24 = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 10,
+        window: LkwWindowCategory.over24h,
+        state: const CaseDecisionState(ncctShowsIch: false),
+      );
+      expect(over24.ivtEvidence.cor, 'Outside IVT Window');
+      expect(over24.ivtEvidence.loe, isNot(contains('C-EO')));
+
+      final wakeUpNoMismatch = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 10,
+        window: LkwWindowCategory.wakeUpUnknown,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          advancedImaging: AdvancedImagingResult.mriNoMismatch,
+        ),
+      );
+      expect(wakeUpNoMismatch.ivtEvidence.cor, 'Criteria Not Met');
+      expect(wakeUpNoMismatch.ivtEvidence.cor, isNot(contains('COR 3')));
+
+      final adultIch = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 16,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(ncctShowsIch: true),
+      );
+      expect(adultIch.ivtEvidence.cor, 'Absolute Contraindication');
+      expect(adultIch.ivtEvidence.loe, 'Table 8');
+    });
+
+    test('P0-7: Stale ABCD2 >= 4 flag NEVER overrides NIHSS > 3 or NIHSS > 5 in Figure 4', () {
+      // NIHSS 8 (<24h) with stale isHighRiskTiaAbcd2Ge4 == true -> MUST route to SAPT!
+      final modStrokeEarly = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 8,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(isHighRiskTiaAbcd2Ge4: true),
+      );
+      expect(modStrokeEarly.outcome, AntiplateletFlowchartOutcome.sapt);
+      expect(modStrokeEarly.therapyCategory, 'SAPT');
+      expect(modStrokeEarly.detail, contains('SAMMPRIS'));
+
+      // NIHSS 4 (<24h) with stale isHighRiskTiaAbcd2Ge4 == true -> NIHSS 4-5 branch, NOT NIHSS <= 3!
+      final nihss4Early = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 4,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(isHighRiskTiaAbcd2Ge4: true),
+      );
+      expect(nihss4Early.outcome, AntiplateletFlowchartOutcome.daptNihss4To5Early);
+
+      // NIHSS 8 (24-72h athero) with stale isHighRiskTiaAbcd2Ge4 == true -> MUST route to SAPT!
+      final modStrokeLate = engine.evaluateAntiplateletFlowchart(
+        eligibleForRevascularization: false,
+        latestNihss: 8,
+        window: LkwWindowCategory.over24h,
+        state: const CaseDecisionState(
+          isHighRiskTiaAbcd2Ge4: true,
+          atheroOver50Percent: true,
+          lkn24To72Hours: true,
+        ),
+      );
+      expect(modStrokeLate.outcome, AntiplateletFlowchartOutcome.sapt);
+      expect(modStrokeLate.detail, contains('SAMMPRIS'));
+    });
+
+    test('P0-9: Guideline metadata uses neutral Reference label & explicit non-affiliation disclaimer', () {
+      expect(
+        AuditStatus.clinicallyVerified.badgeLabel,
+        '2026 AHA/ASA Guideline Reference',
+      );
+      expect(
+        AuditStatus.clinicallyVerified.badgeLabel.toLowerCase(),
+        isNot(contains('verified')),
+      );
+      expect(
+        kGuidelineNonAffiliationDisclaimer,
+        contains('not affiliated with'),
+      );
+      expect(
+        kAha2026Metadata.nonAffiliationDisclaimer,
+        contains('AHA'),
+      );
+    });
+
+    test('P1-1 / P1-2: NIHSS totalScore & summary guard UN, sentinels (99/-1), coma, asymmetric weakness, Item 3 & 11', () {
+      // UN-only exam
+      const unOnly = NihssAssessment(
+        id: 'u1',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'1a': 0},
+        untestableItems: {'10', '6a'},
+      );
+      expect(unOnly.totalScore, 0);
+      expect(summarizeNihssDeficits(unOnly), 'No focal deficit (2 UN)');
+
+      // Sentinel values 99 and -1 must NOT inflate totalScore or create phantom deficits
+      const sentinels = NihssAssessment(
+        id: 'u2',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'5a': 99, '4': 1, '7': -1},
+      );
+      expect(sentinels.totalScore, 1);
+      expect(summarizeNihssDeficits(sentinels), 'Facial droop');
+
+      // Coma (1a == 3) never reports global aphasia
+      const coma = NihssAssessment(
+        id: 'u3',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'1a': 3, '2': 2, '5a': 4, '5b': 4, '9': 3, '11': 2},
+        untestableItems: {'10'},
+      );
+      expect(
+        summarizeNihssDeficits(coma),
+        'Comatose (LOC 3) · forced gaze deviation · intubated/UN',
+      );
+      expect(summarizeNihssDeficits(coma), isNot(contains('aphasia')));
+
+      // Asymmetric bilateral weakness
+      const asymBilateral = NihssAssessment(
+        id: 'u4',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'5a': 4, '6a': 4, '6b': 1},
+      );
+      expect(summarizeNihssDeficits(asymBilateral), 'Bilateral weakness (L > R)');
+
+      // Item 3 = 3 -> bilateral blindness (not cortical blindness); Item 11 = 2 -> profound neglect
+      const blindNeglect = NihssAssessment(
+        id: 'u5',
+        caseId: 'c1',
+        stageLabel: 'Baseline',
+        scores: {'3': 3, '11': 2},
+      );
+      expect(
+        summarizeNihssDeficits(blindNeglect),
+        'Profound neglect · bilateral blindness',
+      );
+    });
+
+    test('P1-7: Safe m2Dominance default (null -> pending) + ACA support in CtaVesselCatalog', () {
+      const defaultState = CaseDecisionState();
+      expect(defaultState.m2Dominance, isNull);
+      expect(defaultState.m2IsDominant, isFalse);
+
+      // Selecting M2 without confirming dominance MUST NOT declare EVT candidate!
+      final m2Pending = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 12,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          ctaOcclusions: {'R_M2'},
+          aspectsBand: AspectsBand.high6To10,
+        ),
+      );
+      expect(m2Pending.evtStatus, EvtDecisionStatus.pendingSelectionCriteria);
+      expect(m2Pending.isEvtCandidate, isFalse);
+      expect(m2Pending.evtHeadline, contains('M2 Dominance'));
+
+      // ACA supported in CtaVesselCatalog and maps to COR 3: No Benefit A
+      expect(CtaVesselCatalog.displayLabel('R_ACA'), 'R ACA');
+      expect(CtaVesselCatalog.displayLabel('L_ACA'), 'L ACA');
+      expect(CtaVesselCatalog.distalMevoKeys, containsAll(['R_ACA', 'L_ACA']));
+      final acaEval = engine.evaluate(
+        pathwayMode: PathwayMode.adult,
+        latestNihss: 10,
+        window: LkwWindowCategory.under4_5h,
+        state: const CaseDecisionState(
+          ncctShowsIch: false,
+          ctaOcclusions: {'L_ACA'},
+        ),
+      );
+      expect(acaEval.evtStatus, EvtDecisionStatus.notRecommendedNoBenefit);
+      expect(acaEval.evtEvidence.cor, 'COR 3: No Benefit');
+    });
+
+    test('P1-15: Arabic Item 10 prompt never tells patient to repeat empty word list; ES/HI/PL/NO Item 9 include picture prompt', () {
+      final item10 = kNihssItems.firstWhere((i) => i.code == '10');
+      final ar10 = item10.promptsFor(NihssBedsideLanguage.ar);
+      expect(ar10, isNotEmpty);
+      expect(ar10.first.text, isNot(contains('كرر هذه الكلمات')));
+      expect(ar10.first.englishGloss, isNot(contains('Repeat these words')));
+
+      final item9 = kNihssItems.firstWhere((i) => i.code == '9');
+      for (final lang in const [
+        NihssBedsideLanguage.es,
+        NihssBedsideLanguage.hi,
+        NihssBedsideLanguage.pl,
+        NihssBedsideLanguage.no,
+      ]) {
+        expect(item9.promptsFor(lang).length, greaterThanOrEqualTo(2));
+      }
+    });
+
+    test('Code P0-6: CaseDecisionState reconciles auto-wired INR/aPTT/DOAC chips and clearExclusionsForIvt cleanly', () {
+      const state = CaseDecisionState(
+        onAnticoagulant: true,
+        anticoagAgent: 'doac',
+        anticoagLastDose: 'lt_48h',
+        labInr: 2.1,
+        labAptt: 46.0,
+      );
+      expect(state.effectiveAbsoluteContraindications, containsAll(['lab_inr_gt_1_7', 'lab_aptt_gt_40s']));
+      expect(state.effectiveRelativeContraindications, contains('doac_exposure_lt48h'));
+
+      // Default clearExclusionsForIvt does NOT set contradictory contraindicationsCleared == true while INR/aPTT active
+      final attemptedClear = state.clearExclusionsForIvt();
+      expect(attemptedClear.contraindicationsCleared, isFalse);
+      expect(attemptedClear.hasAutoWiredAbsoluteContraindication, isTrue);
+      expect(attemptedClear.autoWiredExclusionBlockReasons.length, 2);
+
+      // Toggling off INR and aPTT chips clears labInr / labAptt so chips can actually untoggle
+      final clearedInr = state.toggleAbsoluteContraindication('lab_inr_gt_1_7');
+      expect(clearedInr.labInr, isNull);
+      expect(clearedInr.effectiveAbsoluteContraindications, isNot(contains('lab_inr_gt_1_7')));
+
+      final clearedBoth = clearedInr.toggleAbsoluteContraindication('lab_aptt_gt_40s');
+      expect(clearedBoth.labAptt, isNull);
+      expect(clearedBoth.effectiveAbsoluteContraindications, isEmpty);
+
+      // Toggling off DOAC < 48 h reconciles anticoagLastDose so chip untoggles cleanly
+      final clearedDoac = clearedBoth.toggleRelativeContraindication('doac_exposure_lt48h');
+      expect(clearedDoac.anticoagLastDose, 'unknown');
+      expect(clearedDoac.effectiveRelativeContraindications, isNot(contains('doac_exposure_lt48h')));
+
+      // Explicit clearAutoWiredLabs: true clears elevated labs and marks cleared
+      final explicitClear = state.clearExclusionsForIvt(clearAutoWiredLabs: true);
+      expect(explicitClear.contraindicationsCleared, isTrue);
+      expect(explicitClear.labInr, isNull);
+      expect(explicitClear.labAptt, isNull);
+      expect(explicitClear.effectiveAbsoluteContraindications, isEmpty);
     });
   });
 }

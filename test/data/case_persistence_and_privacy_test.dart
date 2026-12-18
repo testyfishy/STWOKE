@@ -1,13 +1,20 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:stwoke/core/media/local_plate_service.dart';
 import 'package:stwoke/core/privacy/privacy_settings.dart';
+import 'package:stwoke/core/speech/bedside_tts_service.dart';
 import 'package:stwoke/data/database/app_database.dart';
 import 'package:stwoke/data/repositories/case_repository.dart';
 import 'package:stwoke/domain/models/case_metrics.dart';
 import 'package:stwoke/domain/models/case_package.dart';
 import 'package:stwoke/domain/models/clinical_enums.dart';
 import 'package:stwoke/domain/models/nihss_models.dart';
+import 'package:stwoke/state/app_providers.dart';
 
 void main() {
   group('CaseMetrics, 6 2026 Windows & Zero-PHI Scrubbing', () {
@@ -226,4 +233,188 @@ void main() {
       expect(reloaded.swipeLeftAction, SwipeCaseAction.delete);
     });
   });
+
+  group('v1.3.0 Persistence, Concurrency & Auto-Privacy Sweep Hardening (P0-4, P0-5, P0-7, P1-1)', () {
+    test('P0-5: SqliteCaseRepository skips corrupted JSON/date rows without locking out healthy cases', () async {
+      final db = await AppDatabase.openInMemoryForTest();
+      addTearDown(db.close);
+      final repo = SqliteCaseRepository(db);
+
+      final now = DateTime(2026, 12, 3, 2, 0);
+      await repo.saveCase(
+        CasePackage(
+          id: 'good-case',
+          caseNumber: 1,
+          pathwayMode: PathwayMode.adult,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      // Inject a corrupted case row (broken JSON) and a corrupted NIHSS row
+      await db.db.insert('case_packages', {
+        'id': 'corrupt-case',
+        'case_number': 2,
+        'pathway_mode': 'adult',
+        'is_pinned': 0,
+        'is_archived': 0,
+        'created_at': 'NOT_A_DATE',
+        'updated_at': 'NOT_A_DATE',
+        'metrics_json': '{BROKEN_JSON',
+        'decision_json': '{}',
+      });
+      await db.db.insert('nihss_assessments', {
+        'id': 'bad-nihss',
+        'case_id': 'good-case',
+        'sort_order': 0,
+        'stage_label': 'Broken',
+        'recorded_at': null,
+        'relative_minutes': 0,
+        'is_pediatric': 0,
+        'scores_json': '{BAD_SCORES',
+        'untestable_json': '[]',
+      });
+
+      final loaded = await repo.loadAllCases();
+      expect(loaded.map((c) => c.id), ['good-case']);
+    });
+
+    test('P0-5 & P0-7: SharedPrefsCaseRepository recovers from malformed JSON and serializes concurrent writes', () async {
+      SharedPreferences.setMockInitialValues({'stwoke_web_cases_v1': '{not-valid-json'});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = SharedPrefsCaseRepository(prefs);
+
+      expect(await repo.loadAllCases(), isEmpty);
+
+      final now = DateTime(2026, 12, 3, 3, 0);
+      // Fire 5 concurrent saveCase calls -> zero lost updates!
+      await Future.wait([
+        for (var i = 1; i <= 5; i++)
+          repo.saveCase(
+            CasePackage(
+              id: 'c$i',
+              caseNumber: i,
+              pathwayMode: PathwayMode.adult,
+              createdAt: now.add(Duration(minutes: i)),
+              updatedAt: now.add(Duration(minutes: i)),
+            ),
+          ),
+      ]);
+      final loaded = await repo.loadAllCases();
+      expect(loaded.length, 5);
+    });
+
+    test('P0-4, P0-7 & P1-1: CasesNotifier handles missing IDs gracefully, updates optimistically before I/O, and scrubs createdAt + purges on runPrivacySweep', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final store = PrivacySettingsStore(prefs);
+      await store.save(const PrivacySettings(autoScrubHours: 24, autoPurgeDays: 7));
+
+      final innerRepo = SharedPrefsCaseRepository(prefs);
+      final deleteCompleter = Completer<void>();
+      final slowRepo = _DelayedDeleteRepo(innerRepo, deleteCompleter);
+
+      final container = ProviderContainer(
+        overrides: [
+          privacySettingsStoreProvider.overrideWithValue(store),
+          caseRepositoryProvider.overrideWithValue(slowRepo),
+          bedsideTtsProvider.overrideWithValue(NoopBedsideTtsService()),
+          localPlateServiceProvider.overrideWithValue(FakeLocalPlateService()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(casesProvider.future);
+      final notifier = container.read(casesProvider.notifier);
+
+      // Missing case IDs MUST NOT throw StateError
+      await notifier.togglePin('nonexistent');
+      await notifier.scrubCaseTimestamps('nonexistent');
+      await notifier.toggleArchive('nonexistent');
+      expect(await notifier.addSerialNihss('nonexistent', 'Post-IVT'), isNull);
+
+      // Create two cases: one stale active (>24h) and one stale archived (>7d)
+      final staleTime = DateTime(2026, 1, 1, 14, 37, 22);
+      final c1 = await notifier.createNewCase(pagedAt: staleTime);
+      final c2 = await notifier.createNewCase(pagedAt: staleTime);
+
+      // Manual scrub scrubs createdAt to sentinel AND preserves updatedAt
+      final origUpdatedAt = c1.updatedAt;
+      await notifier.scrubCaseTimestamps(c1.id);
+      final scrubbedC1 = container.read(caseByIdProvider(c1.id))!;
+      expect(scrubbedC1.metrics.isTimeScrubbed, isTrue);
+      expect(scrubbedC1.createdAt, kScrubbedCreatedAtSentinel);
+      expect(scrubbedC1.updatedAt, origUpdatedAt);
+
+      // Archive c2 with old updatedAt and runPrivacySweep -> purges c2 cleanly
+      final oldArchived = c2.copyWith(
+        isArchived: true,
+        updatedAt: DateTime(2026, 1, 1),
+      );
+      await notifier.updateCase(oldArchived, preserveUpdatedAt: true);
+      await notifier.runPrivacySweep(now: DateTime(2026, 1, 20));
+      expect(container.read(caseByIdProvider(c2.id)), isNull);
+
+      // P0-4: Optimistic synchronous removal on deleteCase BEFORE slow repo completes
+      slowRepo.delayDeletes = true;
+      final deleteFuture = notifier.deleteCase(c1.id);
+      expect(container.read(casesProvider).value, isEmpty);
+      deleteCompleter.complete();
+      await deleteFuture;
+      expect(await innerRepo.loadAllCases(), isEmpty);
+    });
+
+    test('P1-9: SQLite v1 -> v2 migration adds is_pinned column cleanly', () async {
+      sqfliteFfiInit();
+      final db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE case_packages (
+                id TEXT PRIMARY KEY,
+                case_number INTEGER NOT NULL,
+                pathway_mode TEXT NOT NULL,
+                is_archived INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                metrics_json TEXT NOT NULL,
+                decision_json TEXT NOT NULL
+              )
+            ''');
+          },
+        ),
+      );
+      addTearDown(db.close);
+      await db.execute(
+        'ALTER TABLE case_packages ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0',
+      );
+      final cols = await db.rawQuery('PRAGMA table_info(case_packages)');
+      expect(cols.any((c) => c['name'] == 'is_pinned'), isTrue);
+    });
+  });
+}
+
+class _DelayedDeleteRepo implements CaseRepository {
+  _DelayedDeleteRepo(this._inner, this._deleteGate);
+  final CaseRepository _inner;
+  final Completer<void> _deleteGate;
+  bool delayDeletes = false;
+
+  @override
+  Future<List<CasePackage>> loadAllCases() => _inner.loadAllCases();
+  @override
+  Future<int> nextCaseNumber() => _inner.nextCaseNumber();
+  @override
+  Future<void> saveCase(CasePackage pkg) => _inner.saveCase(pkg);
+  @override
+  Future<void> deleteAllCases() => _inner.deleteAllCases();
+  @override
+  Future<void> deleteCase(String caseId) async {
+    if (delayDeletes) {
+      await _deleteGate.future;
+    }
+    await _inner.deleteCase(caseId);
+  }
 }

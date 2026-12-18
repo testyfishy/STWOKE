@@ -19,18 +19,22 @@ class MainActivity : FlutterActivity() {
 
     private var quickLaunchChannel: MethodChannel? = null
     private var pendingColdStartTriggerEpochMs: Long? = null
+    private var hasDartConsumedInitialTrigger: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Extract and stamp any widget/deep-link trigger BEFORE super.onCreate so a
+        // fast/cached FlutterEngine cannot race ahead and read null.
         val initialTimestamp = extractTriggerTimestamp(intent)
         if (initialTimestamp != null) {
             pendingColdStartTriggerEpochMs = initialTimestamp
             clearTriggerFromIntent(intent)
         }
+        super.onCreate(savedInstanceState)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        hasDartConsumedInitialTrigger = false
         quickLaunchChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             CHANNEL_NAME
@@ -38,6 +42,7 @@ class MainActivity : FlutterActivity() {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     METHOD_GET_INITIAL_TRIGGER -> {
+                        hasDartConsumedInitialTrigger = true
                         val timestamp = pendingColdStartTriggerEpochMs
                         pendingColdStartTriggerEpochMs = null
                         result.success(timestamp)
@@ -49,16 +54,42 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        // Stamp immediately upon arrival before delegating to super.
+        val timestamp = extractTriggerTimestamp(intent)
+        if (timestamp != null) {
+            clearTriggerFromIntent(intent)
+        }
         super.onNewIntent(intent)
         setIntent(intent)
 
-        val timestamp = extractTriggerTimestamp(intent) ?: return
-        clearTriggerFromIntent(intent)
+        if (timestamp == null) return
 
         val channel = quickLaunchChannel
-        if (channel != null) {
+        if (channel != null && hasDartConsumedInitialTrigger) {
             runOnUiThread {
-                channel.invokeMethod(METHOD_ON_TRIGGER, timestamp)
+                channel.invokeMethod(
+                    METHOD_ON_TRIGGER,
+                    timestamp,
+                    object : MethodChannel.Result {
+                        override fun success(result: Any?) {
+                            // Delivered cleanly to Dart listener.
+                        }
+
+                        override fun error(
+                            errorCode: String,
+                            errorMessage: String?,
+                            errorDetails: Any?
+                        ) {
+                            pendingColdStartTriggerEpochMs = timestamp
+                        }
+
+                        override fun notImplemented() {
+                            // Dart listener not yet registered; re-buffer for cold-start pull.
+                            hasDartConsumedInitialTrigger = false
+                            pendingColdStartTriggerEpochMs = timestamp
+                        }
+                    }
+                )
             }
         } else {
             pendingColdStartTriggerEpochMs = timestamp

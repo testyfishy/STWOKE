@@ -83,6 +83,14 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
   Color get eligible => clear;
   Color get eligibleSurface => clearSurface;
 
+  /// Returns a high-contrast foreground color suitable for text/icons rendered
+  /// directly on a filled semantic [background] pill or button.
+  Color onSemantic(Color background) {
+    return ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+        ? const Color(0xFFFFFFFF)
+        : const Color(0xFF0F172A);
+  }
+
   /// Retrieves the active [ClinicalPalette] from the widget tree's [Theme].
   static ClinicalPalette of(BuildContext context) {
     final ext = Theme.of(context).extension<ClinicalPalette>();
@@ -201,12 +209,13 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
           } else {
             accent = ClinicalColors.tealDark;
             accentSurface = const Color(0xFFE6F7F5);
-            critical = const Color(0xFFDC2626);
-            criticalSurface = const Color(0xFFFEE2E2);
-            caution = const Color(0xFFB45309);
-            cautionSurface = const Color(0xFFFEF3C7);
-            clear = const Color(0xFF15803D);
-            clearSurface = const Color(0xFFDCFCE7);
+            // Darkened semantic foregrounds on soft badge surfaces (>= 5.9:1 WCAG AA/AAA).
+            critical = const Color(0xFFB91C1C);
+            criticalSurface = const Color(0xFFFEF2F2);
+            caution = const Color(0xFF92400E);
+            cautionSurface = const Color(0xFFFFFBEB);
+            clear = const Color(0xFF166534);
+            clearSurface = const Color(0xFFF0FDF4);
             pediatric = const Color(0xFF6D28D9);
             pediatricSurface = const Color(0xFFEDE9FE);
           }
@@ -214,24 +223,24 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
         break;
 
       case ColorBlindMode.protanopiaDeuteranopia:
-        // Okabe-Ito inspired red-green-safe palette:
-        // Clear/Eligible = Blue, Caution = Gold/Yellow, Critical = Vermilion-Orange,
-        // Pediatric = Magenta/Reddish-Purple, Accent = Sky Blue.
+        // Okabe-Ito inspired red-green-safe palette with clear separation between
+        // Clear/COR 1 (Blue) and Accent/COR 2a (Indigo-Slate), Caution (Gold/Amber),
+        // Critical (Vermilion-Orange), and Pediatric (Magenta/Purple).
         if (isDark) {
           if (highContrast) {
-            accent = const Color(0xFF7DD3FC);
-            accentSurface = const Color(0xFF051C2B);
+            accent = const Color(0xFFA5B4FC);
+            accentSurface = const Color(0xFF141633);
             critical = const Color(0xFFFF9E66);
             criticalSurface = const Color(0xFF2B1103);
             caution = const Color(0xFFFEF08A);
             cautionSurface = const Color(0xFF241D00);
-            clear = const Color(0xFF7DD3FC);
-            clearSurface = const Color(0xFF041D30);
+            clear = const Color(0xFF60A5FA);
+            clearSurface = const Color(0xFF041C3A);
             pediatric = const Color(0xFFF0ABFC);
             pediatricSurface = const Color(0xFF26092D);
           } else {
-            accent = const Color(0xFF38BDF8);
-            accentSurface = const Color(0xFF0C2A40);
+            accent = const Color(0xFF818CF8);
+            accentSurface = const Color(0xFF1A1E3D);
             critical = const Color(0xFFFF7849);
             criticalSurface = const Color(0xFF3B1A0B);
             caution = const Color(0xFFF0E442);
@@ -243,35 +252,34 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
           }
         } else {
           if (highContrast) {
-            accent = const Color(0xFF074775);
-            accentSurface = const Color(0xFFEAF5FF);
+            accent = const Color(0xFF312E81);
+            accentSurface = const Color(0xFFEEF2FF);
             critical = const Color(0xFF8A2C00);
             criticalSurface = const Color(0xFFFFF3ED);
             caution = const Color(0xFF6B4400);
             cautionSurface = const Color(0xFFFFFBEB);
             clear = const Color(0xFF004B7A);
-            clearSurface = const Color(0xFFEBF6FF);
+            clearSurface = const Color(0xFFE0F2FE);
             pediatric = const Color(0xFF6B1272);
             pediatricSurface = const Color(0xFFFDF2FF);
           } else {
-            accent = const Color(0xFF0369A1);
-            accentSurface = const Color(0xFFE0F2FE);
+            accent = const Color(0xFF3730A3);
+            accentSurface = const Color(0xFFEEF2FF);
             critical = const Color(0xFFC2410C);
-            criticalSurface = const Color(0xFFFFEDD5);
-            caution = const Color(0xFF9A6700);
-            cautionSurface = const Color(0xFFFEF9C3);
-            clear = const Color(0xFF0072B2);
-            clearSurface = const Color(0xFFE0F2FE);
-            pediatric = const Color(0xFF9333EA);
-            pediatricSurface = const Color(0xFFFAE8FF);
+            criticalSurface = const Color(0xFFFFF7ED);
+            caution = const Color(0xFF854D0E);
+            cautionSurface = const Color(0xFFFEFCE8);
+            clear = const Color(0xFF005A8D);
+            clearSurface = const Color(0xFFEFF6FF);
+            pediatric = const Color(0xFF7E22CE);
+            pediatricSurface = const Color(0xFFFAF5FF);
           }
         }
         break;
 
       case ColorBlindMode.tritanopia:
-        // Blue-yellow-safe palette along the crisp red / crimson <-> cyan / teal axis:
-        // Clear/Eligible = Cyan-Teal, Caution = Rose-Magenta, Critical = Crimson,
-        // Pediatric = Warm Coral-Orange, Accent = Bright Cyan.
+        // Blue-yellow-safe palette along the crisp red/crimson <-> cyan/emerald axis
+        // keeping Accent/COR 2a (Sky-Cyan) distinct from Clear/COR 1 (Emerald-Teal).
         if (isDark) {
           if (highContrast) {
             accent = const Color(0xFF67E8F9);
@@ -280,19 +288,19 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
             criticalSurface = const Color(0xFF2B0608);
             caution = const Color(0xFFF9A8D4);
             cautionSurface = const Color(0xFF2B091D);
-            clear = const Color(0xFF5EEAD4);
-            clearSurface = const Color(0xFF03221F);
+            clear = const Color(0xFF34D399);
+            clearSurface = const Color(0xFF032419);
             pediatric = const Color(0xFFFDBA74);
             pediatricSurface = const Color(0xFF2B1304);
           } else {
-            accent = const Color(0xFF22D3EE);
-            accentSurface = const Color(0xFF0B2E36);
+            accent = const Color(0xFF38BDF8);
+            accentSurface = const Color(0xFF0B2A3B);
             critical = const Color(0xFFFF5A5F);
             criticalSurface = const Color(0xFF3D1016);
             caution = const Color(0xFFF472B6);
             cautionSurface = const Color(0xFF3B122A);
-            clear = const Color(0xFF2DD4BF);
-            clearSurface = const Color(0xFF0B2F2B);
+            clear = const Color(0xFF34D399);
+            clearSurface = const Color(0xFF092B21);
             pediatric = const Color(0xFFFB923C);
             pediatricSurface = const Color(0xFF3A1C0A);
           }
@@ -304,21 +312,21 @@ class ClinicalPalette extends ThemeExtension<ClinicalPalette> {
             criticalSurface = const Color(0xFFFEF2F2);
             caution = const Color(0xFF831843);
             cautionSurface = const Color(0xFFFDF2F8);
-            clear = const Color(0xFF0B4F4A);
+            clear = const Color(0xFF065F46);
             clearSurface = const Color(0xFFECFDF5);
             pediatric = const Color(0xFF7C2D12);
             pediatricSurface = const Color(0xFFFFF7ED);
           } else {
-            accent = const Color(0xFF0E7490);
-            accentSurface = const Color(0xFFCFFAFE);
+            accent = const Color(0xFF0369A1);
+            accentSurface = const Color(0xFFE0F2FE);
             critical = const Color(0xFFB91C1C);
-            criticalSurface = const Color(0xFFFEE2E2);
-            caution = const Color(0xFFBE185D);
-            cautionSurface = const Color(0xFFFCE7F3);
-            clear = const Color(0xFF0F766E);
-            clearSurface = const Color(0xFFCCFBF1);
+            criticalSurface = const Color(0xFFFEF2F2);
+            caution = const Color(0xFF9D174D);
+            cautionSurface = const Color(0xFFFDF2F8);
+            clear = const Color(0xFF047857);
+            clearSurface = const Color(0xFFECFDF5);
             pediatric = const Color(0xFFC2410C);
-            pediatricSurface = const Color(0xFFFFEDD5);
+            pediatricSurface = const Color(0xFFFFF7ED);
           }
         }
         break;
@@ -448,12 +456,14 @@ class AppTheme {
 
     final scheme = baseScheme.copyWith(
       primary: palette.accent,
-      onPrimary: isDark ? const Color(0xFF001414) : const Color(0xFFFFFFFF),
+      onPrimary: palette.onSemantic(palette.accent),
+      tertiary: palette.caution,
+      onTertiary: palette.onSemantic(palette.caution),
       surface: palette.surface,
       onSurface: palette.onSurface,
       onSurfaceVariant: palette.mutedText,
       error: palette.critical,
-      onError: isDark ? const Color(0xFF1F0000) : const Color(0xFFFFFFFF),
+      onError: palette.onSemantic(palette.critical),
       outline: palette.border,
       outlineVariant: palette.border,
     );
@@ -477,7 +487,8 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: palette.cardSurface,
-        elevation: 0,
+        elevation: isDark || highContrast ? 0 : 1,
+        shadowColor: const Color(0x140F172A),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: cardBorderColor, width: palette.borderWidth),
@@ -487,6 +498,12 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: palette.surface,
         indicatorColor: palette.accent.withValues(alpha: highContrast ? 0.28 : 0.20),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? palette.accent : palette.mutedText,
+          );
+        }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
@@ -495,6 +512,22 @@ class AppTheme {
             color: selected ? palette.accent : palette.mutedText,
           );
         }),
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: palette.surface,
+        indicatorColor: palette.accent.withValues(alpha: highContrast ? 0.28 : 0.20),
+        selectedIconTheme: IconThemeData(color: palette.accent),
+        unselectedIconTheme: IconThemeData(color: palette.mutedText),
+        selectedLabelTextStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: palette.accent,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          color: palette.mutedText,
+        ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: palette.surface,

@@ -139,9 +139,13 @@ class AspectsMapWidget extends StatelessWidget {
                   key: const Key('aspects_map_clear_button'),
                   onPressed: onClearAll,
                   style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(48, 44),
+                    tapTargetSize: MaterialTapTargetSize.padded,
                     foregroundColor: scoreColor,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
                   ),
                   child: const Text(
                     'Reset (10)',
@@ -237,14 +241,16 @@ class _AspectsSliceCard extends StatelessWidget {
     final rightViewerSide = isLeftHemisphere ? activeHemi : inactiveHemi;
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: palette.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: palette.isHighContrast ? palette.strongBorder : palette.border,
-          width: palette.borderWidth,
-        ),
+        border: palette.isHighContrast
+            ? Border.all(
+                color: palette.strongBorder,
+                width: palette.borderWidth,
+              )
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,7 +281,7 @@ class _AspectsSliceCard extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: palette.mutedText,
-                        fontSize: 10.5,
+                        fontSize: 11,
                       ),
                     ),
                   ],
@@ -297,7 +303,7 @@ class _AspectsSliceCard extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: palette.cardSurface,
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: palette.isHighContrast
                     ? palette.strongBorder
@@ -310,7 +316,7 @@ class _AspectsSliceCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
-                    flex: isLeftHemisphere ? 2 : 5,
+                    flex: isLeftHemisphere ? 2 : 6,
                     child: leftViewerSide,
                   ),
                   Padding(
@@ -321,7 +327,7 @@ class _AspectsSliceCard extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    flex: isLeftHemisphere ? 5 : 2,
+                    flex: isLeftHemisphere ? 6 : 2,
                     child: rightViewerSide,
                   ),
                 ],
@@ -345,9 +351,9 @@ class _AspectsSliceCard extends StatelessWidget {
         isLeftHemisphere ? 'R\nIntact' : 'L\nIntact',
         textAlign: TextAlign.center,
         style: TextStyle(
-          fontSize: 10.5,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: palette.mutedText.withValues(alpha: 0.7),
+          color: palette.mutedText.withValues(alpha: 0.75),
         ),
       ),
     );
@@ -382,7 +388,7 @@ class _AspectsSliceCard extends StatelessWidget {
     }
 
     // Ganglionic level:
-    // Medial column (next to falx): C, IC, L + I (Insula)
+    // Medial column (next to falx): C, IC, L, I (full-width >=44pt touch targets)
     // Lateral cortical rim: M1 (anterior), M2 (middle/insular), M3 (posterior)
     // Mirror medial vs lateral based on hemisphere!
     final deepCol = Expanded(
@@ -395,27 +401,19 @@ class _AspectsSliceCard extends StatelessWidget {
             selected: selectedRegions.contains('C'),
             onTap: () => onToggleRegion('C'),
           ),
-          const SizedBox(height: 5),
-          Row(
-            children: [
-              Expanded(
-                child: _RegionButton(
-                  code: 'IC',
-                  selected: selectedRegions.contains('IC'),
-                  onTap: () => onToggleRegion('IC'),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _RegionButton(
-                  code: 'L',
-                  selected: selectedRegions.contains('L'),
-                  onTap: () => onToggleRegion('L'),
-                ),
-              ),
-            ],
+          const SizedBox(height: 6),
+          _RegionButton(
+            code: 'IC',
+            selected: selectedRegions.contains('IC'),
+            onTap: () => onToggleRegion('IC'),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
+          _RegionButton(
+            code: 'L',
+            selected: selectedRegions.contains('L'),
+            onTap: () => onToggleRegion('L'),
+          ),
+          const SizedBox(height: 6),
           _RegionButton(
             code: 'I',
             selected: selectedRegions.contains('I'),
@@ -435,13 +433,13 @@ class _AspectsSliceCard extends StatelessWidget {
             selected: selectedRegions.contains('M1'),
             onTap: () => onToggleRegion('M1'),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           _RegionButton(
             code: 'M2',
             selected: selectedRegions.contains('M2'),
             onTap: () => onToggleRegion('M2'),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           _RegionButton(
             code: 'M3',
             selected: selectedRegions.contains('M3'),
@@ -490,8 +488,8 @@ class _RegionButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
-            constraints: const BoxConstraints(minHeight: 34),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? palette.criticalSurface : palette.surface,

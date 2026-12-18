@@ -80,6 +80,8 @@ class CtaVesselCatalog {
     'L_M2',
     'R_M3',
     'L_M3',
+    'R_ACA',
+    'L_ACA',
     'BASILAR',
     'R_VERT',
     'L_VERT',
@@ -101,6 +103,8 @@ class CtaVesselCatalog {
   static const Set<String> distalMevoKeys = {
     'R_M3',
     'L_M3',
+    'R_ACA',
+    'L_ACA',
     'R_P1',
     'L_P1',
     'R_P2',
@@ -120,6 +124,8 @@ class CtaVesselCatalog {
         'L_M2' => 'L M2',
         'R_M3' => 'R M3',
         'L_M3' => 'L M3',
+        'R_ACA' => 'R ACA',
+        'L_ACA' => 'L ACA',
         'BASILAR' => 'Basilar',
         'R_VERT' => 'R Vert',
         'L_VERT' => 'L Vert',
@@ -141,18 +147,22 @@ class CtaVesselCatalog {
     return result;
   }
 
-  static bool isEvtTargetKey(String key, {bool m2IsDominant = true}) {
+  /// Returns true when [key] is an established EVT target vessel.
+  /// M2 requires explicit `m2IsDominant == true` (never silently defaults to true).
+  static bool isEvtTargetKey(String key, {bool? m2IsDominant}) {
     if (anteriorLvoKeys.contains(key)) return true;
     if (key == basilarKey) return true;
-    if (m2IsDominant && m2Keys.contains(key)) return true;
+    if (m2IsDominant == true && m2Keys.contains(key)) return true;
     return false;
   }
 
   /// Derives the backward-compatible primary [VesselOcclusionType] from a
-  /// multi-vessel [ctaOcclusions] set.
+  /// multi-vessel [occlusions] set. When only M2 is selected and [m2IsDominant]
+  /// is null (unconfirmed), returns [VesselOcclusionType.pending] rather than
+  /// assuming dominant proximal M2.
   static VesselOcclusionType primaryVesselType(
     Set<String> occlusions, {
-    bool m2IsDominant = true,
+    bool? m2IsDominant,
     VesselOcclusionType fallback = VesselOcclusionType.pending,
   }) {
     if (occlusions.isEmpty) return fallback;
@@ -163,9 +173,11 @@ class CtaVesselCatalog {
       return VesselOcclusionType.basilarPosterior;
     }
     if (occlusions.any(m2Keys.contains)) {
-      return m2IsDominant
-          ? VesselOcclusionType.dominantProxM2
-          : VesselOcclusionType.nondominantOrDistalMevo;
+      if (m2IsDominant == true) return VesselOcclusionType.dominantProxM2;
+      if (m2IsDominant == false) {
+        return VesselOcclusionType.nondominantOrDistalMevo;
+      }
+      return VesselOcclusionType.pending;
     }
     return VesselOcclusionType.nondominantOrDistalMevo;
   }
@@ -256,7 +268,7 @@ class CaseDecisionState {
     this.advancedImaging = AdvancedImagingResult.notDone,
     this.vesselOcclusion = VesselOcclusionType.pending,
     this.ctaOcclusions = const {},
-    this.m2IsDominant = true,
+    bool? m2IsDominant,
     this.aspectsBand = AspectsBand.unknown,
     this.hasAspectsLoss = false,
     this.aspectsSide = 'left',
@@ -279,7 +291,7 @@ class CaseDecisionState {
     this.atheroOver50Percent,
     this.lkn24To72Hours,
     this.cyp2c19LofCarrier,
-  });
+  }) : m2Dominance = m2IsDominant;
 
   final bool glucoseChecked;
   final bool hypoglycemiaMimicExcluded;
@@ -305,9 +317,16 @@ class CaseDecisionState {
   /// Empty set preserves 100% backward compatibility with [vesselOcclusion].
   final Set<String> ctaOcclusions;
 
-  /// When `R_M2` or `L_M2` is selected in [ctaOcclusions], marks whether the
-  /// occluded proximal M2 is dominant (≥50% MCA territory; COR 2a) vs nondominant (COR 3).
-  final bool m2IsDominant;
+  /// Explicit tri-state M2 dominance selection when `R_M2` or `L_M2` is chosen:
+  /// `true` = Dominant proximal M2 (≥50% MCA territory; COR 2a),
+  /// `false` = Nondominant/codominant M2 (COR 3: No Benefit A),
+  /// `null` = Unconfirmed (requires explicit clinician confirmation; never
+  /// silently assumed dominant).
+  final bool? m2Dominance;
+
+  /// Backward-compatible non-nullable accessor (safe neutral `false` when
+  /// [m2Dominance] is unset).
+  bool get m2IsDominant => m2Dominance == true;
 
   final AspectsBand aspectsBand;
 
@@ -361,23 +380,107 @@ class CaseDecisionState {
   /// null = not tested, false = non-carrier, true = LoF allele carrier.
   final bool? cyp2c19LofCarrier;
 
+  /// Tier 3 absolute exclusions automatically derived from numeric lab inputs.
+  Set<String> get autoWiredAbsoluteContraindications => {
+        if (labInr != null && labInr! > 1.7) 'lab_inr_gt_1_7',
+        if (labAptt != null && labAptt! > 40.0) 'lab_aptt_gt_40s',
+      };
+
+  /// Tier 2 relative exclusions automatically derived from anticoagulation gate.
+  Set<String> get autoWiredRelativeContraindications => {
+        if (onAnticoagulant == true &&
+            anticoagAgent == 'doac' &&
+            anticoagLastDose == 'lt_48h')
+          'doac_exposure_lt48h',
+      };
+
+  bool get hasAutoWiredAbsoluteContraindication =>
+      autoWiredAbsoluteContraindications.isNotEmpty;
+
+  /// Human-readable reasons why auto-wired lab overrides still block IVT.
+  List<String> get autoWiredExclusionBlockReasons => [
+        if (labInr != null && labInr! > 1.7)
+          'INR ${labInr!.toStringAsFixed(1)} (> 1.7) entered in Anticoagulation Gate',
+        if (labAptt != null && labAptt! > 40.0)
+          'aPTT ${labAptt!.toStringAsFixed(1)} s (> 40 s) entered in Anticoagulation Gate',
+      ];
+
   /// Effective Tier 3 absolute exclusions merging manually toggled items with
   /// auto-wired numeric lab thresholds (INR > 1.7, aPTT > 40 s).
   Set<String> get effectiveAbsoluteContraindications => {
         ...hitAbsoluteContraindications,
-        if (labInr != null && labInr! > 1.7) 'lab_inr_gt_1_7',
-        if (labAptt != null && labAptt! > 40.0) 'lab_aptt_gt_40s',
+        ...autoWiredAbsoluteContraindications,
       };
 
   /// Effective Tier 2 relative exclusions merging manually toggled items with
   /// auto-wired DOAC < 48 h exposure.
   Set<String> get effectiveRelativeContraindications => {
         ...hitRelativeContraindications,
-        if (onAnticoagulant == true &&
-            anticoagAgent == 'doac' &&
-            anticoagLastDose == 'lt_48h')
-          'doac_exposure_lt48h',
+        ...autoWiredRelativeContraindications,
       };
+
+  /// Toggles an absolute exclusion [id], reconciling auto-wired `labInr` /
+  /// `labAptt` fields when the clinician deselects those chips so chips are
+  /// never trapped in an un-toggleable state.
+  CaseDecisionState toggleAbsoluteContraindication(String id) {
+    final isCurrentlyActive = effectiveAbsoluteContraindications.contains(id);
+    final nextHits = Set<String>.from(hitAbsoluteContraindications);
+    if (isCurrentlyActive) {
+      nextHits.remove(id);
+      return copyWith(
+        hitAbsoluteContraindications: nextHits,
+        clearLabInr: id == 'lab_inr_gt_1_7' && labInr != null && labInr! > 1.7,
+        clearLabAptt:
+            id == 'lab_aptt_gt_40s' && labAptt != null && labAptt! > 40.0,
+      );
+    }
+    nextHits.add(id);
+    return copyWith(
+      hitAbsoluteContraindications: nextHits,
+      contraindicationsCleared: false,
+    );
+  }
+
+  /// Toggles a relative exclusion [id], reconciling auto-wired DOAC < 48 h
+  /// timing when deselected so the chip can be turned off cleanly.
+  CaseDecisionState toggleRelativeContraindication(String id) {
+    final isCurrentlyActive = effectiveRelativeContraindications.contains(id);
+    final nextHits = Set<String>.from(hitRelativeContraindications);
+    if (isCurrentlyActive) {
+      nextHits.remove(id);
+      final clearDoacAutoWire = id == 'doac_exposure_lt48h' &&
+          autoWiredRelativeContraindications.contains('doac_exposure_lt48h');
+      return copyWith(
+        hitRelativeContraindications: nextHits,
+        anticoagLastDose: clearDoacAutoWire ? 'unknown' : null,
+      );
+    }
+    nextHits.add(id);
+    return copyWith(hitRelativeContraindications: nextHits);
+  }
+
+  /// Reconciles clearing the exclusion screen for IVT with any auto-wired
+  /// elevated `labInr` (> 1.7) or `labAptt` (> 40 s).
+  ///
+  /// When [clearAutoWiredLabs] is `false` (default — clinically safest so an
+  /// elevated lab value is never silently erased), `contraindicationsCleared`
+  /// stays `false` if an auto-wired lab override is still present, avoiding a
+  /// contradictory cleared + short-circuited state. Pass `clearAutoWiredLabs: true`
+  /// only after explicit user confirmation to clear those lab values as well.
+  CaseDecisionState clearExclusionsForIvt({bool clearAutoWiredLabs = false}) {
+    if (hasAutoWiredAbsoluteContraindication && !clearAutoWiredLabs) {
+      return copyWith(
+        hitAbsoluteContraindications: const {},
+        contraindicationsCleared: false,
+      );
+    }
+    return copyWith(
+      hitAbsoluteContraindications: const {},
+      clearLabInr: clearAutoWiredLabs && labInr != null && labInr! > 1.7,
+      clearLabAptt: clearAutoWiredLabs && labAptt != null && labAptt! > 40.0,
+      contraindicationsCleared: true,
+    );
+  }
 
   /// Effective ASPECTS band auto-derived from numeric [aspectsScore] whenever
   /// ASPECTS loss is flagged or score < 10; preserves legacy [aspectsBand] otherwise.
@@ -388,11 +491,41 @@ class CaseDecisionState {
     return aspectsBand;
   }
 
+  /// True ONLY for anterior circulation LVO (ICA / M1) — required by
+  /// 2026 AHA/ASA Figure 3 Pediatric EVT (`LVO* = Anterior circulation LVO`).
+  bool get hasAnteriorLvoOcclusion {
+    if (ctaOcclusions.isNotEmpty) {
+      return ctaOcclusions.any(CtaVesselCatalog.anteriorLvoKeys.contains);
+    }
+    return vesselOcclusion == VesselOcclusionType.anteriorLvo;
+  }
+
+  /// True for anterior circulation LVO or dominant proximal M2 (ICA / M1 / M2)
+  /// — required by 2026 AHA/ASA Sec 4.6.3 Rec 3 (TRACE-III 4.5–24h IVT without EVT).
+  /// Explicitly excludes Basilar / posterior circulation occlusions.
+  bool get hasAnteriorLvoOrM2Occlusion {
+    if (ctaOcclusions.isNotEmpty) {
+      return ctaOcclusions.any(CtaVesselCatalog.anteriorLvoKeys.contains) ||
+          (m2Dominance == true &&
+              ctaOcclusions.any(CtaVesselCatalog.m2Keys.contains));
+    }
+    return vesselOcclusion == VesselOcclusionType.anteriorLvo ||
+        vesselOcclusion == VesselOcclusionType.dominantProxM2;
+  }
+
+  /// True if Basilar artery occlusion is selected (multi-vessel or legacy single-select).
+  bool get hasBasilarOcclusion {
+    if (ctaOcclusions.isNotEmpty) {
+      return ctaOcclusions.contains(CtaVesselCatalog.basilarKey);
+    }
+    return vesselOcclusion == VesselOcclusionType.basilarPosterior;
+  }
+
   /// True if any selected occlusion (multi-vessel or legacy single-select) is an EVT target.
   bool get hasAnyEvtTargetOcclusion {
     if (ctaOcclusions.isNotEmpty) {
       return ctaOcclusions.any(
-        (k) => CtaVesselCatalog.isEvtTargetKey(k, m2IsDominant: m2IsDominant),
+        (k) => CtaVesselCatalog.isEvtTargetKey(k, m2IsDominant: m2Dominance),
       );
     }
     return vesselOcclusion.isEvtTargetVessel;
@@ -417,6 +550,7 @@ class CaseDecisionState {
     VesselOcclusionType? vesselOcclusion,
     Set<String>? ctaOcclusions,
     bool? m2IsDominant,
+    bool clearM2Dominance = false,
     AspectsBand? aspectsBand,
     bool? hasAspectsLoss,
     String? aspectsSide,
@@ -472,7 +606,7 @@ class CaseDecisionState {
       advancedImaging: advancedImaging ?? this.advancedImaging,
       vesselOcclusion: vesselOcclusion ?? this.vesselOcclusion,
       ctaOcclusions: ctaOcclusions ?? this.ctaOcclusions,
-      m2IsDominant: m2IsDominant ?? this.m2IsDominant,
+      m2IsDominant: clearM2Dominance ? null : (m2IsDominant ?? m2Dominance),
       aspectsBand: aspectsBand ?? this.aspectsBand,
       hasAspectsLoss: hasAspectsLoss ?? this.hasAspectsLoss,
       aspectsSide: aspectsSide ?? this.aspectsSide,
@@ -532,7 +666,7 @@ class CaseDecisionState {
         'advancedImaging': advancedImaging.name,
         'vesselOcclusion': vesselOcclusion.name,
         'ctaOcclusions': ctaOcclusions.toList(),
-        'm2IsDominant': m2IsDominant,
+        'm2IsDominant': m2Dominance,
         'aspectsBand': aspectsBand.name,
         'hasAspectsLoss': hasAspectsLoss,
         'aspectsSide': aspectsSide,
@@ -599,7 +733,7 @@ class CaseDecisionState {
       vesselOcclusion:
           VesselOcclusionType.fromStorage(json['vesselOcclusion'] as String?),
       ctaOcclusions: occlusions,
-      m2IsDominant: json['m2IsDominant'] as bool? ?? true,
+      m2IsDominant: json['m2IsDominant'] as bool?,
       aspectsBand: AspectsBand.fromStorage(json['aspectsBand'] as String?),
       hasAspectsLoss: json['hasAspectsLoss'] as bool? ?? false,
       aspectsSide: (json['aspectsSide'] as String?) == 'right' ? 'right' : 'left',

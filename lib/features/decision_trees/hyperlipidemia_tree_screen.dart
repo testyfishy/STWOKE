@@ -15,19 +15,39 @@ enum _LipidScenario {
   final String label;
 }
 
-/// Clinically verified Hyperlipidemia & Dyslipidemia Decision Tree integrating
+/// ACC/AHA & AHA/ASA Hyperlipidemia & Dyslipidemia Decision Tree integrating
 /// the 2026 ACC/AHA/Multisociety Dyslipidemia Guideline alongside 2021 AHA/ASA
 /// Secondary Prevention (§4.3.1–4.3.2, §5.1.1–§5.1.3), 2022 ICH (§9.1.4), and
 /// 2024 Primary Prevention (§4.7).
-class HyperlipidemiaTreeScreen extends StatefulWidget {
+class HyperlipidemiaTreeScreen extends StatelessWidget {
   const HyperlipidemiaTreeScreen({super.key});
 
   @override
-  State<HyperlipidemiaTreeScreen> createState() =>
-      _HyperlipidemiaTreeScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Hyperlipidemia Decision Tree',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: const SafeArea(
+        child: HyperlipidemiaTreeBody(),
+      ),
+    );
+  }
 }
 
-class _HyperlipidemiaTreeScreenState extends State<HyperlipidemiaTreeScreen> {
+/// Embeddable body for the Hyperlipidemia & Dyslipidemia Decision Tree (used by
+/// [HyperlipidemiaTreeScreen] and Dual-Screen Master–Detail layouts).
+class HyperlipidemiaTreeBody extends StatefulWidget {
+  const HyperlipidemiaTreeBody({super.key});
+
+  @override
+  State<HyperlipidemiaTreeBody> createState() => _HyperlipidemiaTreeBodyState();
+}
+
+class _HyperlipidemiaTreeBodyState extends State<HyperlipidemiaTreeBody> {
   _LipidScenario _selected = _LipidScenario.all;
 
   bool _show(_LipidScenario s) =>
@@ -36,52 +56,43 @@ class _HyperlipidemiaTreeScreenState extends State<HyperlipidemiaTreeScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = ClinicalPalette.of(context);
-    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Hyperlipidemia Decision Tree',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              key: const Key('lipid_tree_list'),
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          key: const Key('lipid_tree_list'),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 36),
+          children: [
+            TreeRootBanner(
+              icon: Icons.science_outlined,
+              title: 'Hyperlipidemia & Dyslipidemia Therapy',
+              subtitle:
+                  '2026 ACC/AHA Dyslipidemia targets: LDL-C <55 mg/dL '
+                  '(Very High-Risk ASCVD) vs <70 mg/dL (non–very high risk), '
+                  'flexible non-statin escalation (ezetimibe, PCSK9 mAb, '
+                  'bempedoic acid, inclisiran), universal Lp(a), High TG, '
+                  'Post-ICH nuance, and Primary Prevention.',
+              accentColor: palette.pediatric,
+              surfaceColor: palette.pediatricSurface,
+            ),
+            const SizedBox(height: 10),
+            const DecisionCorLegendBar(),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
               children: [
-                TreeRootBanner(
-                  icon: Icons.science_outlined,
-                  title: 'Hyperlipidemia & Dyslipidemia Therapy',
-                  subtitle:
-                      '2026 ACC/AHA Dyslipidemia targets: LDL-C <55 mg/dL '
-                      '(Very High-Risk ASCVD) vs <70 mg/dL (non–very high risk), '
-                      'flexible non-statin escalation (ezetimibe, PCSK9 mAb, '
-                      'bempedoic acid, inclisiran), universal Lp(a), High TG, '
-                      'Post-ICH nuance, and Primary Prevention.',
-                  accentColor: palette.pediatric,
-                  surfaceColor: palette.pediatricSurface,
-                ),
-                const SizedBox(height: 10),
-                const DecisionCorLegendBar(),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final scenario in _LipidScenario.values)
-                      ChoiceChip(
-                        key: Key('lipid_filter_${scenario.name}'),
-                        label: Text(scenario.label),
-                        selected: _selected == scenario,
-                        onSelected: (_) => setState(() => _selected = scenario),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
+                for (final scenario in _LipidScenario.values)
+                  FlowsheetFilterChip(
+                    key: Key('lipid_filter_${scenario.name}'),
+                    label: scenario.label,
+                    selected: _selected == scenario,
+                    onSelected: (_) => setState(() => _selected = scenario),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
 
                 // =============================================================
                 // BRANCH 1: POST-AIS / TIA LDL-C PATHWAY (2026 DYSLIPIDEMIA + 2021 SECPREV)
@@ -183,16 +194,17 @@ class _HyperlipidemiaTreeScreenState extends State<HyperlipidemiaTreeScreen> {
                       const SizedBox(height: 8),
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor2a,
-                        loe: 'B-R',
+                        loe: 'C-LD',
                         sectionTag: '2026 ACC/AHA Dyslipidemia',
                         targetHighlight:
                             'Inclisiran (PCSK9 siRNA, Twice-Yearly SC) — COR 2a Alternative',
                         headline: 'Twice-Yearly siRNA Option for Persistent LDL-C Gap',
                         summary:
-                            'Practical COR 2a alternative (~50% LDL-C reduction) for '
-                            'patients not at goal on maximally tolerated statin ± '
-                            'ezetimibe or with PCSK9 mAb intolerance/access barriers '
-                            '(note ongoing dedicated cardiovascular outcomes trials).',
+                            'Practical COR 2a alternative (~50% LDL-C reduction in '
+                            'ORION-9/10/11) for patients not at goal on maximally '
+                            'tolerated statin ± ezetimibe or with PCSK9 mAb '
+                            'intolerance/access barriers (dedicated CV outcomes '
+                            'trials ORION-4 / VICTORION-2P ongoing).',
                       ),
                       TreeBranchConnector(
                         label: 'Follow-Up Lipid & Safety Monitoring',
@@ -235,7 +247,7 @@ class _HyperlipidemiaTreeScreenState extends State<HyperlipidemiaTreeScreen> {
                     children: [
                       const RecommendationNodeCard(
                         cor: GuidelineCor.cor1,
-                        loe: 'B',
+                        loe: 'B-NR',
                         sectionTag: '2026 ACC/AHA Dyslipidemia',
                         targetHighlight:
                             'Universal Once-in-Lifetime Adult Lp(a) Screening (Elevated ≥50 mg/dL or ≥125 nmol/L)',
@@ -430,18 +442,12 @@ class _HyperlipidemiaTreeScreenState extends State<HyperlipidemiaTreeScreen> {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  'Offline & Zero-PHI · AHA/ASA & ACC/AHA Verified Reference',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: palette.mutedText,
-                  ),
+                const FlowsheetIndependentFooterNote(
+                  referenceLabel: 'AHA/ASA & ACC/AHA Guideline Reference',
                 ),
               ],
             ),
           ),
-        ),
-      ),
-    );
+        );
   }
 }

@@ -1,10 +1,16 @@
+/// Explicit non-affiliation and non-endorsement disclaimer required for
+/// independent medical reference software (Apple 1.4.1 / 5.2.1 compliance).
+const String kGuidelineNonAffiliationDisclaimer =
+    'Independent clinical guideline reference — not affiliated with, sponsored by, '
+    'verified by, or endorsed by the AHA, ASA, ACC, NIH/NINDS, U.S. FDA, or Genentech, Inc.';
+
 enum AuditStatus {
   draftPendingFullTextAudit,
   clinicallyVerified;
 
   String get badgeLabel => switch (this) {
-        AuditStatus.draftPendingFullTextAudit => 'DRAFT · Pending 2026 PDF Audit',
-        AuditStatus.clinicallyVerified => '2026 AHA/ASA Verified',
+        AuditStatus.draftPendingFullTextAudit => 'DRAFT · Pending 2026 PDF Review',
+        AuditStatus.clinicallyVerified => '2026 AHA/ASA Guideline Reference',
       };
 }
 
@@ -17,6 +23,7 @@ class GuidelineMetadata {
     required this.doi,
     required this.ruleSetVersion,
     required this.auditStatus,
+    this.nonAffiliationDisclaimer = kGuidelineNonAffiliationDisclaimer,
   });
 
   final String title;
@@ -26,6 +33,7 @@ class GuidelineMetadata {
   final String doi;
   final String ruleSetVersion;
   final AuditStatus auditStatus;
+  final String nonAffiliationDisclaimer;
 }
 
 class EvidenceTag {
@@ -62,7 +70,7 @@ const kAha2026Metadata = GuidelineMetadata(
   journal: 'Stroke (AHA/ASA)',
   publishedDate: 'August 2026',
   doi: '10.1161/STR.0000000000000513',
-  ruleSetVersion: '2026.1-verified',
+  ruleSetVersion: '2026.1-reference',
   auditStatus: AuditStatus.clinicallyVerified,
 );
 
@@ -72,7 +80,17 @@ const kIch2022Metadata = GuidelineMetadata(
   journal: 'Stroke (AHA/ASA)',
   publishedDate: 'July 2022',
   doi: '10.1161/STR.0000000000000407',
-  ruleSetVersion: '2022.1-verified',
+  ruleSetVersion: '2022.1-reference',
+  auditStatus: AuditStatus.clinicallyVerified,
+);
+
+const kPediatricIchMetadata = GuidelineMetadata(
+  title: 'Pediatric Hemorrhagic Stroke Transition · Specialist PICU / Neurosurgery Pathway',
+  citation: 'Ferriero et al., Stroke 2019;50:e51-e96 (AHA Pediatric Stroke Statement)',
+  journal: 'Stroke (AHA/ASA)',
+  publishedDate: 'March 2019',
+  doi: '10.1161/STR.0000000000000183',
+  ruleSetVersion: '2019.1-reference',
   auditStatus: AuditStatus.clinicallyVerified,
 );
 
@@ -82,7 +100,7 @@ const kSecPrev2021Metadata = GuidelineMetadata(
   journal: 'Stroke (AHA/ASA)',
   publishedDate: 'July 2021',
   doi: '10.1161/STR.0000000000000375',
-  ruleSetVersion: '2021.2-verified',
+  ruleSetVersion: '2021.2-reference',
   auditStatus: AuditStatus.clinicallyVerified,
 );
 
@@ -92,7 +110,7 @@ const kPriPrev2024Metadata = GuidelineMetadata(
   journal: 'Stroke (AHA/ASA)',
   publishedDate: 'December 2024',
   doi: '10.1161/STR.0000000000000475',
-  ruleSetVersion: '2024.2-verified',
+  ruleSetVersion: '2024.2-reference',
   auditStatus: AuditStatus.clinicallyVerified,
 );
 
@@ -102,7 +120,7 @@ const kHtn2025Metadata = GuidelineMetadata(
   journal: 'Circulation (AHA/ACC)',
   publishedDate: 'Late 2025',
   doi: '10.1161/CIR.0000000000001356',
-  ruleSetVersion: '2025.1-verified',
+  ruleSetVersion: '2025.1-reference',
   auditStatus: AuditStatus.clinicallyVerified,
 );
 
@@ -112,6 +130,6 @@ const kDyslipidemia2026Metadata = GuidelineMetadata(
   journal: 'Circulation / JACC (ACC/AHA)',
   publishedDate: 'March 2026',
   doi: '10.1161/CIR.0000000000001423 / 10.1016/j.jacc.2025.11.016',
-  ruleSetVersion: '2026.1-verified',
+  ruleSetVersion: '2026.1-reference',
   auditStatus: AuditStatus.clinicallyVerified,
 );

@@ -1,7 +1,10 @@
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../utils/calendar_date_utils.dart';
 
 enum _DayChoice { today, yesterday, custom }
 
@@ -14,6 +17,7 @@ class RapidTimePickerSheet extends StatefulWidget {
     this.initialDateTime,
     required this.use24HourClock,
     this.nowProvider,
+    this.isDialog = false,
   });
 
   final String title;
@@ -23,6 +27,28 @@ class RapidTimePickerSheet extends StatefulWidget {
   /// Optional clock source for deterministic testing of future-time blocking.
   final DateTime Function()? nowProvider;
 
+  /// True when presented in a centered/hinge-docked dialog on wide displays.
+  final bool isDialog;
+
+  static Rect? _findVerticalHinge(BuildContext context, Size size) {
+    final features = MediaQuery.displayFeaturesOf(context);
+    for (final DisplayFeature f in features) {
+      final isFoldOrHinge =
+          f.type == DisplayFeatureType.hinge || f.type == DisplayFeatureType.fold;
+      if (!isFoldOrHinge) continue;
+      final b = f.bounds;
+      final spansVertically =
+          b.height >= size.height * 0.80 && b.left > 0 && b.right < size.width;
+      if (spansVertically &&
+          (f.type == DisplayFeatureType.hinge ||
+              f.state == DisplayFeatureState.postureHalfOpened ||
+              f.state == DisplayFeatureState.postureFlat)) {
+        return b;
+      }
+    }
+    return null;
+  }
+
   static Future<DateTime?> show(
     BuildContext context, {
     required String title,
@@ -31,6 +57,55 @@ class RapidTimePickerSheet extends StatefulWidget {
     DateTime Function()? nowProvider,
   }) {
     final palette = ClinicalPalette.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final verticalHinge = _findVerticalHinge(context, size);
+
+    if (size.width >= 640 || verticalHinge != null) {
+      return showDialog<DateTime>(
+        context: context,
+        builder: (dialogCtx) {
+          final sheet = RapidTimePickerSheet(
+            title: title,
+            initialDateTime: initialDateTime,
+            use24HourClock: use24HourClock,
+            nowProvider: nowProvider,
+            isDialog: true,
+          );
+          final card = Material(
+            color: palette.surface,
+            elevation: palette.isHighContrast ? 0 : 8,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(
+                color: palette.isHighContrast
+                    ? palette.strongBorder
+                    : palette.border,
+                width: palette.isHighContrast ? 1.5 : 1.0,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: sheet,
+          );
+
+          // Flutter's `showDialog` automatically wraps routes in
+          // `DisplayFeatureSubScreen`, confining the dialog to a single screen
+          // half whenever a vertical hinge/fold is present (never straddling
+          // the physical crease) while centering cleanly at maxWidth: 520 on
+          // standard wide displays.
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: card,
+            ),
+          );
+        },
+      );
+    }
+
     return showModalBottomSheet<DateTime>(
       context: context,
       isScrollControlled: true,
@@ -67,7 +142,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
 
   DateTime _now() => (widget.nowProvider ?? DateTime.now)();
 
-  DateTime _dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
+  DateTime _dateOnly(DateTime dt) => CalendarDateUtils.dateOnly(dt);
 
   DateTime _minuteFloor(DateTime dt) =>
       DateTime(dt.year, dt.month, dt.day, dt.hour, dt.minute);
@@ -77,7 +152,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
     super.initState();
     final now = _now();
     final today = _dateOnly(now);
-    final earliest = today.subtract(const Duration(days: 30));
+    final earliest = CalendarDateUtils.subtractCalendarDays(today, 30);
     final initial = widget.initialDateTime ?? now;
 
     var initDate = _dateOnly(initial);
@@ -111,13 +186,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
   }
 
   DateTime _buildSelectedDateTime() {
-    return DateTime(
-      _selectedDate.year,
-      _selectedDate.month,
-      _selectedDate.day,
-      _hour24,
-      _minute,
-    );
+    return CalendarDateUtils.combineDateAndTime(_selectedDate, _hour24, _minute);
   }
 
   bool _isInFuture(DateTime candidate, DateTime now) {
@@ -125,8 +194,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
   }
 
   _DayChoice _currentDayChoice(DateTime now) {
-    final today = _dateOnly(now);
-    final diffDays = today.difference(_selectedDate).inDays;
+    final diffDays = CalendarDateUtils.calendarDayDifference(now, _selectedDate);
     if (diffDays == 0) return _DayChoice.today;
     if (diffDays == 1) return _DayChoice.yesterday;
     return _DayChoice.custom;
@@ -138,14 +206,14 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
   }
 
   void _selectYesterday() {
-    final yesterday = _dateOnly(_now()).subtract(const Duration(days: 1));
+    final yesterday = CalendarDateUtils.yesterdayOf(_now());
     setState(() => _selectedDate = yesterday);
   }
 
   Future<void> _pickCustomDate() async {
     final now = _now();
     final today = _dateOnly(now);
-    final firstDate = today.subtract(const Duration(days: 30));
+    final firstDate = CalendarDateUtils.subtractCalendarDays(today, 30);
     final initialDate = _selectedDate.isBefore(firstDate)
         ? firstDate
         : (_selectedDate.isAfter(today) ? today : _selectedDate);
@@ -230,17 +298,19 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: palette.mutedText.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(4),
+            if (!widget.isDialog) ...[
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: palette.mutedText.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
+              const SizedBox(height: 14),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -280,7 +350,12 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                   onPressed: _jumpToNow,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: palette.accent,
-                    visualDensity: VisualDensity.compact,
+                    minimumSize: const Size(48, 44),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                   ),
                   icon: const Icon(Icons.my_location, size: 16),
                   label: const Text('Now'),
@@ -372,8 +447,12 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                       onPressed: _jumpToNow,
                       style: TextButton.styleFrom(
                         foregroundColor: palette.critical,
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(48, 44),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 10,
+                        ),
                       ),
                       child: const Text(
                         'Set to Now',
@@ -570,6 +649,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(
                         vertical: 14,
                         horizontal: 8,
@@ -588,6 +668,7 @@ class _RapidTimePickerSheetState extends State<RapidTimePickerSheet> {
                     key: const Key('rapid_time_save_button'),
                     onPressed: isFuture ? null : _handleSave,
                     style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(
                         vertical: 14,
                         horizontal: 10,
@@ -637,7 +718,8 @@ class _DaySegmentButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(9),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(9),
             border: selected

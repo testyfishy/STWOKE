@@ -99,7 +99,7 @@ void main() {
       await tester.tap(find.byKey(const Key('ich_peak_sbp_range150To180')));
       await tester.pumpAndSettle();
       expect(find.textContaining('2025 HTN COR 2a · LOE A'), findsOneWidget);
-      expect(find.textContaining('Target SBP 130–140 mm Hg'), findsWidgets);
+      expect(find.textContaining('Target SBP 130 to <140 mm Hg'), findsWidgets);
       expect(find.textContaining('nicardipine or clevidipine'), findsWidgets);
       savedCases = await repo.loadAllCases();
       expect(

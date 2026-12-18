@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -15,6 +17,10 @@ import '../domain/models/nihss_models.dart';
 
 const _uuid = Uuid();
 
+/// Scrubbed sentinel timestamp (epoch midnight UTC) used to strip exact
+/// clinical encounter date/clock metadata from `CasePackage.createdAt`.
+final DateTime kScrubbedCreatedAtSentinel = DateTime.utc(1970, 1, 1);
+
 /// Must be overridden in ProviderScope at startup.
 final caseRepositoryProvider = Provider<CaseRepository>((ref) {
   throw UnimplementedError('caseRepositoryProvider must be overridden');
@@ -25,7 +31,7 @@ final privacySettingsStoreProvider = Provider<PrivacySettingsStore>((ref) {
   throw UnimplementedError('privacySettingsStoreProvider must be overridden');
 });
 
-/// Offline on-device TTS service for Spanish bedside NIHSS prompts.
+/// Offline on-device TTS service for multilingual bedside NIHSS prompts.
 /// Overridable with [NoopBedsideTtsService] in unit/widget tests.
 final bedsideTtsProvider = Provider<BedsideTtsService>((ref) {
   final service = FlutterBedsideTtsService();
@@ -75,11 +81,17 @@ class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
   Future<void> setAutoScrubHours(int hours) async {
     state = state.copyWith(autoScrubHours: hours);
     await ref.read(privacySettingsStoreProvider).save(state);
+    if (ref.read(casesProvider).hasValue) {
+      await ref.read(casesProvider.notifier).runPrivacySweep();
+    }
   }
 
   Future<void> setAutoPurgeDays(int days) async {
     state = state.copyWith(autoPurgeDays: days);
     await ref.read(privacySettingsStoreProvider).save(state);
+    if (ref.read(casesProvider).hasValue) {
+      await ref.read(casesProvider.notifier).runPrivacySweep();
+    }
   }
 
   Future<void> setUse24HourClock(bool use24h) async {
@@ -129,11 +141,13 @@ class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
       return;
     }
     final previous = state.customSceneImagePath;
+    final nextState = state.copyWith(customSceneImagePath: trimmed);
+    // Persist new path BEFORE deleting old plate so save failure never loses data.
+    await ref.read(privacySettingsStoreProvider).save(nextState);
+    state = nextState;
     if (previous != null && previous != trimmed) {
       await ref.read(localPlateServiceProvider).deleteLocalPlate(previous);
     }
-    state = state.copyWith(customSceneImagePath: trimmed);
-    await ref.read(privacySettingsStoreProvider).save(state);
   }
 
   Future<void> setCustomNamingImagePath(String? path) async {
@@ -143,17 +157,20 @@ class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
       return;
     }
     final previous = state.customNamingImagePath;
+    final nextState = state.copyWith(customNamingImagePath: trimmed);
+    // Persist new path BEFORE deleting old plate so save failure never loses data.
+    await ref.read(privacySettingsStoreProvider).save(nextState);
+    state = nextState;
     if (previous != null && previous != trimmed) {
       await ref.read(localPlateServiceProvider).deleteLocalPlate(previous);
     }
-    state = state.copyWith(customNamingImagePath: trimmed);
-    await ref.read(privacySettingsStoreProvider).save(state);
   }
 
   Future<void> clearCustomSceneImage() async {
     final previous = state.customSceneImagePath;
-    state = state.copyWith(clearCustomSceneImagePath: true);
-    await ref.read(privacySettingsStoreProvider).save(state);
+    final nextState = state.copyWith(clearCustomSceneImagePath: true);
+    await ref.read(privacySettingsStoreProvider).save(nextState);
+    state = nextState;
     if (previous != null) {
       await ref.read(localPlateServiceProvider).deleteLocalPlate(previous);
     }
@@ -161,8 +178,9 @@ class PrivacySettingsNotifier extends Notifier<PrivacySettings> {
 
   Future<void> clearCustomNamingImage() async {
     final previous = state.customNamingImagePath;
-    state = state.copyWith(clearCustomNamingImagePath: true);
-    await ref.read(privacySettingsStoreProvider).save(state);
+    final nextState = state.copyWith(clearCustomNamingImagePath: true);
+    await ref.read(privacySettingsStoreProvider).save(nextState);
+    state = nextState;
     if (previous != null) {
       await ref.read(localPlateServiceProvider).deleteLocalPlate(previous);
     }
@@ -174,6 +192,22 @@ final privacySettingsProvider = NotifierProvider<PrivacySettingsNotifier, Privac
 );
 
 class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
+  /// Lightweight FIFO mutation queue ensuring sequential repository writes and
+  /// eliminating lost-update races across rapid bedside edits.
+  Future<void> _mutationQueue = Future<void>.value();
+
+  Future<T> _serialize<T>(Future<T> Function() task) {
+    final completer = Completer<T>();
+    _mutationQueue = _mutationQueue.then((_) async {
+      try {
+        completer.complete(await task());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
+
   @override
   Future<List<CasePackage>> build() async {
     final repo = ref.watch(caseRepositoryProvider);
@@ -182,12 +216,33 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
     return _applyAutoPrivacySweep(loaded, settings, repo);
   }
 
+  /// Runs the auto-scrub / auto-purge privacy sweep against the currently
+  /// loaded cases. Safe to invoke on `AppLifecycleState.resumed` and whenever
+  /// `autoScrubHours` / `autoPurgeDays` settings change.
+  Future<void> runPrivacySweep({DateTime? now}) {
+    return _serialize(() async {
+      final current = state.value;
+      if (current == null) return;
+      final repo = ref.read(caseRepositoryProvider);
+      final settings = ref.read(privacySettingsProvider);
+      final swept = await _applyAutoPrivacySweep(
+        current,
+        settings,
+        repo,
+        nowOverride: now,
+      );
+      _sortCases(swept);
+      state = AsyncData(swept);
+    });
+  }
+
   Future<List<CasePackage>> _applyAutoPrivacySweep(
     List<CasePackage> cases,
     PrivacySettings settings,
-    CaseRepository repo,
-  ) async {
-    final now = DateTime.now();
+    CaseRepository repo, {
+    DateTime? nowOverride,
+  }) async {
+    final now = nowOverride ?? DateTime.now();
     final result = <CasePackage>[];
 
     for (final c in cases) {
@@ -217,6 +272,7 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
         .map((n) => n.copyWith(clearRecordedAt: true))
         .toList();
     return c.copyWith(
+      createdAt: kScrubbedCreatedAtSentinel,
       metrics: scrubbedMetrics,
       nihssHistory: scrubbedNihss,
     );
@@ -225,38 +281,40 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
   Future<CasePackage> createNewCase({
     PathwayMode pathwayMode = PathwayMode.adult,
     DateTime? pagedAt,
-  }) async {
-    final repo = ref.read(caseRepositoryProvider);
-    final stamp = pagedAt ?? DateTime.now();
-    final number = await repo.nextCaseNumber();
-    final caseId = _uuid.v4();
+  }) {
+    return _serialize(() async {
+      final repo = ref.read(caseRepositoryProvider);
+      final stamp = pagedAt ?? DateTime.now();
+      final number = await repo.nextCaseNumber();
+      final caseId = _uuid.v4();
 
-    final initialNihss = NihssAssessment(
-      id: _uuid.v4(),
-      caseId: caseId,
-      stageLabel: 'Baseline',
-      scores: const {},
-      recordedAt: stamp,
-      relativeMinutesFromStart: 0,
-      isPediatric: pathwayMode == PathwayMode.pediatric,
-    );
+      final initialNihss = NihssAssessment(
+        id: _uuid.v4(),
+        caseId: caseId,
+        stageLabel: 'Baseline',
+        scores: const {},
+        recordedAt: stamp,
+        relativeMinutesFromStart: 0,
+        isPediatric: pathwayMode == PathwayMode.pediatric,
+      );
 
-    final pkg = CasePackage(
-      id: caseId,
-      caseNumber: number,
-      pathwayMode: pathwayMode,
-      createdAt: stamp,
-      updatedAt: stamp,
-      metrics: CaseMetrics(pagedTime: stamp),
-      nihssHistory: [initialNihss],
-    );
+      final pkg = CasePackage(
+        id: caseId,
+        caseNumber: number,
+        pathwayMode: pathwayMode,
+        createdAt: stamp,
+        updatedAt: stamp,
+        metrics: CaseMetrics(pagedTime: stamp),
+        nihssHistory: [initialNihss],
+      );
 
-    await repo.saveCase(pkg);
-    final current = List<CasePackage>.from(state.value ?? const []);
-    current.add(pkg);
-    _sortCases(current);
-    state = AsyncData(current);
-    return pkg;
+      await repo.saveCase(pkg);
+      final current = List<CasePackage>.from(state.value ?? const []);
+      current.add(pkg);
+      _sortCases(current);
+      state = AsyncData(current);
+      return pkg;
+    });
   }
 
   static void _sortCases(List<CasePackage> list) {
@@ -267,55 +325,116 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
     });
   }
 
-  Future<void> updateCase(CasePackage updated) async {
-    final repo = ref.read(caseRepositoryProvider);
-    final stamped = updated.copyWith(updatedAt: DateTime.now());
-    await repo.saveCase(stamped);
+  /// Persists an updated [CasePackage]. Updates in-memory state synchronously
+  /// (optimistic update) and serializes persistence so concurrent calls never
+  /// interleave or drop updates. Set [preserveUpdatedAt] to `true` when
+  /// scrubbing timestamps so auto-purge retention timers are not reset.
+  Future<void> updateCase(
+    CasePackage updated, {
+    bool preserveUpdatedAt = false,
+  }) {
+    final stamped = preserveUpdatedAt
+        ? updated
+        : updated.copyWith(updatedAt: DateTime.now());
 
-    final current = List<CasePackage>.from(state.value ?? const []);
-    final idx = current.indexWhere((c) => c.id == stamped.id);
+    // Synchronous optimistic update for smooth UI & Dismissible safety.
+    final optimistic = List<CasePackage>.from(state.value ?? const []);
+    final idx = optimistic.indexWhere((c) => c.id == stamped.id);
+    final previous = idx >= 0 ? optimistic[idx] : null;
     if (idx >= 0) {
-      current[idx] = stamped;
+      optimistic[idx] = stamped;
     } else {
-      current.insert(0, stamped);
+      optimistic.insert(0, stamped);
     }
-    _sortCases(current);
-    state = AsyncData(current);
+    _sortCases(optimistic);
+    state = AsyncData(optimistic);
+
+    return _serialize(() async {
+      final repo = ref.read(caseRepositoryProvider);
+      try {
+        await repo.saveCase(stamped);
+      } catch (_) {
+        // Revert optimistic entry if persistence fails.
+        final rollback = List<CasePackage>.from(state.value ?? const []);
+        final curIdx = rollback.indexWhere((c) => c.id == stamped.id);
+        if (previous != null) {
+          if (curIdx >= 0) {
+            rollback[curIdx] = previous;
+          } else {
+            rollback.add(previous);
+          }
+        } else if (curIdx >= 0) {
+          rollback.removeAt(curIdx);
+        }
+        _sortCases(rollback);
+        state = AsyncData(rollback);
+        rethrow;
+      }
+    });
   }
 
   /// Restores an exact snapshot of a case (used for Undo after swipe Archive/Delete).
-  Future<void> restoreCase(CasePackage snapshot) async {
-    final repo = ref.read(caseRepositoryProvider);
-    await repo.saveCase(snapshot);
-    final current = List<CasePackage>.from(state.value ?? const []);
-    final idx = current.indexWhere((c) => c.id == snapshot.id);
+  Future<void> restoreCase(CasePackage snapshot) {
+    final optimistic = List<CasePackage>.from(state.value ?? const []);
+    final idx = optimistic.indexWhere((c) => c.id == snapshot.id);
     if (idx >= 0) {
-      current[idx] = snapshot;
+      optimistic[idx] = snapshot;
     } else {
-      current.add(snapshot);
+      optimistic.add(snapshot);
     }
+    _sortCases(optimistic);
+    state = AsyncData(optimistic);
+
+    return _serialize(() async {
+      final repo = ref.read(caseRepositoryProvider);
+      await repo.saveCase(snapshot);
+    });
+  }
+
+  Future<void> togglePin(String caseId) {
+    final current = List<CasePackage>.from(state.value ?? const []);
+    final idx = current.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return Future<void>.value();
+
+    final pkg = current[idx];
+    final next = pkg.copyWith(isPinned: !pkg.isPinned);
+    current[idx] = next;
     _sortCases(current);
     state = AsyncData(current);
+
+    return _serialize(() async {
+      final repo = ref.read(caseRepositoryProvider);
+      // Re-read the latest in-memory version in case another edit landed.
+      final latestList = state.value ?? const [];
+      final latestIdx = latestList.indexWhere((c) => c.id == caseId);
+      final toSave = latestIdx >= 0 ? latestList[latestIdx] : next;
+      try {
+        await repo.saveCase(toSave);
+      } catch (_) {
+        final rollback = List<CasePackage>.from(state.value ?? const []);
+        final rbIdx = rollback.indexWhere((c) => c.id == caseId);
+        if (rbIdx >= 0) {
+          rollback[rbIdx] = pkg;
+          _sortCases(rollback);
+          state = AsyncData(rollback);
+        }
+        rethrow;
+      }
+    });
   }
 
-  Future<void> togglePin(String caseId) async {
+  Future<NihssAssessment?> addSerialNihss(String caseId, String stageLabel) async {
     final current = state.value ?? const [];
-    final pkg = current.firstWhere((c) => c.id == caseId);
-    final next = pkg.copyWith(isPinned: !pkg.isPinned);
-    final repo = ref.read(caseRepositoryProvider);
-    await repo.saveCase(next);
-    final updated = List<CasePackage>.from(current);
-    final idx = updated.indexWhere((c) => c.id == caseId);
-    if (idx >= 0) updated[idx] = next;
-    _sortCases(updated);
-    state = AsyncData(updated);
-  }
+    final idx = current.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return null;
 
-  Future<void> addSerialNihss(String caseId, String stageLabel) async {
-    final current = state.value ?? const [];
-    final pkg = current.firstWhere((c) => c.id == caseId);
+    final pkg = current[idx];
     final now = DateTime.now();
-    final offsetMins = now.difference(pkg.createdAt).inMinutes.clamp(0, 100000);
+    final offsetMins = pkg.metrics.isTimeScrubbed
+        ? (pkg.nihssHistory.isNotEmpty
+            ? pkg.nihssHistory.last.relativeMinutesFromStart
+            : 0)
+        : now.difference(pkg.createdAt).inMinutes.clamp(0, 100000);
     final newExam = NihssAssessment(
       id: _uuid.v4(),
       caseId: caseId,
@@ -328,18 +447,25 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
     await updateCase(
       pkg.copyWith(nihssHistory: [...pkg.nihssHistory, newExam]),
     );
+    return newExam;
   }
 
-  Future<void> scrubCaseTimestamps(String caseId) async {
+  Future<void> scrubCaseTimestamps(String caseId) {
     final current = state.value ?? const [];
-    final pkg = current.firstWhere((c) => c.id == caseId);
+    final idx = current.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return Future<void>.value();
+
+    final pkg = current[idx];
     final scrubbed = _scrubCase(pkg, DateTime.now());
-    await updateCase(scrubbed);
+    return updateCase(scrubbed, preserveUpdatedAt: true);
   }
 
-  Future<void> toggleArchive(String caseId, {bool scrubOnArchive = true}) async {
+  Future<void> toggleArchive(String caseId, {bool scrubOnArchive = true}) {
     final current = state.value ?? const [];
-    final pkg = current.firstWhere((c) => c.id == caseId);
+    final idx = current.indexWhere((c) => c.id == caseId);
+    if (idx < 0) return Future<void>.value();
+
+    final pkg = current[idx];
     final nextArchived = !pkg.isArchived;
     var next = pkg.copyWith(
       isArchived: nextArchived,
@@ -348,20 +474,49 @@ class CasesNotifier extends AsyncNotifier<List<CasePackage>> {
     if (next.isArchived && scrubOnArchive) {
       next = _scrubCase(next, DateTime.now());
     }
-    await updateCase(next);
+    return updateCase(next);
   }
 
-  Future<void> deleteCase(String caseId) async {
-    final repo = ref.read(caseRepositoryProvider);
-    await repo.deleteCase(caseId);
-    final current = (state.value ?? const []).where((c) => c.id != caseId).toList();
-    state = AsyncData(current);
+  Future<void> deleteCase(String caseId) {
+    // Synchronously remove from state BEFORE awaiting SQLite so Dismissible
+    // never crashes on mid-I/O rebuilds.
+    final previous = List<CasePackage>.from(state.value ?? const []);
+    final idx = previous.indexWhere((c) => c.id == caseId);
+    if (idx >= 0) {
+      final next = List<CasePackage>.from(previous)..removeAt(idx);
+      state = AsyncData(next);
+    }
+
+    return _serialize(() async {
+      final repo = ref.read(caseRepositoryProvider);
+      try {
+        await repo.deleteCase(caseId);
+      } catch (_) {
+        if (idx >= 0) {
+          final restored = List<CasePackage>.from(state.value ?? const []);
+          if (!restored.any((c) => c.id == caseId)) {
+            restored.add(previous[idx]);
+            _sortCases(restored);
+            state = AsyncData(restored);
+          }
+        }
+        rethrow;
+      }
+    });
   }
 
-  Future<void> wipeAllCases() async {
-    final repo = ref.read(caseRepositoryProvider);
-    await repo.deleteAllCases();
+  Future<void> wipeAllCases() {
+    final previous = List<CasePackage>.from(state.value ?? const []);
     state = const AsyncData([]);
+    return _serialize(() async {
+      final repo = ref.read(caseRepositoryProvider);
+      try {
+        await repo.deleteAllCases();
+      } catch (_) {
+        state = AsyncData(previous);
+        rethrow;
+      }
+    });
   }
 }
 
@@ -384,11 +539,16 @@ final homeTabIndexProvider = NotifierProvider<HomeTabIndexNotifier, int>(
 );
 
 /// Convenience selector for a single active CasePackage by ID.
+/// Uses `.select(...)` so mutations to unrelated cases do not trigger rebuilds.
 final caseByIdProvider = Provider.family<CasePackage?, String>((ref, id) {
-  final cases = ref.watch(casesProvider).value;
-  if (cases == null) return null;
-  for (final c in cases) {
-    if (c.id == id) return c;
-  }
-  return null;
+  return ref.watch(
+    casesProvider.select((asyncCases) {
+      final cases = asyncCases.value;
+      if (cases == null) return null;
+      for (final c in cases) {
+        if (c.id == id) return c;
+      }
+      return null;
+    }),
+  );
 });

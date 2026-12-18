@@ -15,6 +15,11 @@ class SceneDelegate: FlutterSceneDelegate {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
   }
 
+  override func sceneDidDisconnect(_ scene: UIScene) {
+    AppDelegate.handleSceneDisconnect()
+    super.sceneDidDisconnect(scene)
+  }
+
   override func scene(
     _ scene: UIScene,
     openURLContexts URLContexts: Set<UIOpenURLContext>

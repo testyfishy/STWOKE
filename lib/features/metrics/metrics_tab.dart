@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../core/utils/calendar_date_utils.dart';
 import '../../core/widgets/rapid_time_picker_sheet.dart';
 import '../../domain/models/case_metrics.dart';
 import '../../domain/models/case_package.dart';
@@ -26,33 +27,66 @@ class MetricsTab extends ConsumerStatefulWidget {
 }
 
 class _MetricsTabState extends ConsumerState<MetricsTab> {
+  final ScrollController _scrollController = ScrollController();
   Timer? _ticker;
+
+  bool _shouldRunTicker(CaseMetrics m) =>
+      !m.isTimeScrubbed && !m.lkwUnknownWakeUp && m.lkwTime != null;
+
+  void _syncTicker() {
+    final needTicker = _shouldRunTicker(widget.casePackage.metrics);
+    if (needTicker && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!needTicker && _ticker != null) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
-    });
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant MetricsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.casePackage.id != widget.casePackage.id) {
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    }
+    _syncTicker();
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _updateMetrics(CaseMetrics next) async {
+  Future<void> _updateMetrics(
+    CaseMetrics Function(CaseMetrics latest) merge, {
+    String? caseId,
+  }) async {
+    final targetId = caseId ?? widget.casePackage.id;
+    final fresh = ref.read(caseByIdProvider(targetId));
+    if (fresh == null) return;
     await ref.read(casesProvider.notifier).updateCase(
-          widget.casePackage.copyWith(metrics: next),
+          fresh.copyWith(metrics: merge(fresh.metrics)),
         );
   }
 
   Future<void> _pickTime({
     required String title,
     required DateTime? current,
-    required ValueChanged<DateTime> onPicked,
+    required CaseMetrics Function(CaseMetrics latest, DateTime picked) merge,
   }) async {
+    final targetCaseId = widget.casePackage.id;
     final use24h = ref.read(privacySettingsProvider).use24HourClock;
     final picked = await RapidTimePickerSheet.show(
       context,
@@ -60,22 +94,23 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
       initialDateTime: current,
       use24HourClock: use24h,
     );
-    if (picked != null) {
-      onPicked(picked);
-    }
+    if (!mounted || picked == null) return;
+    final freshCase = ref.read(caseByIdProvider(targetCaseId));
+    if (freshCase == null || freshCase.metrics.isTimeScrubbed) return;
+    await ref.read(casesProvider.notifier).updateCase(
+          freshCase.copyWith(metrics: merge(freshCase.metrics, picked)),
+        );
   }
 
-  String _formatDateTime(DateTime? dt, bool use24h, {String emptyLabel = 'Tap to set'}) {
+  String _formatDateTime(
+    DateTime? dt,
+    bool use24h, {
+    String emptyLabel = 'Tap to set',
+  }) {
     if (dt == null) return emptyLabel;
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(dt.year, dt.month, dt.day);
-    final diffDays = today.difference(target).inDays;
-    final dayPrefix = switch (diffDays) {
-      0 => 'Today',
-      1 => 'Yesterday',
-      _ => DateFormat('MMM d').format(dt),
-    };
+    final dayPrefix = CalendarDateUtils.relativeDayLabel(dt, now) ??
+        DateFormat('MMM d').format(dt);
     final clock =
         use24h ? DateFormat('HH:mm').format(dt) : DateFormat('h:mm a').format(dt);
     return '$dayPrefix · $clock';
@@ -142,6 +177,7 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
 
     return ListView(
       key: const Key('clock_tab_list'),
+      controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
       children: [
         // 1. Hero Last Known Well (LKW) Card — Front & Center
@@ -167,12 +203,10 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                     : () => _pickTime(
                           title: 'Last Known Well (LKW)',
                           current: m.lkwTime,
-                          onPicked: (dt) => _updateMetrics(
-                            m.copyWith(
-                              lkwTime: dt,
-                              lkwUnknownWakeUp: false,
-                              clearManualWindowOverride: true,
-                            ),
+                          merge: (latest, dt) => latest.copyWith(
+                            lkwTime: dt,
+                            lkwUnknownWakeUp: false,
+                            clearManualWindowOverride: true,
                           ),
                         ),
                 child: Padding(
@@ -290,7 +324,7 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                             TextButton(
                               key: const Key('clock_lkw_now_button'),
                               onPressed: () => _updateMetrics(
-                                m.copyWith(
+                                (latest) => latest.copyWith(
                                   lkwTime: DateTime.now(),
                                   lkwUnknownWakeUp: false,
                                   clearManualWindowOverride: true,
@@ -298,7 +332,12 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                               ),
                               style: TextButton.styleFrom(
                                 foregroundColor: palette.accent,
-                                visualDensity: VisualDensity.compact,
+                                minimumSize: const Size(52, 44),
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
                               ),
                               child: const Text(
                                 'Now',
@@ -330,7 +369,7 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                 onChanged: m.isTimeScrubbed
                     ? null
                     : (v) => _updateMetrics(
-                          m.copyWith(
+                          (latest) => latest.copyWith(
                             lkwUnknownWakeUp: v,
                             clearManualWindowOverride: v,
                           ),
@@ -351,17 +390,18 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                 title: 'First Known Sick',
                 valueText: m.isTimeScrubbed
                     ? 'Scrubbed'
-                    : _formatDateTime(m.firstKnownSickTime, use24h),
+                    : (m.firstKnownSickTime != null
+                        ? '${_formatDateTime(m.firstKnownSickTime, use24h)} · Tap to adjust'
+                        : 'Tap to set'),
                 isSet: m.firstKnownSickTime != null,
                 disabled: m.isTimeScrubbed,
                 onTapPicker: () => _pickTime(
                   title: 'First Known Sick',
                   current: m.firstKnownSickTime,
-                  onPicked: (dt) =>
-                      _updateMetrics(m.copyWith(firstKnownSickTime: dt)),
+                  merge: (latest, dt) => latest.copyWith(firstKnownSickTime: dt),
                 ),
                 onTapNow: () => _updateMetrics(
-                  m.copyWith(firstKnownSickTime: DateTime.now()),
+                  (latest) => latest.copyWith(firstKnownSickTime: DateTime.now()),
                 ),
               ),
               const Divider(height: 1),
@@ -378,10 +418,11 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                 onTapPicker: () => _pickTime(
                   title: 'Paged Time',
                   current: m.pagedTime,
-                  onPicked: (dt) => _updateMetrics(m.copyWith(pagedTime: dt)),
+                  merge: (latest, dt) => latest.copyWith(pagedTime: dt),
                 ),
-                onTapNow: () =>
-                    _updateMetrics(m.copyWith(pagedTime: DateTime.now())),
+                onTapNow: () => _updateMetrics(
+                  (latest) => latest.copyWith(pagedTime: DateTime.now()),
+                ),
               ),
             ],
           ),
@@ -393,6 +434,7 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
             key: const Key('clock_continue_to_nihss_button'),
             onPressed: widget.onContinueToNihss,
             style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
               textStyle: const TextStyle(
                 fontSize: 15.5,
@@ -411,7 +453,9 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
         const SizedBox(height: 18),
 
         // 4. Secondary / Collapsed: Manual Time Window (default-closed caret + active window summary chip)
-        Card(
+        KeyedSubtree(
+          key: ValueKey('clock_manual_card_${pkg.id}'),
+          child: Card(
           clipBehavior: Clip.antiAlias,
           child: Theme(
             data: theme.copyWith(dividerColor: Colors.transparent),
@@ -480,15 +524,26 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                     children: [
                       ChoiceChip(
                         key: const Key('clock_manual_window_auto'),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         label: const Text('Auto'),
                         selected: m.manualWindowOverride == null,
                         onSelected: (_) => _updateMetrics(
-                          m.copyWith(clearManualWindowOverride: true),
+                          (latest) =>
+                              latest.copyWith(clearManualWindowOverride: true),
                         ),
                       ),
                       for (final cat in LkwWindowCategory.values)
                         ChoiceChip(
                           key: Key('clock_manual_window_${cat.name}'),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
                           label: Text(
                             cat == LkwWindowCategory.wakeUpUnknown
                                 ? 'Wake-Up'
@@ -496,7 +551,8 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                           ),
                           selected: m.manualWindowOverride == cat,
                           onSelected: (_) => _updateMetrics(
-                            m.copyWith(manualWindowOverride: cat),
+                            (latest) =>
+                                latest.copyWith(manualWindowOverride: cat),
                           ),
                         ),
                     ],
@@ -506,11 +562,14 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
             ),
           ),
         ),
+        ),
 
         const SizedBox(height: 12),
 
         // 5. Secondary / Collapsed: Optional Code Milestones
-        Card(
+        KeyedSubtree(
+          key: ValueKey('clock_milestones_card_${pkg.id}'),
+          child: Card(
           clipBehavior: Clip.antiAlias,
           child: Theme(
             data: theme.copyWith(dividerColor: Colors.transparent),
@@ -584,11 +643,12 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                   onTapPicker: () => _pickTime(
                     title: 'Bedside Arrival',
                     current: m.bedsideArrivalTime,
-                    onPicked: (dt) =>
-                        _updateMetrics(m.copyWith(bedsideArrivalTime: dt)),
+                    merge: (latest, dt) =>
+                        latest.copyWith(bedsideArrivalTime: dt),
                   ),
                   onTapNow: () => _updateMetrics(
-                    m.copyWith(bedsideArrivalTime: DateTime.now()),
+                    (latest) =>
+                        latest.copyWith(bedsideArrivalTime: DateTime.now()),
                   ),
                 ),
                 const Divider(height: 1),
@@ -603,10 +663,11 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                   onTapPicker: () => _pickTime(
                     title: 'Head CT Start',
                     current: m.ctTime,
-                    onPicked: (dt) => _updateMetrics(m.copyWith(ctTime: dt)),
+                    merge: (latest, dt) => latest.copyWith(ctTime: dt),
                   ),
-                  onTapNow: () =>
-                      _updateMetrics(m.copyWith(ctTime: DateTime.now())),
+                  onTapNow: () => _updateMetrics(
+                    (latest) => latest.copyWith(ctTime: DateTime.now()),
+                  ),
                 ),
                 const Divider(height: 1),
                 _TimestampRow(
@@ -620,11 +681,11 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                   onTapPicker: () => _pickTime(
                     title: 'IVT Bolus (Needle)',
                     current: m.ivtBolusTime,
-                    onPicked: (dt) =>
-                        _updateMetrics(m.copyWith(ivtBolusTime: dt)),
+                    merge: (latest, dt) => latest.copyWith(ivtBolusTime: dt),
                   ),
-                  onTapNow: () =>
-                      _updateMetrics(m.copyWith(ivtBolusTime: DateTime.now())),
+                  onTapNow: () => _updateMetrics(
+                    (latest) => latest.copyWith(ivtBolusTime: DateTime.now()),
+                  ),
                 ),
                 const Divider(height: 1),
                 _TimestampRow(
@@ -638,16 +699,18 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
                   onTapPicker: () => _pickTime(
                     title: 'EVT Groin Puncture',
                     current: m.groinPunctureTime,
-                    onPicked: (dt) =>
-                        _updateMetrics(m.copyWith(groinPunctureTime: dt)),
+                    merge: (latest, dt) =>
+                        latest.copyWith(groinPunctureTime: dt),
                   ),
                   onTapNow: () => _updateMetrics(
-                    m.copyWith(groinPunctureTime: DateTime.now()),
+                    (latest) =>
+                        latest.copyWith(groinPunctureTime: DateTime.now()),
                   ),
                 ),
               ],
             ),
           ),
+        ),
         ),
 
         const SizedBox(height: 18),
@@ -656,19 +719,25 @@ class _MetricsTabState extends ConsumerState<MetricsTab> {
         if (!m.isTimeScrubbed)
           OutlinedButton.icon(
             key: const Key('clock_deidentify_button'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+            ),
             onPressed: () async {
+              final targetId = pkg.id;
               await ref
                   .read(casesProvider.notifier)
-                  .scrubCaseTimestamps(pkg.id);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                  .scrubCaseTimestamps(targetId);
+              if (!context.mounted) return;
+              ScaffoldMessenger.maybeOf(context)
+                ?..hideCurrentSnackBar()
+                ..showSnackBar(
                   const SnackBar(
                     content: Text(
                       'Exact clock times scrubbed — elapsed durations & window kept.',
                     ),
                   ),
                 );
-              }
             },
             icon: const Icon(Icons.shield_outlined),
             label: const Text(
@@ -800,9 +869,17 @@ class _TimestampRow extends StatelessWidget {
               onPressed: onTapNow,
               style: TextButton.styleFrom(
                 foregroundColor: palette.accent,
-                visualDensity: VisualDensity.compact,
+                minimumSize: const Size(52, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
               ),
-              child: const Text('Now'),
+              child: const Text(
+                'Now',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
     );
   }

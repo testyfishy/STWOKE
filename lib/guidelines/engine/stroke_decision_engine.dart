@@ -234,10 +234,10 @@ class StrokeDecisionEngine {
     return switch (range) {
       IchPeakSbpRange.under150 => const IchPeakBpGuidance(
           range: IchPeakSbpRange.under150,
-          badgeLabel: 'AT TARGET · AVOID <130 (COR 3: Harm)',
+          badgeLabel: 'BELOW 150–220 LOWERING RANGE · AVOID <130 (COR 3: Harm)',
           headline: 'Peak SBP < 150 mm Hg — Hold Further Acute BP Lowering',
           detail:
-              'Already at or below acute target (130–140 mm Hg). Hold further acute BP lowering, prevent hypotension (<130 mm Hg is potentially harmful — COR 3: Harm · LOE B-R) and avoid wide SBP variability (COR 2a · LOE B-NR). Monitor BP and neurologic exam closely.',
+              'Below the 150–220 mm Hg presentation threshold for acute intensive BP lowering (2025 HTN §5.3.9.1; 2022 ICH §5.1). Hold further acute lowering, prevent hypotension (<130 mm Hg is potentially harmful — COR 3: Harm · LOE B-R), avoid wide SBP variability (COR 2a · LOE B-NR), and monitor BP and neurologic exam closely.',
           urgency: ActionUrgency.recommended,
           evidence: EvidenceTag(
             section: '2022 ICH §5.1 Recs 1, 5 · 2025 HTN §5.3.9.1',
@@ -249,28 +249,28 @@ class StrokeDecisionEngine {
       IchPeakSbpRange.range150To180 => const IchPeakBpGuidance(
           range: IchPeakSbpRange.range150To180,
           badgeLabel: '2025 HTN COR 2a · LOE A',
-          headline: 'Target SBP 130–140 mm Hg — Smooth IV Lowering Immediately',
+          headline: 'Target SBP 130 to <140 mm Hg — Smooth IV Lowering Immediately',
           detail:
-              'Lower smoothly to target SBP 130–140 mm Hg immediately: start ≤2 h, reach target ≤1 h, and maintain ≥7 days (2025 AHA/ACC HTN COR 2a · LOE A; 2022 ICH target 140 / 130–150). Start titratable IV infusion (e.g., nicardipine or clevidipine; avoid nitroglycerin). Withhold/stop lowering if SBP drops <130 mm Hg (COR 3: Harm · LOE B-R).',
+              'Lower smoothly to target SBP 130 to <140 mm Hg immediately: start ≤2 h, reach target ≤1 h, and maintain ≥7 days (2025 AHA/ACC HTN COR 2a · LOE A; 2022 ICH target 140 / 130–150). Start titratable IV infusion (e.g., nicardipine or clevidipine; avoid nitroglycerin). Withhold/stop lowering if SBP drops <130 mm Hg (COR 3: Harm · LOE B-R).',
           urgency: ActionUrgency.caution,
           evidence: EvidenceTag(
             section: '2025 HTN §5.3.9.1 · 2022 ICH §5.1 Recs 1–3, 5',
-            cor: 'COR 2a / 3: Harm (<130)',
-            loe: 'LOE A',
+            cor: 'COR 2a (A) · Harm <130 (B-R)',
+            loe: '',
             trials: 'INTERACT2 / ATACH-2 / INTERACT3 / RIGHT-2',
           ),
         ),
       IchPeakSbpRange.range181To220 => const IchPeakBpGuidance(
           range: IchPeakSbpRange.range181To220,
           badgeLabel: '2025 HTN COR 2a · A · AVOID >60/1h DROP',
-          headline: 'Target SBP 130–140 mm Hg Smoothly — Avoid >60 mm Hg/1 h Drop',
+          headline: 'Target SBP 130 to <140 mm Hg Smoothly — Avoid >60 mm Hg/1 h Drop',
           detail:
-              'Lower smoothly to SBP 130–140 mm Hg (2025 HTN COR 2a · LOE A; 2022 ICH §5.1) using continuous titratable IV nicardipine or clevidipine + arterial line. Avoid rapid drops >60 mm Hg in 1 h and NEVER drop <130 mm Hg (COR 3: Harm · LOE B-R). Local protocol note: Many hospital Code ICH pathways step down gradually (e.g., ~20% over the first several hours when SBP >180) before approaching 130–140 mm Hg.',
+              'Lower smoothly to SBP 130 to <140 mm Hg (2025 HTN COR 2a · LOE A; 2022 ICH §5.1) using continuous titratable IV nicardipine or clevidipine + arterial line. Avoid rapid drops >60 mm Hg in 1 h and NEVER drop <130 mm Hg (COR 3: Harm · LOE B-R). Local protocol note: Many hospital Code ICH pathways step down gradually (e.g., ~20% over the first several hours when SBP >180) before approaching 130 to <140 mm Hg.',
           urgency: ActionUrgency.critical,
           evidence: EvidenceTag(
             section: '2025 HTN §5.3.9.1 · 2022 ICH §5.1 Recs 1–3, 5',
-            cor: 'COR 2a / 3: Harm (<130)',
-            loe: 'LOE A',
+            cor: 'COR 2a (A) · Harm <130 (B-R)',
+            loe: '',
             trials: 'INTERACT2 / ATACH-2 / IPD Variability',
           ),
         ),
@@ -293,12 +293,12 @@ class StrokeDecisionEngine {
           badgeLabel: '2025 HTN COR 2a · A · 2022 ICH §5.1',
           headline: 'Tap Peak Observed SBP Above for Tailored Acute BP Target',
           detail:
-              'General acute ICH guidance (SBP 150–220): lower smoothly to target SBP 130–140 mm Hg (start ≤2 h, reach ≤1 h, maintain ≥7 d; 2025 AHA/ACC HTN COR 2a · LOE A; 2022 ICH 140 / 130–150). Avoid rapid >60 mm Hg/1 h drops, avoid nitroglycerin, and NEVER lower <130 mm Hg (COR 3: Harm).',
+              'General acute ICH guidance (SBP 150–220): lower smoothly to target SBP 130 to <140 mm Hg (start ≤2 h, reach ≤1 h, maintain ≥7 d; 2025 AHA/ACC HTN COR 2a · LOE A; 2022 ICH 140 / 130–150). Avoid rapid >60 mm Hg/1 h drops, avoid nitroglycerin, and NEVER lower <130 mm Hg (COR 3: Harm · LOE B-R).',
           urgency: ActionUrgency.info,
           evidence: EvidenceTag(
             section: '2025 HTN §5.3.9.1 · 2022 ICH §5.1 Recs 1–5',
-            cor: 'COR 2a / 3: Harm (<130)',
-            loe: 'LOE A',
+            cor: 'COR 2a (A) · Harm <130 (B-R)',
+            loe: '',
             trials: 'INTERACT2 / ATACH-2 / RIGHT-2',
           ),
         ),
@@ -427,6 +427,13 @@ class StrokeDecisionEngine {
       );
     }
 
+    // High-risk TIA (ABCD2 >= 4) applies ONLY when there is no persistent
+    // moderate/severe stroke deficit (NIHSS null or 0), preventing a stale
+    // ABCD2 >= 4 flag from overriding NIHSS > 3 / > 5.
+    final isTrueHighRiskTia =
+        state.isHighRiskTiaAbcd2Ge4 == true &&
+        (latestNihss == null || latestNihss == 0);
+
     // =========================================================================
     // BRANCH A: LKN < 24 hr == YES
     // =========================================================================
@@ -434,8 +441,7 @@ class StrokeDecisionEngine {
       trail.add(AntiplateletFlowchartNode.nihssLe3OrAbcd2Ge4);
 
       final bool? meetsNihssLe3OrAbcd2Ge4;
-      if ((latestNihss != null && latestNihss <= 3) ||
-          state.isHighRiskTiaAbcd2Ge4 == true) {
+      if ((latestNihss != null && latestNihss <= 3) || isTrueHighRiskTia) {
         meetsNihssLe3OrAbcd2Ge4 = true;
       } else if (latestNihss != null && latestNihss > 3) {
         meetsNihssLe3OrAbcd2Ge4 = false;
@@ -525,7 +531,7 @@ class StrokeDecisionEngine {
               'DAPT: Clopidogrel + Aspirin × 21–90 Days (Rec 4.8.12: 21d) or Ticagrelor + ASA × 30d',
           detail:
               'Primary (COR 1, LOE A): Clopidogrel (300–600 mg load, then 75 mg/d) + Aspirin started <24h for 21 days followed by SAPT (CHANCE / POINT). '
-              'Alternative (COR 2b, LOE B-R): Ticagrelor (180 mg load, then 90 mg BID) + Aspirin × 30 days (THALES). '
+              'Alternative (COR 2b, LOE B-R): Ticagrelor (180 mg load, then 90 mg BID) + Aspirin × 30 days (THALES — specifically NIHSS ≤5 or TIA with ABCD2 ≥6 / ≥50% stenosis). '
               'Avoid triple antiplatelet therapy (COR 3: Harm, TARDIS).',
           regimens: const [
             AntiplateletRegimenOption(
@@ -622,6 +628,7 @@ class StrokeDecisionEngine {
         detail:
             'Patient has NIHSS > 5 (outside minor stroke DAPT trials CHANCE, POINT, INSPIRES, and THALES). '
             'Initiate Single Antiplatelet Therapy (e.g., oral Aspirin within 24–48h once ICH is excluded, COR 1 LOE A, IST/CAST; individualize per Sec 4.8 Recs 5–6). '
+            'Exception (2021 SecPrev §5.1.1.2 · COR 2a B-NR): Severe 70%–99% symptomatic intracranial stenosis (ICAS) within ≤30 d → Aspirin + Clopidogrel for up to 90 d (SAMMPRIS). '
             'Avoid triple antiplatelet therapy (COR 3: Harm, TARDIS).',
         regimens: const [
           AntiplateletRegimenOption(
@@ -720,8 +727,7 @@ class StrokeDecisionEngine {
     trail.add(AntiplateletFlowchartNode.lkn24To72AndMinor);
 
     final bool? meetsSeverityLe5OrAbcd2;
-    if ((latestNihss != null && latestNihss <= 5) ||
-        state.isHighRiskTiaAbcd2Ge4 == true) {
+    if ((latestNihss != null && latestNihss <= 5) || isTrueHighRiskTia) {
       meetsSeverityLe5OrAbcd2 = true;
     } else if (latestNihss != null && latestNihss > 5) {
       meetsSeverityLe5OrAbcd2 = false;
@@ -813,7 +819,8 @@ class StrokeDecisionEngine {
           'SAPT — Single Antiplatelet Therapy (Outside 24–72h / NIHSS ≤ 5 Criteria)',
       detail:
           'Does not meet INSPIRES 24–72h minor stroke/TIA criteria (either LKN > 72h or NIHSS > 5 without high-risk TIA). '
-          'Use Single Antiplatelet Therapy (SAPT) and optimize secondary vascular risk-factor management (Sec 4.8 Recs 1, 5–6).',
+          'Use Single Antiplatelet Therapy (SAPT) and optimize secondary vascular risk-factor management (Sec 4.8 Recs 1, 5–6). '
+          'Exception (2021 SecPrev §5.1.1.2 · COR 2a B-NR): Severe 70%–99% symptomatic intracranial stenosis (ICAS) within ≤30 d → Aspirin + Clopidogrel for up to 90 d (SAMMPRIS).',
       regimens: const [
         AntiplateletRegimenOption(
           regimen: 'SAPT (Single Antiplatelet Therapy — e.g., Aspirin)',
@@ -906,7 +913,21 @@ class StrokeDecisionEngine {
 
     // Disabling Deficit Gate for Minor Stroke (NIHSS 0-5; Table 4 BATHE)
     final requiresDisablingGate = latestNihss != null && latestNihss <= 5;
-    final hasLvoTarget = state.hasAnyEvtTargetOcclusion;
+    // TRACE-III (Sec 4.6.3 Rec 3) applies strictly to anterior circulation
+    // LVO/M2 (ICA/M1/dominant M2) — NEVER basilar artery occlusion.
+    final hasTraceIiiTarget = state.hasAnteriorLvoOrM2Occlusion;
+    final hasAnyEvtTarget = state.hasAnyEvtTargetOcclusion;
+    final hasBasilarOnly = state.hasBasilarOcclusion && !hasTraceIiiTarget;
+
+    // Mandatory pre-IVT prerequisites (Sec 3.2 Rec 1 COR 1 A; Sec 4.6.1 Rec 5 COR 1 B-NR):
+    // Head CT/MRI must explicitly exclude ICH AND POC blood glucose must be checked
+    // before any IVT-eligible banner can be emitted.
+    final missingIvtPrereqs = <String>[
+      if (state.ncctShowsIch != false)
+        'Head CT/MRI confirming NO intracranial hemorrhage (§3.2 Rec 1 · COR 1 A)',
+      if (!state.glucoseChecked)
+        'Point-of-care blood glucose check (§4.6.1 Rec 5 · COR 1 B-NR)',
+    ];
 
     // -------------------------------------------------------------------------
     // 2. IV THROMBOLYSIS (IVT) EVALUATION (Sec 4.6.1–4.6.3, Table 3, 4, 7, 8, 9)
@@ -940,6 +961,20 @@ class StrokeDecisionEngine {
             ? 'TNKase FDA Sec 5.1 (Rev 02/2025) also flags SBP >175 mmHg or DBP >110 mmHg as a bleeding precaution.'
             : null,
       );
+    } else if (window == LkwWindowCategory.over24h) {
+      ivtStatus = IvtDecisionStatus.outsideIvtWindow;
+      ivtHeadline = 'Outside IV Thrombolysis Window (> 24h)';
+      ivtDetail =
+          'Beyond standard (0–4.5h) and extended (4.5–24h) IVT windows. Focus on secondary prevention, etiology workup, and supportive care.';
+      ivtEvidence = const EvidenceTag(
+        section: 'Sec 4.6.3',
+        cor: 'Outside IVT Window',
+        loe: 'No Graded Rec',
+        rationaleSummary: 'No graded IVT pathway exists beyond 24 hours from LKW.',
+      );
+      if (requiresDisablingGate) {
+        nextSteps.add(_buildMinorStrokeDaptCard(latestNihss: latestNihss, window: window));
+      }
     } else if (requiresDisablingGate && state.disablingDeficit == false) {
       ivtStatus = IvtDecisionStatus.minorNonDisablingNoIvt;
       ivtHeadline = 'Minor Non-Disabling Stroke (NIHSS $latestNihss) — IVT Not Recommended';
@@ -977,23 +1012,12 @@ class StrokeDecisionEngine {
         cor: 'COR 1',
         loe: 'LOE A',
       );
-    } else if (window == LkwWindowCategory.over24h) {
-      ivtStatus = IvtDecisionStatus.outsideIvtWindow;
-      ivtHeadline = 'Outside IV Thrombolysis Window (> 24h)';
-      ivtDetail =
-          'Beyond standard (0–4.5h) and extended (4.5–24h) IVT windows. Focus on secondary prevention, etiology workup, and supportive care.';
-      ivtEvidence = const EvidenceTag(
-        section: 'Sec 4.6.3',
-        cor: 'COR 3: No Benefit',
-        loe: 'LOE C-EO',
-        rationaleSummary: 'No graded IVT pathway exists beyond 24 hours from LKW.',
-      );
     } else if (window == LkwWindowCategory.under4_5h) {
       if (!state.contraindicationsCleared) {
         ivtStatus = IvtDecisionStatus.pendingInputs;
         ivtHeadline = 'Screen Rapid-Fire Table 8 Contraindications (< 4.5h)';
         ivtDetail =
-            'Patient is within the unified 0–4.5h adult IVT window. Tap any Tier 3 Absolute Contraindication below to short-circuit, or tap "NONE PRESENT — CLEAR FOR IVT".';
+            'Patient is within the unified 0–4.5h adult IVT window. Tap any Tier 3 Absolute Contraindication below to short-circuit, or confirm no exclusions are present.';
         ivtEvidence = const EvidenceTag(
           section: 'Sec 4.6.1 Recs 1–2 · Table 8',
           cor: 'COR 1',
@@ -1002,18 +1026,33 @@ class StrokeDecisionEngine {
           rationaleSummary:
               '2026 AHA/ASA unified 0–4.5h adult IVT (removing legacy 3–4.5h ECASS III exclusion tiers).',
         );
+      } else if (missingIvtPrereqs.isNotEmpty) {
+        ivtStatus = IvtDecisionStatus.pendingInputs;
+        ivtHeadline = 'Mandatory Pre-IVT Prerequisites Pending';
+        ivtDetail =
+            'Before IVT criteria can be met, confirm: ${missingIvtPrereqs.join(' AND ')}.';
+        ivtEvidence = const EvidenceTag(
+          section: 'Sec 3.2 Rec 1 · Sec 4.6.1 Rec 5',
+          cor: 'COR 1',
+          loe: 'LOE A / B-NR',
+          rationaleSummary:
+              'Noncontrast brain imaging excluding ICH (§3.2 Rec 1, COR 1 A) and POC blood glucose (§4.6.1 Rec 5, COR 1 B-NR) are mandatory before IVT initiation.',
+        );
       } else {
         ivtStatus = IvtDecisionStatus.eligibleAcuteWindow;
-        ivtHeadline = 'IVT ELIGIBLE — Unified 0–4.5h Window (TNK or Alteplase)';
+        ivtHeadline =
+            '2026 Guideline Criteria Met — Unified 0–4.5h IVT (TNK or Alteplase)';
         ivtDetail =
-            'Tenecteplase 0.25 mg/kg single IV bolus over 5s (max 25 mg; Table 7 weight tiers) OR Alteplase 0.9 mg/kg (max 90 mg; 10% bolus over 1m, 90% over 60m) recommended with COR 1 A parity. Do NOT use Tenecteplase 0.4 mg/kg (COR 3: No Benefit A). Do NOT delay IVT for CTA/CTP.';
+            '• Tenecteplase 0.25 mg/kg single IV bolus over 5s (max 25 mg; Table 7 weight tiers) OR Alteplase 0.9 mg/kg (max 90 mg; 10% bolus over 1m, 90% over 60m) — COR 1 A parity.\n'
+            '• Do NOT use Tenecteplase 0.4 mg/kg (COR 3: No Benefit A).\n'
+            '• Do NOT delay IVT for CTA/CTP or routine labs unless anticoagulation/coagulopathy is suspected.';
         ivtEvidence = const EvidenceTag(
           section: 'Sec 4.6.1 Recs 1–2 · Sec 4.6.2 Recs 1–2 · Table 7',
           cor: 'COR 1',
           loe: 'LOE A',
           trials: 'AcT / ATTEST-2 / TRACE-2 / TASTE / ORIGINAL',
           rationaleSummary:
-              'Unified 0–4.5h adult window (legacy 3–4.5h ECASS III exclusions removed). Tenecteplase 0.25 mg/kg and Alteplase 0.9 mg/kg have full parity. Never use the ambiguous term "tPA"; verify AIS 25 mg stroke vial (not 50 mg STEMI dose). Flush dextrose lines with 0.9% NaCl before AND after Tenecteplase bolus.',
+              'Unified 0–4.5h adult window (legacy 3–4.5h ECASS III exclusions removed). Tenecteplase 0.25 mg/kg and Alteplase 0.9 mg/kg have full parity. Never use the ambiguous term "tPA"; verify AIS 25 mg stroke vial (not 50 mg STEMI dose). Published Table 7 reference tiers: <60 kg → 15 mg; 60–<70 kg → 17.5 mg; 70–<80 kg → 20 mg; 80–<90 kg → 22.5 mg; ≥90 kg → 25 mg (Footnote †: <50 kg may optionally use 1-kg weight-band dosing if accurate weight is known — do NOT delay IVT to obtain weight).',
           fdaLabelNote:
               'TNKase FDA Label (Rev 02/2025): Sec 2.1 approves 0–3h (3–4.5h is guideline-supported off-label). Sec 5.1 flags BP >175/110 mmHg as bleeding precaution. Sec 2.4–2.5: flush dextrose IV lines with 0.9% NaCl before & after 5s bolus; max AIS dose 25 mg (never use 50 mg STEMI dose).',
         );
@@ -1062,6 +1101,16 @@ class StrokeDecisionEngine {
             fdaLabelNote:
                 'Off-label per TNKase FDA Label (Rev 02/2025; approved 0–3h known onset).',
           );
+        } else if (missingIvtPrereqs.isNotEmpty) {
+          ivtStatus = IvtDecisionStatus.pendingInputs;
+          ivtHeadline = 'Mandatory Pre-IVT Prerequisites Pending';
+          ivtDetail =
+              'Before IVT criteria can be met, confirm: ${missingIvtPrereqs.join(' AND ')}.';
+          ivtEvidence = const EvidenceTag(
+            section: 'Sec 3.2 Rec 1 · Sec 4.6.1 Rec 5',
+            cor: 'COR 1',
+            loe: 'LOE A / B-NR',
+          );
         } else {
           ivtStatus = IvtDecisionStatus.eligibleExtendedOrWakeUp;
           ivtHeadline = 'IVT CANDIDATE — Wake-Up / Unknown Onset (MRI DWI-FLAIR Mismatch)';
@@ -1079,18 +1128,29 @@ class StrokeDecisionEngine {
           );
         }
       } else if (state.advancedImaging == AdvancedImagingResult.ctpFavorable) {
-        if (hasLvoTarget && state.evtAvailable) {
+        if (hasAnyEvtTarget && state.evtAvailable) {
           ivtStatus = IvtDecisionStatus.outsideIvtWindow;
           ivtHeadline = 'Wake-Up LVO With Rapid EVT Available — Prioritize Direct EVT';
           ivtDetail =
-              'Sec 4.6.3 Rec 2 (EXTEND, COR 2a B-R) applies to non-EVT patients, and TIMELESS/CHABLIS-T II showed no functional benefit for 4.5–24h IVT before rapid EVT. Toggle "EVT Unavailable / Delayed" below if EVT cannot be performed promptly (TRACE-III COR 2b), or check MRI DWI-FLAIR if ≤4.5h from recognition.';
+              'Sec 4.6.3 Rec 2 (EXTEND, COR 2a B-R) applies to non-EVT patients, and TIMELESS/CHABLIS-T II showed no functional benefit for 4.5–24h IVT before rapid EVT. Toggle "EVT Unavailable / Delayed" below if anterior LVO EVT cannot be performed promptly (TRACE-III COR 2b), or check MRI DWI-FLAIR if ≤4.5h from recognition.';
           ivtEvidence = const EvidenceTag(
             section: 'Sec 4.6.3 Recs 2–3 · Table 3',
             cor: 'Prioritize EVT',
             loe: 'LOE B-R',
             trials: 'TIMELESS / CHABLIS-T II / TRACE-III',
             rationaleSummary:
-                'In 4.5–24h LVO with rapid EVT available, bridging IVT did not improve 90-day mRS in TIMELESS; reserve 4.5–24h LVO IVT (TRACE-III, COR 2b) for unavailable/delayed EVT.',
+                'In 4.5–24h LVO with rapid EVT available, bridging IVT did not improve 90-day mRS in TIMELESS; reserve 4.5–24h anterior LVO IVT (TRACE-III, COR 2b) for unavailable/delayed EVT.',
+          );
+        } else if (hasBasilarOnly && !state.evtAvailable) {
+          ivtStatus = IvtDecisionStatus.outsideIvtWindow;
+          ivtHeadline = 'Basilar Occlusion — TRACE-III Perfusion IVT Not Validated';
+          ivtDetail =
+              'TRACE-III (COR 2b) studied anterior circulation LVO (ICA/M1/M2) with perfusion mismatch and does not apply to basilar artery occlusion. Prioritize urgent transfer for basilar EVT (0–24h, COR 1 A for NIHSS ≥10).';
+          ivtEvidence = const EvidenceTag(
+            section: 'Sec 4.6.3 Rec 3 · Sec 4.7.3 Rec 1',
+            cor: 'Prioritize Basilar EVT',
+            loe: 'Sec 4.6.3 / 4.7.3',
+            trials: 'ATTENTION / BAOCHE / TRACE-III',
           );
         } else if (!state.contraindicationsCleared) {
           ivtStatus = IvtDecisionStatus.pendingInputs;
@@ -1098,25 +1158,35 @@ class StrokeDecisionEngine {
           ivtDetail =
               'Automated perfusion shows salvageable penumbra. Clear Tier 3 absolute contraindications below to finalize extended IVT candidacy.';
           ivtEvidence = EvidenceTag(
-            section: hasLvoTarget ? 'Sec 4.6.3 Rec 3 · Table 3' : 'Sec 4.6.3 Rec 2 · Table 3',
-            cor: hasLvoTarget ? 'COR 2b' : 'COR 2a',
+            section: hasTraceIiiTarget ? 'Sec 4.6.3 Rec 3 · Table 3' : 'Sec 4.6.3 Rec 2 · Table 3',
+            cor: hasTraceIiiTarget ? 'COR 2b' : 'COR 2a',
             loe: 'LOE B-R',
-            trials: hasLvoTarget ? 'TRACE-III' : 'EXTEND / ECASS-4 / EPITHET',
+            trials: hasTraceIiiTarget ? 'TRACE-III' : 'EXTEND / ECASS-4 / EPITHET',
             fdaLabelNote:
                 'Off-label per TNKase FDA Label (Rev 02/2025; approved 0–3h known onset).',
           );
-        } else if (hasLvoTarget && !state.evtAvailable) {
-          ivtStatus = IvtDecisionStatus.eligibleExtendedOrWakeUp;
-          ivtHeadline = 'IVT MAY BE CONSIDERED — LVO + Penumbra Without EVT (TRACE-III)';
+        } else if (missingIvtPrereqs.isNotEmpty) {
+          ivtStatus = IvtDecisionStatus.pendingInputs;
+          ivtHeadline = 'Mandatory Pre-IVT Prerequisites Pending';
           ivtDetail =
-              'LVO with salvageable penumbra (mismatch volume [penumbra − core] >15 mL, ratio >1.8, core <70 mL) when EVT is unavailable or delayed; administer IVT directed by thrombolysis experts.';
+              'Before IVT criteria can be met, confirm: ${missingIvtPrereqs.join(' AND ')}.';
+          ivtEvidence = const EvidenceTag(
+            section: 'Sec 3.2 Rec 1 · Sec 4.6.1 Rec 5',
+            cor: 'COR 1',
+            loe: 'LOE A / B-NR',
+          );
+        } else if (hasTraceIiiTarget && !state.evtAvailable) {
+          ivtStatus = IvtDecisionStatus.eligibleExtendedOrWakeUp;
+          ivtHeadline = 'IVT MAY BE CONSIDERED — Anterior LVO + Penumbra Without EVT (TRACE-III)';
+          ivtDetail =
+              'Anterior circulation LVO (ICA/M1/M2) with salvageable penumbra (mismatch volume [penumbra − core] >15 mL, ratio >1.8, core <70 mL) when EVT is unavailable or delayed; administer IVT directed by thrombolysis experts.';
           ivtEvidence = const EvidenceTag(
             section: 'Sec 4.6.3 Rec 3 · Table 3',
             cor: 'COR 2b',
             loe: 'LOE B-R',
             trials: 'TRACE-III (vs neutral TIMELESS / CHABLIS-T II)',
             rationaleSummary:
-                'TRACE-III showed improved 90-day mRS 0–1 (33.0% vs 24.2%, RR 1.37) with TNK in 4.5–24h LVO when EVT was unavailable. Uses mismatch volume (penumbra − core) >15 mL per supportive text p. e344.',
+                'TRACE-III showed improved 90-day mRS 0–1 (33.0% vs 24.2%, RR 1.37) with TNK in 4.5–24h anterior LVO (ICA/M1/M2) when EVT was unavailable. Uses mismatch volume (penumbra − core) >15 mL per supportive text p. e344.',
             fdaLabelNote:
                 'Off-label per TNKase FDA Label (Rev 02/2025; approved 0–3h). Flush dextrose lines with 0.9% NaCl before & after bolus.',
           );
@@ -1143,53 +1213,64 @@ class StrokeDecisionEngine {
             'Advanced imaging (${state.advancedImaging.label}) does not satisfy Table 3 DWI-FLAIR or automated perfusion mismatch criteria. Evaluate EVT below.';
         ivtEvidence = const EvidenceTag(
           section: 'Sec 4.6.3 · Table 3',
-          cor: 'COR 3: No Benefit',
-          loe: 'LOE B-R',
+          cor: 'Criteria Not Met',
+          loe: 'Sec 4.6.3',
           trials: 'WAKE-UP / EXTEND',
         );
       }
     } else if (window.isExtendedIvt4_5To9h) {
       // 4.5–6h AND 6–9h (both inside 4.5–9h extended perfusion IVT window)
-      if (hasLvoTarget && state.evtAvailable) {
+      if (hasAnyEvtTarget && state.evtAvailable) {
         ivtStatus = IvtDecisionStatus.outsideIvtWindow;
         ivtHeadline = '${window.shortLabel} LVO + Rapid EVT Available — Prioritize Direct EVT';
         ivtDetail =
-            'Sec 4.6.3 Rec 2 (EXTEND, COR 2a B-R) applies when NOT EVT-eligible; TIMELESS & CHABLIS-T II showed no functional benefit for 4.5–24h IVT before rapid EVT. If EVT is unavailable/delayed, toggle "EVT Unavailable" below to evaluate TRACE-III IVT (COR 2b B-R).';
+            'Sec 4.6.3 Rec 2 (EXTEND, COR 2a B-R) applies when NOT EVT-eligible; TIMELESS & CHABLIS-T II showed no functional benefit for 4.5–24h IVT before rapid EVT. If EVT is unavailable/delayed for anterior LVO (ICA/M1/M2), toggle "EVT Unavailable" below to evaluate TRACE-III IVT (COR 2b B-R).';
         ivtEvidence = const EvidenceTag(
           section: 'Sec 4.6.3 Recs 2–3 · Sec 4.7.1',
           cor: 'Prioritize EVT',
           loe: 'LOE B-R',
           trials: 'TIMELESS / CHABLIS-T II / TRACE-III',
           rationaleSummary:
-              'Beyond 4.5h, rapid EVT is prioritized over bridging IVT; TRACE-III (COR 2b) applies when EVT cannot be delivered.',
+              'Beyond 4.5h, rapid EVT is prioritized over bridging IVT; TRACE-III (COR 2b) applies to anterior LVO (ICA/M1/M2) when EVT cannot be delivered.',
+        );
+      } else if (hasBasilarOnly && !state.evtAvailable) {
+        ivtStatus = IvtDecisionStatus.outsideIvtWindow;
+        ivtHeadline = '${window.shortLabel} Basilar Occlusion — TRACE-III Not Applicable';
+        ivtDetail =
+            'TRACE-III (COR 2b) studied anterior circulation LVO (ICA/M1/M2) with perfusion mismatch and does not apply to basilar artery occlusion. Prioritize urgent transfer for basilar EVT (0–24h, COR 1 A for NIHSS ≥10).';
+        ivtEvidence = const EvidenceTag(
+          section: 'Sec 4.6.3 Rec 3 · Sec 4.7.3 Rec 1',
+          cor: 'Prioritize Basilar EVT',
+          loe: 'Sec 4.6.3 / 4.7.3',
+          trials: 'ATTENTION / BAOCHE / TRACE-III',
         );
       } else {
         imaging.add(
           ClinicalActionCard(
             title: 'STAT Automated Perfusion Imaging (CTP or MRI-PWI)',
-            detail: hasLvoTarget
-                ? 'Evaluate TRACE-III mismatch (ratio >1.8, mismatch volume [penumbra − core] >15 mL, core <70 mL) for 4.5–24h LVO IVT when EVT is unavailable (COR 2b B-R).'
+            detail: hasTraceIiiTarget
+                ? 'Evaluate TRACE-III anterior LVO mismatch (ratio >1.8, mismatch volume [penumbra − core] >15 mL, core <70 mL) for 4.5–24h IVT when EVT is unavailable (COR 2b B-R).'
                 : 'Required in 4.5–9h (non-EVT) to confirm salvageable penumbra (EXTEND: ratio >1.2, penumbra − core >10 mL, core <70 mL; Tmax >6s, rCBF <30%).',
             urgency: ActionUrgency.critical,
             evidence: EvidenceTag(
               section: 'Sec 3.2 Rec 7 · Sec 4.6.3 · Table 3',
-              cor: hasLvoTarget ? 'COR 2b' : 'COR 2a',
+              cor: hasTraceIiiTarget ? 'COR 2b' : 'COR 2a',
               loe: 'LOE B-R',
-              trials: hasLvoTarget ? 'TRACE-III' : 'EXTEND / ECASS-4 / EPITHET',
+              trials: hasTraceIiiTarget ? 'TRACE-III' : 'EXTEND / ECASS-4 / EPITHET',
             ),
           ),
         );
         if (state.advancedImaging == AdvancedImagingResult.notDone) {
           ivtStatus = IvtDecisionStatus.needsAdvancedImaging;
           ivtHeadline = 'Automated Perfusion Required for ${window.shortLabel} IVT';
-          ivtDetail = hasLvoTarget
-              ? 'EVT marked unavailable/delayed: obtain automated CTP/MRI-PWI to evaluate TRACE-III LVO mismatch (>15 mL, ratio >1.8, core <70 mL; COR 2b B-R).'
+          ivtDetail = hasTraceIiiTarget
+              ? 'EVT marked unavailable/delayed: obtain automated CTP/MRI-PWI to evaluate TRACE-III anterior LVO mismatch (>15 mL, ratio >1.8, core <70 mL; COR 2b B-R).'
               : 'Obtain automated CTP or MRI-PWI to evaluate 4.5–9h non-EVT salvageable penumbra (EXTEND: ratio >1.2, penumbra − core >10 mL, core <70 mL; COR 2a B-R).';
           ivtEvidence = EvidenceTag(
-            section: hasLvoTarget ? 'Sec 4.6.3 Rec 3 · Table 3' : 'Sec 4.6.3 Rec 2 · Table 3',
-            cor: hasLvoTarget ? 'COR 2b' : 'COR 2a',
+            section: hasTraceIiiTarget ? 'Sec 4.6.3 Rec 3 · Table 3' : 'Sec 4.6.3 Rec 2 · Table 3',
+            cor: hasTraceIiiTarget ? 'COR 2b' : 'COR 2a',
             loe: 'LOE B-R',
-            trials: hasLvoTarget ? 'TRACE-III' : 'EXTEND / ECASS-4 / EPITHET',
+            trials: hasTraceIiiTarget ? 'TRACE-III' : 'EXTEND / ECASS-4 / EPITHET',
             fdaLabelNote:
                 'Off-label per TNKase FDA Label (Rev 02/2025; approved 0–3h).',
           );
@@ -1200,23 +1281,33 @@ class StrokeDecisionEngine {
             ivtDetail =
                 'Salvageable penumbra confirmed in ${window.shortLabel}. Clear Tier 3 absolute contraindications below.';
             ivtEvidence = EvidenceTag(
-              section: hasLvoTarget ? 'Sec 4.6.3 Rec 3' : 'Sec 4.6.3 Rec 2',
-              cor: hasLvoTarget ? 'COR 2b' : 'COR 2a',
+              section: hasTraceIiiTarget ? 'Sec 4.6.3 Rec 3' : 'Sec 4.6.3 Rec 2',
+              cor: hasTraceIiiTarget ? 'COR 2b' : 'COR 2a',
               loe: 'LOE B-R',
-              trials: hasLvoTarget ? 'TRACE-III' : 'EXTEND',
+              trials: hasTraceIiiTarget ? 'TRACE-III' : 'EXTEND',
             );
-          } else if (hasLvoTarget && !state.evtAvailable) {
-            ivtStatus = IvtDecisionStatus.eligibleExtendedOrWakeUp;
-            ivtHeadline = 'IVT MAY BE CONSIDERED — ${window.shortLabel} LVO Without EVT (TRACE-III)';
+          } else if (missingIvtPrereqs.isNotEmpty) {
+            ivtStatus = IvtDecisionStatus.pendingInputs;
+            ivtHeadline = 'Mandatory Pre-IVT Prerequisites Pending';
             ivtDetail =
-                'LVO + salvageable penumbra (mismatch volume [penumbra − core] >15 mL, ratio >1.8, core <70 mL) when EVT is unavailable/delayed; administer IVT directed by thrombolysis experts.';
+                'Before IVT criteria can be met, confirm: ${missingIvtPrereqs.join(' AND ')}.';
+            ivtEvidence = const EvidenceTag(
+              section: 'Sec 3.2 Rec 1 · Sec 4.6.1 Rec 5',
+              cor: 'COR 1',
+              loe: 'LOE A / B-NR',
+            );
+          } else if (hasTraceIiiTarget && !state.evtAvailable) {
+            ivtStatus = IvtDecisionStatus.eligibleExtendedOrWakeUp;
+            ivtHeadline = 'IVT MAY BE CONSIDERED — ${window.shortLabel} Anterior LVO Without EVT (TRACE-III)';
+            ivtDetail =
+                'Anterior circulation LVO (ICA/M1/M2) + salvageable penumbra (mismatch volume [penumbra − core] >15 mL, ratio >1.8, core <70 mL) when EVT is unavailable/delayed; administer IVT directed by thrombolysis experts.';
             ivtEvidence = const EvidenceTag(
               section: 'Sec 4.6.3 Rec 3 · Table 3',
               cor: 'COR 2b',
               loe: 'LOE B-R',
               trials: 'TRACE-III',
               rationaleSummary:
-                  'TRACE-III (4.5–24h LVO without EVT) improved 90-day mRS 0–1 (33.0% vs 24.2%, RR 1.37). Uses mismatch volume (penumbra − core) >15 mL per supportive text p. e344.',
+                  'TRACE-III (4.5–24h anterior LVO without EVT) improved 90-day mRS 0–1 (33.0% vs 24.2%, RR 1.37). Uses mismatch volume (penumbra − core) >15 mL per supportive text p. e344.',
               fdaLabelNote:
                   'Off-label per TNKase FDA Label (Rev 02/2025; approved 0–3h). Flush dextrose lines with 0.9% NaCl before & after bolus.',
             );
@@ -1244,20 +1335,31 @@ class StrokeDecisionEngine {
               : 'No salvageable penumbra on automated perfusion (${state.advancedImaging.label}). Evaluate EVT below.';
           ivtEvidence = const EvidenceTag(
             section: 'Sec 4.6.3 Rec 2 · Table 3',
-            cor: 'COR 3: No Benefit',
-            loe: 'LOE B-R',
+            cor: 'Criteria Not Met',
+            loe: 'Sec 4.6.3',
             trials: 'EXTEND',
           );
         }
       }
     } else {
       // 9–24h window (LkwWindowCategory.h9To24)
-      if (hasLvoTarget && !state.evtAvailable) {
+      if (hasBasilarOnly && !state.evtAvailable) {
+        ivtStatus = IvtDecisionStatus.outsideIvtWindow;
+        ivtHeadline = '9–24h Basilar Occlusion — TRACE-III Does Not Apply';
+        ivtDetail =
+            'TRACE-III (COR 2b) studied anterior circulation LVO (ICA/M1/M2) with perfusion mismatch and does not apply to basilar artery occlusion. Prioritize urgent transfer for basilar EVT (0–24h, COR 1 A for NIHSS ≥10).';
+        ivtEvidence = const EvidenceTag(
+          section: 'Sec 4.6.3 Rec 3 · Sec 4.7.3 Rec 1',
+          cor: 'Prioritize Basilar EVT',
+          loe: 'Sec 4.6.3 / 4.7.3',
+          trials: 'ATTENTION / BAOCHE / TRACE-III',
+        );
+      } else if (hasTraceIiiTarget && !state.evtAvailable) {
         imaging.add(
           const ClinicalActionCard(
             title: 'STAT Automated Perfusion (CTP / MRI-PWI) — TRACE-III Protocol',
             detail:
-                'LVO in 9–24h when EVT is unavailable/delayed: verify mismatch volume (penumbra − core) >15 mL, ratio >1.8, core <70 mL (Tmax >6s, rCBF <30%).',
+                'Anterior LVO (ICA/M1/M2) in 9–24h when EVT is unavailable/delayed: verify mismatch volume (penumbra − core) >15 mL, ratio >1.8, core <70 mL (Tmax >6s, rCBF <30%).',
             urgency: ActionUrgency.critical,
             evidence: EvidenceTag(
               section: 'Sec 3.2 Rec 7 · Sec 4.6.3 Rec 3 · Table 3',
@@ -1269,9 +1371,9 @@ class StrokeDecisionEngine {
         );
         if (state.advancedImaging == AdvancedImagingResult.notDone) {
           ivtStatus = IvtDecisionStatus.needsAdvancedImaging;
-          ivtHeadline = 'Perfusion Imaging Needed — 9–24h LVO Without EVT (TRACE-III)';
+          ivtHeadline = 'Perfusion Imaging Needed — 9–24h Anterior LVO Without EVT (TRACE-III)';
           ivtDetail =
-              'EVT is unavailable/delayed. Obtain automated CTP or MRI-PWI to evaluate 4.5–24h LVO IVT (mismatch volume >15 mL, ratio >1.8, core <70 mL; COR 2b B-R).';
+              'EVT is unavailable/delayed. Obtain automated CTP or MRI-PWI to evaluate 4.5–24h anterior LVO IVT (mismatch volume >15 mL, ratio >1.8, core <70 mL; COR 2b B-R).';
           ivtEvidence = const EvidenceTag(
             section: 'Sec 4.6.3 Rec 3 · Table 3',
             cor: 'COR 2b',
@@ -1285,25 +1387,35 @@ class StrokeDecisionEngine {
             ivtStatus = IvtDecisionStatus.pendingInputs;
             ivtHeadline = 'TRACE-III Mismatch Positive — Clear Table 8 Contraindications';
             ivtDetail =
-                'LVO + salvageable penumbra without EVT in 9–24h. Clear Tier 3 absolute contraindications below.';
+                'Anterior LVO + salvageable penumbra without EVT in 9–24h. Clear Tier 3 absolute contraindications below.';
             ivtEvidence = const EvidenceTag(
               section: 'Sec 4.6.3 Rec 3 · Table 3',
               cor: 'COR 2b',
               loe: 'LOE B-R',
               trials: 'TRACE-III',
             );
+          } else if (missingIvtPrereqs.isNotEmpty) {
+            ivtStatus = IvtDecisionStatus.pendingInputs;
+            ivtHeadline = 'Mandatory Pre-IVT Prerequisites Pending';
+            ivtDetail =
+                'Before IVT criteria can be met, confirm: ${missingIvtPrereqs.join(' AND ')}.';
+            ivtEvidence = const EvidenceTag(
+              section: 'Sec 3.2 Rec 1 · Sec 4.6.1 Rec 5',
+              cor: 'COR 1',
+              loe: 'LOE A / B-NR',
+            );
           } else {
             ivtStatus = IvtDecisionStatus.eligibleExtendedOrWakeUp;
-            ivtHeadline = 'IVT MAY BE CONSIDERED — 9–24h LVO Without EVT (TRACE-III)';
+            ivtHeadline = 'IVT MAY BE CONSIDERED — 9–24h Anterior LVO Without EVT (TRACE-III)';
             ivtDetail =
-                'LVO + salvageable penumbra (mismatch volume [penumbra − core] >15 mL, ratio >1.8, core <70 mL) when EVT cannot be performed (or is delayed), directed by thrombolysis experts.';
+                'Anterior circulation LVO (ICA/M1/M2) + salvageable penumbra (mismatch volume [penumbra − core] >15 mL, ratio >1.8, core <70 mL) when EVT cannot be performed (or is delayed), directed by thrombolysis experts.';
             ivtEvidence = const EvidenceTag(
               section: 'Sec 4.6.3 Rec 3 · Table 3',
               cor: 'COR 2b',
               loe: 'LOE B-R',
               trials: 'TRACE-III (vs neutral TIMELESS / CHABLIS-T II)',
               rationaleSummary:
-                  'TRACE-III showed 33.0% vs 24.2% 90-day mRS 0–1 (RR 1.37) with TNK in 4.5–24h LVO when EVT was unavailable. Uses mismatch volume (penumbra − core) >15 mL per supportive text p. e344.',
+                  'TRACE-III showed 33.0% vs 24.2% 90-day mRS 0–1 (RR 1.37) with TNK in 4.5–24h anterior LVO (ICA/M1/M2) when EVT was unavailable. Uses mismatch volume (penumbra − core) >15 mL per supportive text p. e344.',
               fdaLabelNote:
                   'Off-label per TNKase FDA Label (Rev 02/2025; approved 0–3h). Flush dextrose lines with 0.9% NaCl before & after bolus.',
             );
@@ -1315,8 +1427,8 @@ class StrokeDecisionEngine {
               'Automated perfusion does not meet TRACE-III mismatch criteria. Focus on transfer/medical optimization.';
           ivtEvidence = const EvidenceTag(
             section: 'Sec 4.6.3 Rec 3',
-            cor: 'COR 3: No Benefit',
-            loe: 'LOE B-R',
+            cor: 'Criteria Not Met',
+            loe: 'Sec 4.6.3',
             trials: 'TRACE-III',
           );
         }
@@ -1324,14 +1436,14 @@ class StrokeDecisionEngine {
         ivtStatus = IvtDecisionStatus.outsideIvtWindow;
         ivtHeadline = 'Late Window (9–24h) — Standard / 9h IVT Window Elapsed';
         ivtDetail =
-            'Prioritize EVT evaluation if LVO is present. If LVO is confirmed and EVT is unavailable or delayed, toggle "EVT Unavailable" below to evaluate TRACE-III 4.5–24h IVT (COR 2b B-R).';
+            'Prioritize EVT evaluation if LVO is present. If anterior circulation LVO (ICA/M1/M2) is confirmed and EVT is unavailable or delayed, toggle "EVT Unavailable" below to evaluate TRACE-III 4.5–24h IVT (COR 2b B-R).';
         ivtEvidence = const EvidenceTag(
           section: 'Sec 4.6.3 Rec 3 · Sec 4.7.2',
           cor: 'Prioritize EVT',
           loe: 'LOE A',
           trials: 'DAWN / DEFUSE-3 / TRACE-III',
           rationaleSummary:
-              'Beyond 9h, IVT is only considered (COR 2b B-R) for LVO with salvageable penumbra when EVT cannot be delivered (TRACE-III).',
+              'Beyond 9h, IVT is only considered (COR 2b B-R) for anterior LVO (ICA/M1/M2) with salvageable penumbra when EVT cannot be delivered (TRACE-III).',
         );
       }
     }
@@ -1378,9 +1490,9 @@ class StrokeDecisionEngine {
     if (isIvtNowEligible && isEvtNowCandidate) {
       nextSteps.add(
         const ClinicalActionCard(
-          title: 'Bridging IVT + EVT — Give IVT & Proceed Directly to Angio',
+          title: 'Bridging IVT + EVT — 2026 Guideline: IVT + Direct Angio (Do Not Delay EVT)',
           detail:
-              'Do NOT skip IVT when eligible for both IVT and EVT (IRIS: significant benefit ≤2h 20m), and do NOT delay EVT to observe clinical response after IVT (HERMES).',
+              'Do NOT skip IVT when criteria for both IVT and EVT are met (IRIS: significant benefit ≤2h 20m), and do NOT delay EVT to observe clinical response after IVT (HERMES).',
           urgency: ActionUrgency.critical,
           evidence: EvidenceTag(
             section: 'Sec 4.7.1 Recs 1–2',
@@ -1445,8 +1557,8 @@ class StrokeDecisionEngine {
           urgency: ActionUrgency.caution,
           evidence: EvidenceTag(
             section: 'Sec 4.3 Recs 6, 9, 10',
-            cor: 'COR 2a / 3: Harm',
-            loe: 'LOE A',
+            cor: 'COR 2a (B-NR) · Harm <140 (A)',
+            loe: '',
             trials: 'BP-TARGET / BEST-II / ENCHANTED2/MT / OPTIMAL-BP',
           ),
         ),
@@ -1471,19 +1583,35 @@ class StrokeDecisionEngine {
       );
     }
 
-    // Post-IVT Antithrombotic Guardrail (Sec 4.8 Recs 17–18, Sec 4.9 Rec 5)
+    // Post-IVT Antithrombotic Guardrail & Emergency Complication Protocols (Tables 5–7)
     if (isIvtNowEligible) {
       nextSteps.add(
         const ClinicalActionCard(
           title: 'Post-IVT Monitoring & 24h Antithrombotic Guardrails',
           detail:
-              'Hold aspirin/anticoagulants for 24h until follow-up CT/MRI excludes ICH (Table 7; IV aspirin ≤90m is COR 3: Harm, ARTIS; adjunctive eptifibatide/argatroban COR 3: No Benefit, MOST). Monitor BP & neuro exam q15m ×2h, q30m ×6h, q1h ×16h. Keep angioedema & sICH protocols (Tables 5–6) immediately ready (COR 1 B-NR).',
+              '• Hold aspirin/anticoagulants for 24h until follow-up CT/MRI excludes ICH (Table 7; IV aspirin ≤90m is COR 3: Harm, ARTIS; adjunctive eptifibatide/argatroban COR 3: No Benefit, MOST).\n'
+              '• Monitor BP & neuro exam q15m ×2h, q30m ×6h, q1h ×16h.\n'
+              '• Keep angioedema & sICH emergency protocols (2026 Tables 5–6 below) immediately ready (COR 1 B-NR).',
           urgency: ActionUrgency.recommended,
           evidence: EvidenceTag(
             section: 'Table 5–7 · Sec 4.6.1 Rec 3 · Sec 4.8 Recs 2, 17–18',
-            cor: 'COR 1 / 3: Harm',
-            loe: 'LOE B-R',
+            cor: 'COR 1 (B-NR) · Harm IV ASA (B-R)',
+            loe: '',
             trials: 'ARTIS / MOST / ARAIS',
+          ),
+        ),
+      );
+      nextSteps.add(
+        const ClinicalActionCard(
+          title: 'Emergency IVT Complication Protocols (2026 Tables 5 & 6)',
+          detail:
+              '• Table 5 — Symptomatic ICH Post-IVT: Stop infusion; STAT NCCT; CBC, PT/INR, aPTT, fibrinogen, type & cross; Cryoprecipitate 10 U IV over 10–30 min (target fibrinogen ≥150 mg/dL); Tranexamic acid 1000 mg IV over 10 min (or ε-aminocaproic acid 4–5 g IV); STAT Hematology & Neurosurgery consults.\n'
+              '• Table 6 — Orolingual Angioedema: Maintain airway (early awake fiberoptic intubation if tongue, uvula, or larynx involved); stop IVT & hold ACEi; Methylprednisolone 125 mg IV + Diphenhydramine 50 mg IV + Famotidine 20 mg IV; Epinephrine 0.1% 0.3 mL SC or 0.5 mg nebulized; Icatibant 30 mg SC if refractory.',
+          urgency: ActionUrgency.critical,
+          evidence: EvidenceTag(
+            section: '2026 Tables 5 & 6 · Sec 4.6.1 Rec 3',
+            cor: 'COR 1 (Preparedness)',
+            loe: 'LOE B-NR',
           ),
         ),
       );
@@ -1622,21 +1750,36 @@ class StrokeDecisionEngine {
       ));
     }
     if (m2.isNotEmpty) {
-      final res = _evaluateSingleAdultEvtTerritory(
-        latestNihss: latestNihss,
-        window: window,
-        state: state,
-        occlusion: state.m2IsDominant
-            ? VesselOcclusionType.dominantProxM2
-            : VesselOcclusionType.nondominantOrDistalMevo,
-      );
-      territoryResults.add((
-        territoryLabel: m2.map(CtaVesselCatalog.displayLabel).join(', '),
-        status: res.status,
-        headline: res.headline,
-        detail: res.detail,
-        evidence: res.evidence,
-      ));
+      if (state.m2Dominance == null) {
+        territoryResults.add((
+          territoryLabel: m2.map(CtaVesselCatalog.displayLabel).join(', '),
+          status: EvtDecisionStatus.pendingSelectionCriteria,
+          headline: 'Confirm M2 Dominance (Dominant Proximal ≥50% MCA vs Nondominant)',
+          detail:
+              'Select whether the occluded M2 is dominant proximal (≥50% MCA territory → COR 2a B-NR within 0–6h) or nondominant/codominant (→ COR 3: No Benefit A; ESCAPE-MeVO / DISTAL).',
+          evidence: const EvidenceTag(
+            section: 'Sec 4.7.2 Recs 7–8 · Figure 3',
+            cor: 'COR 2a / COR 3: No Benefit',
+            loe: 'LOE B-NR / A',
+          ),
+        ));
+      } else {
+        final res = _evaluateSingleAdultEvtTerritory(
+          latestNihss: latestNihss,
+          window: window,
+          state: state,
+          occlusion: state.m2Dominance == true
+              ? VesselOcclusionType.dominantProxM2
+              : VesselOcclusionType.nondominantOrDistalMevo,
+        );
+        territoryResults.add((
+          territoryLabel: m2.map(CtaVesselCatalog.displayLabel).join(', '),
+          status: res.status,
+          headline: res.headline,
+          detail: res.detail,
+          evidence: res.evidence,
+        ));
+      }
     }
     if (distalMevo.isNotEmpty) {
       final res = _evaluateSingleAdultEvtTerritory(
@@ -1764,7 +1907,39 @@ class StrokeDecisionEngine {
       );
     }
 
-    final isLowNihss = latestNihss != null && latestNihss < 6;
+    // Gate ALL EVT target vessels (Anterior LVO, Dominant M2, Basilar) on LKW
+    // time window and NIHSS score so COR 1 A is never declared while required
+    // selection criteria remain unset.
+    if (window == null) {
+      return (
+        status: EvtDecisionStatus.pendingSelectionCriteria,
+        headline: 'Select LKW Time Window to Determine EVT Class',
+        detail:
+            'Set Last Known Well or categorical time window in the Clock tab (0–6h vs 6–24h vs >24h) to apply exact 2026 Figure 3 EVT criteria.',
+        evidence: const EvidenceTag(
+          section: 'Sec 4.7.2–4.7.3 · Figure 3',
+          cor: 'Additional Criteria Needed',
+          loe: 'Sec 4.7',
+        ),
+      );
+    }
+
+    if (latestNihss == null) {
+      return (
+        status: EvtDecisionStatus.pendingSelectionCriteria,
+        headline: 'Enter NIHSS Score to Determine EVT Recommendation',
+        detail: occlusion == VesselOcclusionType.basilarPosterior
+            ? '2026 Basilar EVT recommendations depend on NIHSS: ≥10 (COR 1 A), 6–9 (COR 2b B-R), <6 (IDD). Score NIHSS before finalizing EVT class.'
+            : 'All graded 2026 adult anterior-LVO and dominant M2 EVT recommendations require NIHSS ≥6 (NIHSS <6 is IDD). Score NIHSS before finalizing EVT class.',
+        evidence: const EvidenceTag(
+          section: 'Sec 4.7.2–4.7.3 · Figure 3',
+          cor: 'Additional Criteria Needed',
+          loe: 'Sec 4.7',
+        ),
+      );
+    }
+
+    final isLowNihss = latestNihss < 6;
 
     // Basilar Artery Occlusion (Sec 4.7.3 Recs 1–2 & Figure 2/3)
     if (occlusion == VesselOcclusionType.basilarPosterior) {
@@ -1823,7 +1998,7 @@ class StrokeDecisionEngine {
           ),
         );
       }
-      if (latestNihss != null && latestNihss >= 6 && latestNihss <= 9) {
+      if (latestNihss >= 6 && latestNihss <= 9) {
         return (
           status: EvtDecisionStatus.candidateBasilarPosterior,
           headline: 'Basilar EVT (NIHSS 6–9, 0–24h) — Effectiveness Not Well Established',
@@ -1843,7 +2018,7 @@ class StrokeDecisionEngine {
         status: EvtDecisionStatus.candidateBasilarPosterior,
         headline: 'EVT RECOMMENDED — Basilar Artery Occlusion (0–24h, NIHSS ≥10)',
         detail:
-            'Basilar artery occlusion within 0–24h, baseline mRS 0–1, PC-ASPECTS ≥6, and NIHSS ≥10${latestNihss == null ? " (confirm NIHSS ≥10)" : ""}: EVT is strongly recommended to improve functional outcome and reduce mortality.',
+            'Basilar artery occlusion within 0–24h, baseline mRS 0–1, PC-ASPECTS ≥6, and NIHSS ≥10: EVT is strongly recommended to improve functional outcome and reduce mortality.',
         evidence: const EvidenceTag(
           section: 'Sec 4.7.3 Rec 1 · Figure 2 & 3',
           cor: 'COR 1',
@@ -1867,19 +2042,6 @@ class StrokeDecisionEngine {
             section: 'Sec 4.7.2 Rec 7 · Knowledge Gaps',
             cor: 'IDD',
             loe: 'Knowledge Gap',
-          ),
-        );
-      }
-      if (window == null) {
-        return (
-          status: EvtDecisionStatus.pendingSelectionCriteria,
-          headline: 'Set Time Window for Dominant Proximal M2 Evaluation',
-          detail:
-              'Dominant proximal M2 (supplying ≥50% of MCA territory) is COR 2a B-NR within 0–6h and IDD beyond 6h.',
-          evidence: const EvidenceTag(
-            section: 'Sec 4.7.2 Rec 7 · Figure 3',
-            cor: 'COR 2a (0–6h)',
-            loe: 'LOE B-NR',
           ),
         );
       }
@@ -1911,11 +2073,24 @@ class StrokeDecisionEngine {
           ),
         );
       }
+      if (aspectsBand == AspectsBand.unknown) {
+        return (
+          status: EvtDecisionStatus.pendingSelectionCriteria,
+          headline: 'Select NCCT ASPECTS Band (≥6 vs <6) for Dominant M2 EVT',
+          detail:
+              'Rec 4.7.2.7 (COR 2a B-NR) requires ASPECTS ≥6 (ASPECTS <6 is IDD). Confirm NCCT ASPECTS above before finalizing EVT class.',
+          evidence: const EvidenceTag(
+            section: 'Sec 4.7.2 Rec 7 · Figure 3',
+            cor: 'Additional Criteria Needed',
+            loe: 'Sec 4.7.2',
+          ),
+        );
+      }
       return (
         status: EvtDecisionStatus.candidateDominantM2,
         headline: 'EVT REASONABLE — Dominant Proximal M2 (0–6h, COR 2a)',
         detail:
-            'Dominant proximal M2 (supplying ≥50% of MCA territory — not left/right hemisphere dominance), 0–6h, mRS 0–1, NIHSS ≥6, ASPECTS ≥6${aspectsBand == AspectsBand.unknown ? " (confirm ASPECTS ≥6)" : ""}: EVT is reasonable, though benefits are uncertain.',
+            'Dominant proximal M2 (supplying ≥50% of MCA territory — not left/right hemisphere dominance), 0–6h, mRS 0–1, NIHSS ≥6, ASPECTS ≥6: EVT is reasonable, though benefits are uncertain.',
         evidence: const EvidenceTag(
           section: 'Sec 4.7.2 Rec 7 · Figure 3',
           cor: 'COR 2a',
@@ -1944,20 +2119,6 @@ class StrokeDecisionEngine {
       );
     }
 
-    if (window == null) {
-      return (
-        status: EvtDecisionStatus.pendingSelectionCriteria,
-        headline: 'Set Time Window to Finalize Anterior LVO EVT Eligibility',
-        detail:
-            'Set Last Known Well or manual time window in the Clock tab (0–6h vs 6–24h) to apply exact 2026 Figure 3 ASPECTS and pre-stroke mRS rules.',
-        evidence: const EvidenceTag(
-          section: 'Sec 4.7.2 Recs 1–6',
-          cor: 'COR 1',
-          loe: 'LOE A',
-        ),
-      );
-    }
-
     if (window.isEarlyEvt0To6h) {
       // 0–6h Anterior LVO
       switch (state.preStrokeMrs) {
@@ -1974,6 +2135,19 @@ class StrokeDecisionEngine {
             ),
           );
         case PreStrokeMrsBand.mrs2:
+          if (aspectsBand == AspectsBand.unknown) {
+            return (
+              status: EvtDecisionStatus.pendingSelectionCriteria,
+              headline: 'Select NCCT ASPECTS Band (6–10 vs <6) for mRS 2 EVT',
+              detail:
+                  'Rec 4.7.2.5 (0–6h, prestroke mRS 2, COR 2a B-NR) requires ASPECTS ≥6 (ASPECTS <6 is IDD). Confirm NCCT ASPECTS above.',
+              evidence: const EvidenceTag(
+                section: 'Sec 4.7.2 Rec 5 · Figure 3',
+                cor: 'Additional Criteria Needed',
+                loe: 'Sec 4.7.2',
+              ),
+            );
+          }
           if (aspectsBand == AspectsBand.largeCore3To5 ||
               aspectsBand == AspectsBand.veryLarge0To2) {
             return (
@@ -1992,7 +2166,7 @@ class StrokeDecisionEngine {
             status: EvtDecisionStatus.candidateEarlyWindow,
             headline: 'EVT REASONABLE — Anterior LVO (0–6h, Prestroke mRS 2, ASPECTS ≥6)',
             detail:
-                'ICA/M1 occlusion within 0–6h, NIHSS ≥6, ASPECTS ≥6${aspectsBand == AspectsBand.unknown ? " (confirm ASPECTS ≥6)" : ""}, prestroke mRS 2: EVT is reasonable to improve functional outcomes and reduce accumulated disability.',
+                'ICA/M1 occlusion within 0–6h, NIHSS ≥6, ASPECTS ≥6, prestroke mRS 2: EVT is reasonable to improve functional outcomes and reduce accumulated disability.',
             evidence: const EvidenceTag(
               section: 'Sec 4.7.2 Rec 5 · Figure 3',
               cor: 'COR 2a',
@@ -2003,6 +2177,19 @@ class StrokeDecisionEngine {
             ),
           );
         case PreStrokeMrsBand.mrs3To4:
+          if (aspectsBand == AspectsBand.unknown) {
+            return (
+              status: EvtDecisionStatus.pendingSelectionCriteria,
+              headline: 'Select NCCT ASPECTS Band (6–10 vs <6) for mRS 3–4 EVT',
+              detail:
+                  'Rec 4.7.2.6 (0–6h, prestroke mRS 3–4, COR 2b B-NR) requires ASPECTS ≥6 (ASPECTS <6 is IDD). Confirm NCCT ASPECTS above.',
+              evidence: const EvidenceTag(
+                section: 'Sec 4.7.2 Rec 6 · Figure 3',
+                cor: 'Additional Criteria Needed',
+                loe: 'Sec 4.7.2',
+              ),
+            );
+          }
           if (aspectsBand == AspectsBand.largeCore3To5 ||
               aspectsBand == AspectsBand.veryLarge0To2) {
             return (
@@ -2021,7 +2208,7 @@ class StrokeDecisionEngine {
             status: EvtDecisionStatus.candidateEarlyWindow,
             headline: 'EVT MIGHT BE REASONABLE — Anterior LVO (0–6h, mRS 3–4, ASPECTS ≥6)',
             detail:
-                'ICA/M1 occlusion within 0–6h, NIHSS ≥6, ASPECTS ≥6${aspectsBand == AspectsBand.unknown ? " (confirm ASPECTS ≥6)" : ""}, prestroke mRS 3–4: EVT might be reasonable to reduce accumulated disability (shared decision-making advised).',
+                'ICA/M1 occlusion within 0–6h, NIHSS ≥6, ASPECTS ≥6, prestroke mRS 3–4: EVT might be reasonable to reduce accumulated disability (shared decision-making advised).',
             evidence: const EvidenceTag(
               section: 'Sec 4.7.2 Rec 6 · Figure 3',
               cor: 'COR 2b',
@@ -2032,6 +2219,19 @@ class StrokeDecisionEngine {
             ),
           );
         case PreStrokeMrsBand.mrs0To1:
+          if (aspectsBand == AspectsBand.unknown) {
+            return (
+              status: EvtDecisionStatus.pendingSelectionCriteria,
+              headline: 'Select NCCT ASPECTS Band (6–10 vs 3–5 vs 0–2) for EVT',
+              detail:
+                  '2026 Figure 3 distinguishes 0–6h Anterior LVO by ASPECTS: 3–10 is COR 1 A, whereas ASPECTS 0–2 is COR 2a B-R and strictly requires age <80 & no significant mass effect (LASTE). Confirm NCCT ASPECTS above.',
+              evidence: const EvidenceTag(
+                section: 'Sec 4.7.2 Recs 1, 4 · Figure 3',
+                cor: 'Additional Criteria Needed',
+                loe: 'Sec 4.7.2',
+              ),
+            );
+          }
           if (aspectsBand == AspectsBand.veryLarge0To2) {
             // ENFORCE Rec 4.7.2.4: age <80 & no significant mass effect!
             if (state.largeCoreEligibleProfile == null) {
@@ -2097,7 +2297,7 @@ class StrokeDecisionEngine {
             status: EvtDecisionStatus.candidateEarlyWindow,
             headline: 'EVT RECOMMENDED — Early Window Anterior LVO (0–6h, ASPECTS 6–10)',
             detail:
-                'ICA/M1 occlusion within 0–6h, mRS 0–1, NIHSS ≥6, ASPECTS 3–10${aspectsBand == AspectsBand.unknown ? " (confirm ASPECTS)" : ""}: EVT strongly recommended to improve functional outcomes and reduce mortality. Perfusion imaging is NOT required in <6h.',
+                'ICA/M1 occlusion within 0–6h, mRS 0–1, NIHSS ≥6, ASPECTS 6–10: EVT strongly recommended to improve functional outcomes and reduce mortality. Perfusion imaging is NOT required in <6h.',
             evidence: const EvidenceTag(
               section: 'Sec 4.7.2 Rec 1 · Figure 3',
               cor: 'COR 1',
@@ -2121,6 +2321,20 @@ class StrokeDecisionEngine {
           section: 'Sec 4.7.2 · Figure 3',
           cor: 'IDD',
           loe: 'Knowledge Gap',
+        ),
+      );
+    }
+
+    if (aspectsBand == AspectsBand.unknown) {
+      return (
+        status: EvtDecisionStatus.pendingSelectionCriteria,
+        headline: 'Select NCCT ASPECTS Band (6–10 vs 3–5 vs 0–2) for Late EVT',
+        detail:
+            '2026 Figure 3 distinguishes 6–24h Anterior LVO by ASPECTS: 6–10 is COR 1 A, 3–5 requires age <80 & no significant mass effect (COR 1 A), and 0–2 is IDD. Confirm NCCT ASPECTS above.',
+        evidence: const EvidenceTag(
+          section: 'Sec 4.7.2 Recs 2–3 · Figure 3',
+          cor: 'Additional Criteria Needed',
+          loe: 'Sec 4.7.2',
         ),
       );
     }
@@ -2185,12 +2399,12 @@ class StrokeDecisionEngine {
       );
     }
 
-    // 6–24h ASPECTS 6–10 (or unknown)
+    // 6–24h ASPECTS 6–10
     return (
       status: EvtDecisionStatus.candidateExtendedWindow,
       headline: 'EVT RECOMMENDED — Late Window Anterior LVO (6–24h, ASPECTS 6–10)',
       detail:
-          'ICA/M1 occlusion 6–24h${window == LkwWindowCategory.wakeUpUnknown ? " (wake-up/unknown)" : ""}, mRS 0–1, NIHSS ≥6, ASPECTS ≥6${aspectsBand == AspectsBand.unknown ? " (confirm ASPECTS ≥6)" : ""}: EVT is strongly recommended (COR 1 A). Perfusion imaging (CTP/MRI-PWI) is adjunctive (COR 2a A, Sec 3.2.9) and no longer strictly required.',
+          'ICA/M1 occlusion 6–24h${window == LkwWindowCategory.wakeUpUnknown ? " (wake-up/unknown)" : ""}, mRS 0–1, NIHSS ≥6, ASPECTS 6–10: EVT is strongly recommended (COR 1 A). Perfusion imaging (CTP/MRI-PWI) is adjunctive (COR 2a A, Sec 3.2.9) and no longer strictly required.',
       evidence: const EvidenceTag(
         section: 'Sec 4.7.2 Rec 2 · Sec 3.2 Rec 9 · Figure 3',
         cor: 'COR 1',
@@ -2207,14 +2421,51 @@ class StrokeDecisionEngine {
     required LkwWindowCategory? window,
   }) {
     final isNihssLe3 = latestNihss <= 3;
-    final isWithin24h = window == null || window != LkwWindowCategory.over24h;
+    final isKnownWithin24h = window == LkwWindowCategory.under4_5h ||
+        window == LkwWindowCategory.h4_5To6 ||
+        window == LkwWindowCategory.h6To9 ||
+        window == LkwWindowCategory.h9To24;
 
-    if (isNihssLe3 && isWithin24h) {
+    if (window == LkwWindowCategory.wakeUpUnknown || window == null) {
+      return const ClinicalActionCard(
+        title: 'Early DAPT Pathway — Confirm LKN Window (≤24h vs 24–72h)',
+        detail:
+            '• Confirm LKN ≤24h for CHANCE / POINT (Clopidogrel + Aspirin × 21d, COR 1 A for NIHSS ≤3) or THALES (Ticagrelor + Aspirin × 30d, COR 2b B-R for NIHSS ≤5).\n'
+            '• Confirm LKN 24–72h + presumed atherosclerosis (≥50% stenosis) for INSPIRES (Clopidogrel + Aspirin × 21d, COR 2a B-R for NIHSS ≤5).\n'
+            '• If outside DAPT criteria: Single Antiplatelet Therapy (SAPT, COR 1 A; IST/CAST). Avoid triple antiplatelets (COR 3: Harm).',
+        urgency: ActionUrgency.recommended,
+        evidence: EvidenceTag(
+          section: 'Sec 4.8 Recs 1, 10, 12–15 · Figure 4',
+          cor: 'COR 1 / 2a (If Criteria Met)',
+          loe: 'LOE A / B-R',
+          trials: 'CHANCE / POINT / INSPIRES / THALES',
+        ),
+      );
+    }
+
+    if (window == LkwWindowCategory.over24h) {
+      return const ClinicalActionCard(
+        title: 'Antiplatelet Pathway (>24h) — INSPIRES (24–72h Athero) vs SAPT',
+        detail:
+            '• INSPIRES applies ONLY if LKN is 24–72h AND presumed atherosclerotic cause (≥50% stenosis) with NIHSS ≤5: Clopidogrel (300 mg load then 75 mg/d) + Aspirin × 21 days followed by SAPT (COR 2a B-R).\n'
+            '• Otherwise (>72h or non-atherosclerotic): initiate Single Antiplatelet Therapy (SAPT — e.g., Aspirin, COR 1 A; IST/CAST).\n'
+            '• Severe 70%–99% symptomatic ICAS within ≤30 d: consider ASA + Clopidogrel up to 90 d (2021 SecPrev §5.1.1.2 · COR 2a B-NR; SAMMPRIS). Avoid triple antiplatelets (COR 3: Harm).',
+        urgency: ActionUrgency.recommended,
+        evidence: EvidenceTag(
+          section: 'Sec 4.8 Recs 1, 10, 14 · Figure 4',
+          cor: 'COR 2a (24–72h Athero) / COR 1 (SAPT)',
+          loe: 'LOE B-R / A',
+          trials: 'INSPIRES / IST / CAST / SAMMPRIS',
+        ),
+      );
+    }
+
+    if (isNihssLe3 && isKnownWithin24h) {
       return const ClinicalActionCard(
         title: 'Early DAPT Pathway — Minor Non-Disabling AIS (Table 9)',
         detail:
             '• Primary (NIHSS ≤3, <24h, noncardioembolic): Clopidogrel (300–600 mg load then 75 mg/d) + Aspirin × 21 days followed by SAPT (COR 1 A; CHANCE / POINT).\n'
-            '• Alternative (<24h, NIHSS ≤5): Ticagrelor (180 mg load then 90 mg BID) + Aspirin × 30 days (COR 2b B-R; THALES), or × 21d if CYP2C19 LoF allele (COR 2b B-R; CHANCE 2).\n'
+            '• Alternative (<24h, NIHSS ≤5): Ticagrelor (180 mg load then 90 mg BID) + Aspirin × 30 days (COR 2b B-R; THALES — NIHSS ≤5 or ABCD2 ≥6 / ≥50% stenosis), or × 21d if CYP2C19 LoF allele (COR 2b B-R; CHANCE 2).\n'
             '• Avoid triple antiplatelet therapy (COR 3: Harm B-R; TARDIS).',
         urgency: ActionUrgency.recommended,
         evidence: EvidenceTag(
@@ -2229,9 +2480,9 @@ class StrokeDecisionEngine {
     }
 
     return const ClinicalActionCard(
-      title: 'Early DAPT Pathway — NIHSS 4–5 or 24–72h Athero (Table 9)',
+      title: 'Early DAPT Pathway — NIHSS 4–5 (<24h, Table 9)',
       detail:
-          '• NIHSS 4–5 (<24h) OR NIHSS ≤5 (24–72h) with presumed atherosclerosis (≥50% stenosis): Clopidogrel (300 mg load then 75 mg/d) + Aspirin × 21 days followed by SAPT (COR 2a B-R; INSPIRES).\n'
+          '• NIHSS 4–5 (<24h) with presumed atherosclerosis (≥50% stenosis): Clopidogrel (300 mg load then 75 mg/d) + Aspirin × 21 days followed by SAPT (COR 2a B-R; INSPIRES).\n'
           '• Alternative (<24h, NIHSS ≤5): Ticagrelor (180 mg load then 90 mg BID) + Aspirin × 30 days (COR 2b B-R; THALES).\n'
           '• Without athero/criteria: Aspirin within 48h (COR 1 A; IST/CAST). Avoid triple antiplatelets (COR 3: Harm).',
       urgency: ActionUrgency.recommended,
@@ -2247,10 +2498,10 @@ class StrokeDecisionEngine {
   DecisionEvaluation _buildAdultIchStopGate(CaseDecisionState state) {
     final bpGuidance = evaluateIchPeakBp(state.ichPeakSbpRange);
     final bpTitle = state.ichPeakSbpRange == IchPeakSbpRange.unknown
-        ? 'Acute BP Target: 130–140 mm Hg (2025 HTN COR 2a A) — AVOID <130 mm Hg'
+        ? 'Acute BP Target: 130 to <140 mm Hg (2025 HTN COR 2a A) — AVOID <130 mm Hg'
         : bpGuidance.headline;
     final bpDetail = state.ichPeakSbpRange == IchPeakSbpRange.unknown
-        ? 'Mild-to-moderate ICH (SBP 150–220): lower SBP smoothly to target 130–140 mm Hg (2025 AHA/ACC HTN COR 2a LOE A; 2022 ICH target 140 / 130–150 mm Hg), starting ≤2 h, reaching target ≤1 h, and maintaining ≥7 days. Avoid peaks/variability (COR 2a B-NR), venous vasodilators (nitroglycerin), and >60 mm Hg/1 h drops. HARD FLOOR: acute SBP <130 mm Hg is HARMFUL (COR 3: Harm B-R).'
+        ? 'Mild-to-moderate ICH (SBP 150–220): lower SBP smoothly to target 130 to <140 mm Hg (2025 AHA/ACC HTN COR 2a LOE A; 2022 ICH target 140 / 130–150 mm Hg), starting ≤2 h, reaching target ≤1 h, and maintaining ≥7 days. Avoid peaks/variability (COR 2a B-NR), venous vasodilators (nitroglycerin), and >60 mm Hg/1 h drops. HARD FLOOR: acute SBP <130 mm Hg is HARMFUL (COR 3: Harm · LOE B-R).'
         : bpGuidance.detail;
 
     return DecisionEvaluation(
@@ -2263,11 +2514,11 @@ class StrokeDecisionEngine {
           'ABORT IV thrombolysis and ischemic EVT immediately. Transition to the 2022 AHA/ASA Spontaneous ICH & 2025 AHA/ACC HTN Acute ICH Protocol below.',
       ivtEvidence: const EvidenceTag(
         section: '2026 Table 8 · 2022 AHA/ASA ICH · 2025 AHA/ACC HTN §5.3.9.1',
-        cor: 'COR 3: Harm (IVT)',
-        loe: 'LOE B-NR',
+        cor: 'Absolute Contraindication',
+        loe: 'Table 8',
         trials: 'INTERACT2 / ATACH-2 / INCH / PATCH',
         rationaleSummary:
-            'Acute ICH is an absolute IVT exclusion. Immediate stabilization focuses on smooth BP control (target 130–140, avoid <130 & >60/1h drops), rapid anticoagulation reversal, CTA±CTV, and neurosurgery/EVD triggers.',
+            'Acute ICH is an absolute IVT exclusion (2026 Table 8). Immediate stabilization focuses on smooth BP control (target 130 to <140 mm Hg when presenting 150–220, avoid <130 & >60/1h drops), rapid anticoagulation reversal, CTA±CTV, and neurosurgery/EVD triggers.',
       ),
       shortCircuitReasons: const ['CT with hemorrhage (Acute ICH)'],
       evtStatus: EvtDecisionStatus.hemorrhageStop,
@@ -2307,16 +2558,16 @@ class StrokeDecisionEngine {
           title: 'Immediate Anticoagulation Reversal (Do NOT Wait for Labs)',
           detail:
               'Stop anticoagulant & reverse STAT (COR 1 C-LD):\n'
-              '• VKA (INR ≥2.0): 4-Factor PCC over FFP (COR 1 B-R) + IV Vitamin K 5–10 mg (COR 1 C-LD); INR 1.3–1.9: 4F-PCC (COR 2b) + IV Vit K.\n'
+              '• VKA (INR ≥2.0): 4-Factor PCC (25–50 IU/kg by INR/weight) over FFP (COR 1 B-R) + IV Vitamin K 5–10 mg (COR 1 C-LD); INR 1.3–1.9: 4F-PCC (COR 2b C-LD) + IV Vitamin K.\n'
               '• Dabigatran: Idarucizumab 5g IV (COR 2a B-NR; aPCC/PCC or RRT if unavailable, COR 2b).\n'
-              '• Factor Xa (apixaban/rivaroxaban): Andexanet alfa (COR 2a B-NR) or 4F-PCC/aPCC (COR 2b B-NR).\n'
-              '• UFH: IV Protamine (COR 2a; LMWH partial reversal COR 2b). Recent DOAC (<2–8h): activated charcoal (COR 2b).\n'
+              '• Factor Xa (Apixaban / Rivaroxaban / Edoxaban): Andexanet alfa (COR 2a B-NR) or 4F-PCC/aPCC (COR 2b B-NR).\n'
+              '• UFH: IV Protamine (1 mg per 100 U UFH, max 50 mg/10 min; COR 2a C-LD; LMWH partial reversal COR 2b). Recent oral DOAC (<2–8h): activated charcoal (COR 2b C-LD).\n'
               '• ASPIRIN HARM WARNING: Do NOT give routine platelet transfusion for aspirin ICH unless emergency craniotomy (COR 3: Harm B-R; PATCH).',
           urgency: ActionUrgency.critical,
           evidence: EvidenceTag(
             section: '2022 ICH Sec 5.2.1 & 5.2.2 · Figure 2',
-            cor: 'COR 1 / 3: Harm',
-            loe: 'LOE B-R',
+            cor: 'COR 1 (B-R) · Harm Plt/ASA (B-R)',
+            loe: '',
             trials: 'INCH / RE-VERSE AD / ANNEXA-4 / PATCH',
           ),
         ),
@@ -2324,7 +2575,7 @@ class StrokeDecisionEngine {
           title: 'Neurosurgery, Cerebellar >3 cm (≥15 mL) Evacuation & EVD Triggers',
           detail:
               '• Cerebellar ICH: Immediate surgical evacuation ± EVD if >3 cm / volume ≥15 mL, brainstem compression, hydrocephalus, or deterioration (COR 1 B-NR; avoid EVD alone if cisterns compressed).\n'
-              '• Hydrocephalus / Large IVH + impaired LOC: Immediate EVD (COR 1 B-NR; transfer if EVD unavailable; EVD + thrombolytic COR 2a B-R, CLEAR III).\n'
+              '• Hydrocephalus / Large IVH + impaired LOC: Immediate EVD (COR 1 B-NR; transfer if EVD unavailable). EVD + thrombolytic (COR 2a B-R, CLEAR III: GCS >3, supratentorial ICH <30 mL or primary IVH obstructing 3rd/4th ventricle; reduces mortality, uncertain functional benefit).\n'
               '• Supratentorial ICH >20–30 mL (GCS 5–12): Consider MIS to reduce mortality (COR 2a B-R, MISTIE III).',
           urgency: ActionUrgency.critical,
           evidence: EvidenceTag(
@@ -2337,7 +2588,10 @@ class StrokeDecisionEngine {
         const ClinicalActionCard(
           title: 'Neuro-ICU Care & Harm Avoidance (NO Steroids / NO Prophylactic ASM)',
           detail:
-              'Admit to stroke unit (COR 1 A) / Neuro-ICU (COR 2a B-NR); stabilize airway (GCS ≤8) before transport (COR 1 C-EO). Monitor glucose (<40–60 COR 1; >180–200 COR 2a); treat fever (normothermia, COR 2b). DO NOT give corticosteroids for elevated ICP (COR 3: No Benefit B-R). DO NOT give prophylactic antiseizure medications without seizures (COR 3: No Benefit B-NR; cEEG ≥24h for unexplained/fluctuating mental status, COR 2a).',
+              '• Disposition & Airway: Admit to stroke unit (COR 1 A) / Neuro-ICU (COR 2a B-NR); stabilize airway (GCS ≤8) before transport (COR 1 C-EO).\n'
+              '• Glucose & Temp: Monitor glucose (<40–60 mg/dL treat COR 1; >180–200 mg/dL treat COR 2a); treat fever toward normothermia (COR 2b).\n'
+              '• DVT Prophylaxis: Start IPC immediately (COR 1 B-R); consider low-dose UFH/LMWH after 24–48h once hematoma stability confirmed (COR 2a).\n'
+              '• Harm Avoidance: DO NOT give corticosteroids for elevated ICP (COR 3: No Benefit B-R). DO NOT give prophylactic antiseizure medications without seizures (COR 3: No Benefit B-NR; cEEG ≥24h for unexplained/fluctuating mental status, COR 2a).',
           urgency: ActionUrgency.caution,
           evidence: EvidenceTag(
             section: '2022 ICH Sec 5.3–5.5',
@@ -2422,36 +2676,90 @@ class StrokeDecisionEngine {
       );
     }
 
-    // Pediatric ICH Stop-Gate
+    // Pediatric ICH Stop-Gate (Dedicated pediatric hemorrhagic stroke pathway —
+    // NEVER reuses adult 2022 ICH SBP 130–140 targets or pediatric AIS workup cards!)
     final effectiveAbsolute = state.effectiveAbsoluteContraindications;
     final effectiveRelative = state.effectiveRelativeContraindications;
     if (state.ncctShowsIch == true ||
         effectiveAbsolute.contains('ich_on_ncct')) {
-      return DecisionEvaluation(
-        metadata: kAha2026Metadata,
+      const pediatricIchImaging = <ClinicalActionCard>[
+        ClinicalActionCard(
+          title: 'Emergent Pediatric Vascular Imaging (MRA / CTA / Catheter DSA)',
+          detail:
+              '• Evaluate urgently for pediatric structural/vascular ICH etiologies — AVM (most common), cavernoma, intracranial aneurysm, dAVF, or cerebral venous sinus thrombosis (CVST).\n'
+              '• Obtain repeat neuroimaging immediately for any neurologic decline or signs of rising ICP/hydrocephalus.',
+          urgency: ActionUrgency.critical,
+          evidence: EvidenceTag(
+            section: 'AHA Pediatric Stroke Statement (Ferriero et al. 2019)',
+            cor: 'Pediatric ICH Workup',
+            loe: 'Specialist Pathway',
+          ),
+        ),
+      ];
+      const pediatricIchNextSteps = <ClinicalActionCard>[
+        ClinicalActionCard(
+          title: 'STAT Pediatric Neurosurgery & PICU Activation',
+          detail:
+              '• Abort ischemic thrombolysis and ischemic EVT immediately.\n'
+              '• Engage Pediatric Neurosurgery & PICU STAT for airway protection, ICP monitoring/EVD, and surgical evacuation assessment (especially posterior fossa/cerebellar hemorrhage or hydrocephalus).',
+          urgency: ActionUrgency.critical,
+          evidence: EvidenceTag(
+            section: 'AHA Pediatric Stroke Statement (Ferriero et al. 2019)',
+            cor: 'Clinical Transition',
+            loe: 'Pediatric ICH',
+          ),
+        ),
+        ClinicalActionCard(
+          title: 'Age-Appropriate Pediatric BP Management (Do NOT Use Adult ICH Targets)',
+          detail:
+              '• Adult 2022 ICH SBP 130 to <140 mm Hg targets do NOT apply to children (normal pediatric SBP is markedly lower and varies by age/height percentile).\n'
+              '• Manage blood pressure strictly using age-appropriate pediatric percentiles & institutional PICU neuroprotection protocols while avoiding hypotension and wide BP swings.',
+          urgency: ActionUrgency.critical,
+          evidence: EvidenceTag(
+            section: 'Pediatric PICU Protocol · 2022 ICH Scope Note',
+            cor: 'Age-Specific Targets',
+            loe: 'Pediatric PICU',
+          ),
+        ),
+        ClinicalActionCard(
+          title: 'Coagulopathy / Factor Reversal, Glucose, Temperature & Seizure Care',
+          detail:
+              '• Check STAT CBC, PT/INR, aPTT, fibrinogen, type & cross; immediately reverse anticoagulants, thrombocytopenia, or congenital/acquired factor deficiencies with Pediatric Hematology.\n'
+              '• Maintain normoglycemia, treat fever aggressively, and monitor closely for clinical/electrographic seizures (cEEG in PICU if encephalopathy).',
+          urgency: ActionUrgency.caution,
+          evidence: EvidenceTag(
+            section: 'AHA Pediatric Stroke Statement (Ferriero et al. 2019)',
+            cor: 'Stabilization',
+            loe: 'Pediatric ICH',
+          ),
+        ),
+      ];
+
+      return const DecisionEvaluation(
+        metadata: kPediatricIchMetadata,
         pathwayMode: PathwayMode.pediatric,
         requiresDisablingGate: false,
         ivtStatus: IvtDecisionStatus.hemorrhageStop,
         ivtHeadline: 'STOP — Pediatric Intracranial Hemorrhage Detected',
         ivtDetail:
-            'ABORT ischemic reperfusion immediately. Engage Pediatric Neurosurgery & PICU STAT; evaluate urgently for AVM, cavernoma, aneurysm, or coagulopathy.',
-        ivtEvidence: const EvidenceTag(
+            'ABORT ischemic reperfusion immediately. Transition to Pediatric Hemorrhagic Stroke PICU / Pediatric Neurosurgery pathway (adult 2022 ICH SBP targets do NOT apply to children).',
+        ivtEvidence: EvidenceTag(
           section: '2026 Table 8 · Pediatric Hemorrhage',
-          cor: 'COR 3: Harm',
-          loe: 'LOE C-EO',
+          cor: 'Absolute Contraindication',
+          loe: 'Table 8',
         ),
-        shortCircuitReasons: const ['CT/MRI with hemorrhage (Acute ICH)'],
+        shortCircuitReasons: ['CT/MRI with hemorrhage (Acute ICH)'],
         evtStatus: EvtDecisionStatus.hemorrhageStop,
         evtHeadline: 'Pediatric Ischemic EVT Aborted (ICH)',
         evtDetail:
-            'Transition immediately to pediatric hemorrhagic stroke care and vascular imaging (MRA/CTA/DSA).',
-        evtEvidence: const EvidenceTag(
+            'Transition immediately to pediatric hemorrhagic stroke care, PICU neuroprotection, and vascular imaging (MRA/CTA/DSA for AVM, cavernoma, aneurysm, CVST).',
+        evtEvidence: EvidenceTag(
           section: 'Pediatric ICH Transition',
-          cor: 'COR 1',
-          loe: 'LOE C-EO',
+          cor: 'Clinical Transition',
+          loe: 'Pediatric ICH',
         ),
-        imagingActions: imaging,
-        nextSteps: nextSteps,
+        imagingActions: pediatricIchImaging,
+        nextSteps: pediatricIchNextSteps,
       );
     }
 
@@ -2541,6 +2849,47 @@ class StrokeDecisionEngine {
         cor: 'COR 2b (28d–17y)',
         loe: 'LOE C-LD',
       );
+    } else if (window == null) {
+      ivtStatus = IvtDecisionStatus.pendingInputs;
+      ivtHeadline = 'Enter Last Known Well (LKW) Time Window';
+      ivtDetail =
+          '2026 AHA/ASA pediatric IVT (Sec 4.6.1 Rec 14) applies strictly within ≤4.5 hours of symptom onset. Set LKW or categorical window in the Clock tab.';
+      ivtEvidence = const EvidenceTag(
+        section: 'Sec 4.6.1 Rec 14',
+        cor: 'COR 2b (≤4.5h)',
+        loe: 'LOE C-LD',
+      );
+    } else if (state.ncctShowsIch != false || !state.glucoseChecked) {
+      ivtStatus = IvtDecisionStatus.pendingInputs;
+      ivtHeadline = 'Confirm Neuroimaging (AIS / No ICH) & POC Glucose';
+      ivtDetail =
+          'Pediatric IVT requires neuroimaging-confirmed AIS (MRI preferred, COR 2a C-LD) excluding ICH/mimics and point-of-care blood glucose check before consideration.';
+      ivtEvidence = const EvidenceTag(
+        section: 'Sec 3.2 Rec 4 · Sec 4.6.1 Recs 5, 14',
+        cor: 'COR 1',
+        loe: 'LOE B-NR',
+      );
+    } else if (requiresDisablingGate && state.disablingDeficit == null) {
+      ivtStatus = IvtDecisionStatus.pendingInputs;
+      ivtHeadline = 'Assess Disabling Deficit Status (PedNIHSS < 6)';
+      ivtDetail =
+          'Sec 4.6.1 Rec 14 requires disabling neurological deficits (TIPS/TIPSTERS used PedNIHSS ≥4). Confirm disabling deficit status before considering IV Alteplase.';
+      ivtEvidence = const EvidenceTag(
+        section: 'Sec 4.6.1 Rec 14',
+        cor: 'COR 2b',
+        loe: 'LOE C-LD',
+        trials: 'TIPS / TIPSTERS',
+      );
+    } else if (!state.contraindicationsCleared) {
+      ivtStatus = IvtDecisionStatus.pendingInputs;
+      ivtHeadline = 'Complete Contraindication Checklist Before Pediatric IVT';
+      ivtDetail =
+          'Review 2026 Table 8 exclusions and pediatric specialist criteria before considering IV Alteplase.';
+      ivtEvidence = const EvidenceTag(
+        section: '2026 Table 8 · Sec 4.6.1 Rec 14',
+        cor: 'Absolute Exclusion Screen',
+        loe: 'Table 8',
+      );
     } else {
       final youngChildCaution = ageBand == PediatricAgeBandIds.youngChild28dTo5y
           ? ' Evidence is substantially thinner in infants 28d–<2y (youngest in TIPSTERS was 1.1y); require specialist benefit-risk review.'
@@ -2562,12 +2911,13 @@ class StrokeDecisionEngine {
     }
 
     // Pediatric EVT Evaluation (Sec 4.7.5 Recs 1–3 & Figure 3)
+    // Figure 3 footnote *: LVO* = Anterior circulation LVO (ICA / M1) ONLY!
     late final EvtDecisionStatus evtStatus;
     late final String evtHeadline;
     late final String evtDetail;
     late final EvidenceTag evtEvidence;
 
-    final hasPedLvo = state.hasAnyEvtTargetOcclusion;
+    final hasPedAnteriorLvo = state.hasAnteriorLvoOcclusion;
     final hasAnyOcclusion = state.ctaOcclusions.isNotEmpty ||
         (state.vesselOcclusion != VesselOcclusionType.pending &&
             state.vesselOcclusion != VesselOcclusionType.none);
@@ -2604,13 +2954,13 @@ class StrokeDecisionEngine {
         cor: 'No EVT Target',
         loe: 'LOE B-NR',
       );
-    } else if (!hasPedLvo) {
+    } else if (!hasPedAnteriorLvo) {
       evtStatus = EvtDecisionStatus.insufficientDataIdd;
-      evtHeadline = 'Pediatric Distal / Non-LVO — IDD';
+      evtHeadline = 'Pediatric Non-Anterior-LVO (Basilar / M2 / Distal) — IDD';
       evtDetail =
-          '2026 pediatric EVT recommendations (Sec 4.7.5) apply to Large Vessel Occlusion (LVO) at experienced pediatric stroke centers.';
+          '2026 AHA/ASA Figure 3 pediatric EVT recommendations (COR 2a/2b) apply to anterior circulation LVO (ICA/M1). Basilar/posterior, M2, or distal pediatric occlusions require individualized tertiary Pediatric Neurointerventional review (IDD).';
       evtEvidence = const EvidenceTag(
-        section: 'Sec 4.7.5 · Figure 3',
+        section: 'Sec 4.7.5 · Figure 3*',
         cor: 'IDD',
         loe: 'Knowledge Gap',
       );
@@ -2634,8 +2984,18 @@ class StrokeDecisionEngine {
         cor: 'COR 2a / 2b / IDD',
         loe: 'LOE B-NR',
       );
+    } else if (window == null) {
+      evtStatus = EvtDecisionStatus.pendingSelectionCriteria;
+      evtHeadline = 'Select LKW Time Window (0–6h vs 6–24h) for Pediatric EVT';
+      evtDetail =
+          'Enter Last Known Well or categorical window in the Clock tab to apply exact 2026 Figure 3 pediatric EVT selection criteria.';
+      evtEvidence = const EvidenceTag(
+        section: 'Sec 4.7.5 Recs 1–3 · Figure 3',
+        cor: 'Additional Criteria Needed',
+        loe: 'Sec 4.7.5',
+      );
     } else if (ageBand == PediatricAgeBandIds.child6To17y) {
-      final isLate6To24h = window != null && window.isLateEvt6To24h;
+      final isLate6To24h = window.isLateEvt6To24h;
       if (isLate6To24h && state.pediatricSalvageableTissue == false) {
         evtStatus = EvtDecisionStatus.insufficientDataIdd;
         evtHeadline = 'Ages 6–17y (6–24h) Without Salvageable Tissue — IDD';
